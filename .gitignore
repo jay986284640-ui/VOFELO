@@ -1,0 +1,45 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/secrets/
+/.aws/
+/.codex/
+/.agents/
+
+# Editors and OS files
+.vs/
+.idea/
+*.user
+*.suo
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Build outputs and dependencies (keep dependency lockfiles tracked)
+node_modules/
+bin/
+obj/
+target/
+dist/
+build/
+out/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs, temporary files and test reports
+*.log
+*.tmp
+*.bak
+coverage/
+.pytest_cache/
+
+# User-generated captures and local application data
+/captures/
+/recordings/
+/local-data/
