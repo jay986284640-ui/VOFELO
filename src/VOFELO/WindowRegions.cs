@@ -15,7 +15,7 @@ internal static class WindowRegions
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] private static extern int GetCloaked(IntPtr window,int attribute,out int value,int size);
     [StructLayout(LayoutKind.Sequential)] private struct Bounds { public int Left,Top,Right,Bottom; }
     // EnumWindows returns top-level windows in screen stacking order. Capture before showing the overlay.
-    public static List<Rect> Snapshot(Forms.Screen screen,double scale)
+    public static List<Rect> Snapshot(System.Drawing.Rectangle virtualBounds,double scale)
     {
         var regions=new List<Rect>();
         EnumWindows((window,_)=>
@@ -23,9 +23,9 @@ internal static class WindowRegions
             if(!IsWindowVisible(window)||IsIconic(window))return true;
             if(GetCloaked(window,14,out int cloaked,sizeof(int))==0 && cloaked!=0)return true;
             if(DwmGetWindowAttribute(window,9,out var bounds,Marshal.SizeOf<Bounds>())!=0 && !GetWindowRect(window,out bounds))return true;
-            int left=Math.Max(bounds.Left,screen.Bounds.Left),top=Math.Max(bounds.Top,screen.Bounds.Top);
-            int right=Math.Min(bounds.Right,screen.Bounds.Right),bottom=Math.Min(bounds.Bottom,screen.Bounds.Bottom);
-            if(right>left && bottom>top)regions.Add(new Rect((left-screen.Bounds.Left)/scale,(top-screen.Bounds.Top)/scale,(right-left)/scale,(bottom-top)/scale));
+            int left=Math.Max(bounds.Left,virtualBounds.Left),top=Math.Max(bounds.Top,virtualBounds.Top);
+            int right=Math.Min(bounds.Right,virtualBounds.Right),bottom=Math.Min(bounds.Bottom,virtualBounds.Bottom);
+            if(right>left && bottom>top)regions.Add(new Rect((left-virtualBounds.Left)/scale,(top-virtualBounds.Top)/scale,(right-left)/scale,(bottom-top)/scale));
             return true;
         },IntPtr.Zero);
         return regions;

@@ -141,7 +141,7 @@ public sealed class MainWindow : Window
             ToolTipLifetime.DismissCurrent();
             settingsWindow?.Hide();
             Hide(); await Task.Delay(delay*1000+180);
-            var screen=Forms.Screen.FromPoint(Forms.Cursor.Position); var image=CaptureWindow.Grab(screen);
+            var screen=Forms.Screen.FromPoint(Forms.Cursor.Position); var virtualBounds=Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
             void Open(BitmapSource bitmap)
             {
                 preview.Source=bitmap; Remember(bitmap);
@@ -149,7 +149,7 @@ public sealed class MainWindow : Window
                 else new EditorWindow(bitmap,Remember,selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); },history.ToArray()).Show();
             }
             if(full)Open(image);
-            else { var selection=new CaptureWindow(screen,image,history.ToArray()); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog(); }
+            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray()); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog(); }
         }
         catch(Exception ex) { MessageBox.Show(ex.Message,"截图失败"); }
         finally { capturing=false; }
@@ -304,9 +304,8 @@ public sealed class MainWindow : Window
         };
         var aboutContent=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center, VerticalAlignment=VerticalAlignment.Center };
         var logoBitmap=new BitmapImage();
-        logoBitmap.BeginInit(); logoBitmap.UriSource=new Uri("pack://application:,,,/VOFELO;component/Assets/about_app.png",UriKind.Absolute); logoBitmap.CacheOption=BitmapCacheOption.OnLoad; logoBitmap.EndInit(); logoBitmap.Freeze();
-        var logoCrop=new CroppedBitmap(logoBitmap,new Int32Rect(344,22,104,104)); logoCrop.Freeze();
-        var brandMark=new Image { Source=logoCrop, Width=88, Height=88, Stretch=System.Windows.Media.Stretch.Uniform, Margin=new Thickness(0,0,0,14) };
+        logoBitmap.BeginInit(); logoBitmap.UriSource=new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico",UriKind.Absolute); logoBitmap.CacheOption=BitmapCacheOption.OnLoad; logoBitmap.EndInit(); logoBitmap.Freeze();
+        var brandMark=new Image { Source=logoBitmap, Width=88, Height=88, Stretch=System.Windows.Media.Stretch.Uniform, Margin=new Thickness(0,0,0,14) };
         aboutContent.Children.Add(brandMark);
         aboutContent.Children.Add(new TextBlock { Text="VOFELO", FontSize=25, FontWeight=FontWeights.Bold, Foreground=System.Windows.Media.Brushes.White, HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,8) });
         aboutContent.Children.Add(new TextBlock { Text="Capture. Recognize. Translate.", FontSize=15, Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(188,195,205)), HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,10) });

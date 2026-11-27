@@ -19,14 +19,14 @@ public sealed class CaptureWindow : Window
     public event Action<BitmapSource>? Captured;
     public event Action<BitmapSource>? Copied;
     public event Action<BitmapSource>? Recognized;
-    public CaptureWindow(Forms.Screen screen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null)
+    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null)
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
-        desktop = screenshot; var dpi = GetDpi(screen); scaleX = dpi / 96d; scaleY = scaleX;
-        Left = screen.Bounds.Left / scaleX; Top = screen.Bounds.Top / scaleY; Width = screen.Bounds.Width / scaleX; Height = screen.Bounds.Height / scaleY;
+        desktop = screenshot; var dpi = GetDpi(dpiScreen); scaleX = dpi / 96d; scaleY = scaleX;
+        Left = virtualBounds.Left / scaleX; Top = virtualBounds.Top / scaleY; Width = virtualBounds.Width / scaleX; Height = virtualBounds.Height / scaleY;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Topmost = true; ShowInTaskbar = false; Cursor = Cursors.Cross;
-        SourceInitialized+=(_,_)=>SetWindowPos(new System.Windows.Interop.WindowInteropHelper(this).Handle,new IntPtr(-1),screen.Bounds.Left,screen.Bounds.Top,screen.Bounds.Width,screen.Bounds.Height,0x0040);
+        SourceInitialized+=(_,_)=>SetWindowPos(new System.Windows.Interop.WindowInteropHelper(this).Handle,new IntPtr(-1),virtualBounds.Left,virtualBounds.Top,virtualBounds.Width,virtualBounds.Height,0x0040);
         canvas.Background = new ImageBrush(desktop) { Stretch = Stretch.Fill }; Content = canvas; canvas.Children.Add(selection);
         Panel.SetZIndex(selection,10);
         var outsideMask=new System.Windows.Shapes.Path { Fill=new SolidColorBrush(Color.FromArgb(105,0,0,0)),IsHitTestVisible=false };
@@ -43,15 +43,15 @@ public sealed class CaptureWindow : Window
             var centers=SelectionGeometry.Handles(bounds);for(int i=0;i<8;i++) {Canvas.SetLeft(resizeHandles[i],centers[i].X-4);Canvas.SetTop(resizeHandles[i],centers[i].Y-4);resizeHandles[i].Visibility=showResizeHandles?Visibility.Visible:Visibility.Collapsed;}
             outsideMask.Data=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(0,0,Width,Height)),new RectangleGeometry(bounds));
         }
-        canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-screen.Bounds.Left)/scaleX); Canvas.SetTop(cursorPreview,(cursorLayer.Y-screen.Bounds.Top)/scaleY); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth/scaleX;cursorPreview.Height=cursorLayer.Image.PixelHeight/scaleY; }
+        canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-virtualBounds.Left)/scaleX); Canvas.SetTop(cursorPreview,(cursorLayer.Y-virtualBounds.Top)/scaleY); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth/scaleX;cursorPreview.Height=cursorLayer.Image.PixelHeight/scaleY; }
         var tip=CaptureKeys.Tip(); canvas.Children.Add(tip); Panel.SetZIndex(tip,100);
         void PlaceTip()
         {
-            var working=Forms.Screen.FromPoint(new System.Drawing.Point(screen.Bounds.Left+1,screen.Bounds.Top+1)).WorkingArea;
-            double left=Math.Max(0,(working.Left-screen.Bounds.Left)/scaleX);
-            double top=Math.Max(0,(working.Top-screen.Bounds.Top)/scaleY);
-            double right=Math.Min(Width,(working.Right-screen.Bounds.Left)/scaleX);
-            double bottom=Math.Min(Height,(working.Bottom-screen.Bounds.Top)/scaleY);
+            var working=dpiScreen.WorkingArea;
+            double left=Math.Max(0,(working.Left-virtualBounds.Left)/scaleX);
+            double top=Math.Max(0,(working.Top-virtualBounds.Top)/scaleY);
+            double right=Math.Min(Width,(working.Right-virtualBounds.Left)/scaleX);
+            double bottom=Math.Min(Height,(working.Bottom-virtualBounds.Top)/scaleY);
             tip.MaxWidth=Math.Max(1,right-left-16);
             tip.Measure(new Size(tip.MaxWidth,double.PositiveInfinity));
             Canvas.SetLeft(tip,left+8);
@@ -70,7 +70,7 @@ public sealed class CaptureWindow : Window
         Int32Rect originalCrop=default;
         Point pointerStart=default;
         Rect originalBounds=Rect.Empty;
-        var windows=WindowRegions.Snapshot(screen,scaleX);
+        var windows=WindowRegions.Snapshot(virtualBounds,scaleX);
 
         Rect Frame()=>new(Canvas.GetLeft(selection),Canvas.GetTop(selection),selection.Width,selection.Height);
         void Place(Rect bounds)
@@ -88,9 +88,23 @@ public sealed class CaptureWindow : Window
             page.Surface.Height=bounds.Height;
             var bar=page.Toolbar;
             bar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-            double x=Math.Clamp(bounds.Left,0,Math.Max(0,Width-bar.DesiredSize.Width));
+            double screenLeft=0,screenTop=0,screenRight=Width,screenBottom=Height,bestArea=-1;
+            double selectionLeft=virtualBounds.Left+bounds.Left*scaleX,selectionTop=virtualBounds.Top+bounds.Top*scaleY;
+            double selectionRight=selectionLeft+bounds.Width*scaleX,selectionBottom=selectionTop+bounds.Height*scaleY;
+            foreach(var monitor in Forms.Screen.AllScreens)
+            {
+                var work=monitor.WorkingArea;
+                double left=Math.Max(selectionLeft,work.Left),top=Math.Max(selectionTop,work.Top),right=Math.Min(selectionRight,work.Right),bottom=Math.Min(selectionBottom,work.Bottom);
+                double area=Math.Max(0,right-left)*Math.Max(0,bottom-top);
+                if(area<=bestArea)continue;
+                bestArea=area;
+                screenLeft=(work.Left-virtualBounds.Left)/scaleX;screenTop=(work.Top-virtualBounds.Top)/scaleY;
+                screenRight=(work.Right-virtualBounds.Left)/scaleX;screenBottom=(work.Bottom-virtualBounds.Top)/scaleY;
+            }
+            double x=Math.Clamp(bounds.Left,screenLeft,Math.Max(screenLeft,screenRight-bar.DesiredSize.Width));
             double y=bounds.Bottom+8;
-            if(y+bar.DesiredSize.Height>Height)y=Math.Max(0,bounds.Top-bar.DesiredSize.Height-8);
+            if(y+bar.DesiredSize.Height>screenBottom)y=bounds.Top-bar.DesiredSize.Height-8;
+            y=Math.Clamp(y,screenTop,Math.Max(screenTop,screenBottom-bar.DesiredSize.Height));
             Canvas.SetLeft(bar,x);
             Canvas.SetTop(bar,y);
             page.Editor.RefreshToolSettingsPosition();
@@ -106,8 +120,8 @@ public sealed class CaptureWindow : Window
             double width=image.PixelWidth/scaleX,height=image.PixelHeight/scaleY;
             if(CaptureData.Items.TryGetValue(image,out var data))
             {
-                var recorded=new Rect((data.ScreenX+data.X-screen.Bounds.Left)/scaleX,
-                    (data.ScreenY+data.Y-screen.Bounds.Top)/scaleY,width,height);
+            var recorded=new Rect((data.ScreenX+data.X-virtualBounds.Left)/scaleX,
+                    (data.ScreenY+data.Y-virtualBounds.Top)/scaleY,width,height);
                 if(recorded.IntersectsWith(new Rect(0,0,Width,Height)))return recorded;
             }
             return new Rect((Width-width)/2,(Height-height)/2,width,height);
@@ -120,7 +134,7 @@ public sealed class CaptureWindow : Window
             int w=Math.Min((int)(bounds.Width*scaleX),desktop.PixelWidth-x);
             int h=Math.Min((int)(bounds.Height*scaleY),desktop.PixelHeight-y);
             if(w<2 || h<2)return null;
-            var data=new CaptureData { Desktop=desktop,Cursor=cursorLayer,X=x,Y=y,ScreenX=screen.Bounds.Left,ScreenY=screen.Bounds.Top,Width=w,Height=h,Show=showCursor };
+            var data=new CaptureData { Desktop=desktop,Cursor=cursorLayer,X=x,Y=y,ScreenX=virtualBounds.Left,ScreenY=virtualBounds.Top,Width=w,Height=h,Show=showCursor };
             var image=data.Render();
             CaptureData.Items.Add(image,data);
             return image;
@@ -129,7 +143,9 @@ public sealed class CaptureWindow : Window
         {
             var editor=new EditorWindow(image,bitmap=>Copied?.Invoke(bitmap),bitmap=> { Recognized?.Invoke(bitmap);Close(); });
             var surface=new Viewbox { Child=editor.DetachSurface(),Stretch=Stretch.Fill,ClipToBounds=!live };
-            var toolbar=PinnedChrome.CreateEditorToolbar(editor.InlineBar,Width-24);
+            double availableWidth=Width-24;
+            foreach(var monitor in Forms.Screen.AllScreens)availableWidth=Math.Min(availableWidth,monitor.WorkingArea.Width/scaleX-16);
+            var toolbar=PinnedChrome.CreateEditorToolbar(editor.InlineBar,Math.Max(240,availableWidth));
             var result=new EditPage(editor,surface,toolbar,bounds);
             editor.InlineClose=Close;
             editor.InlinePinBounds=()=>new Rect(surface.PointToScreen(new Point()),surface.PointToScreen(new Point(surface.ActualWidth,surface.ActualHeight)));
@@ -336,9 +352,9 @@ public sealed class CaptureWindow : Window
     [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);
     internal static uint GetDpi(Forms.Screen screen) { GetDpiForMonitor(MonitorFromPoint(new System.Drawing.Point(screen.Bounds.Left+1,screen.Bounds.Top+1),2),0,out uint x,out _); return x == 0 ? 96 : x; }
-    public static BitmapSource Grab(Forms.Screen screen)
+    public static BitmapSource Grab(System.Drawing.Rectangle bounds)
     {
-        var b = screen.Bounds; using var bitmap = new System.Drawing.Bitmap(b.Width,b.Height); using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.CopyFromScreen(b.Location,System.Drawing.Point.Empty,b.Size);
+        using var bitmap = new System.Drawing.Bitmap(bounds.Width,bounds.Height); using (var g = System.Drawing.Graphics.FromImage(bitmap)) g.CopyFromScreen(bounds.Location,System.Drawing.Point.Empty,bounds.Size);
         using var stream = new System.IO.MemoryStream(); bitmap.Save(stream,System.Drawing.Imaging.ImageFormat.Png); stream.Position=0;
         var image = new BitmapImage(); image.BeginInit(); image.CacheOption=BitmapCacheOption.OnLoad; image.StreamSource=stream; image.EndInit(); image.Freeze(); return image;
     }
