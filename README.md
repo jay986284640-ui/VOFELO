@@ -5,7 +5,21 @@
 ## 当前代码与开发入口
 
 - 已开始使用 C# + .NET 10 + WPF 实现，当前是开发原型，尚未完成全部功能。
-- 项目入口为 `src/VOFELO/VOFELO.csproj`；脚本和自动化检查分别位于 `scripts/` 与 `tests/`。
+- 使用 `VOFELO.slnx` 管理桌面应用、基础类库及检查项目；脚本和自动化检查分别位于 `scripts/` 与 `tests/`。
+
+## 代码模块
+
+- `src/VOFELO/Presentation/`：设置中心、主窗口、图标和窗口主题。
+- `src/VOFELO/Capture/`：多屏截图、截图编辑、标注、贴图和捕获提示。
+- `src/VOFELO.Foundation/`：可复用类库，包含设置与存储、外部服务、密钥保护、开机启动、快捷键和单词数据交换。
+- `tests/`：截图、图标和存储检查项目。
+- `scripts/`：应用图标生成和便携版发布脚本。
+
+从仓库根目录构建整个解决方案：
+
+```powershell
+dotnet build VOFELO.slnx -c Release
+```
 
 ## 运行与交付要求
 

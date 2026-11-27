@@ -485,7 +485,7 @@ internal static class Program
         var first=BitmapSourceForTest();
         var second=BitmapSource.Create(160,80,96,96,PixelFormats.Bgra32,null,new byte[160*80*4],160*4);
         var screen=System.Windows.Forms.Screen.PrimaryScreen!;
-        var overlay=new CaptureWindow(screen,first,new[] {first,second}) { ShowActivated=false,Opacity=0 };
+        var overlay=new CaptureWindow(System.Windows.Forms.SystemInformation.VirtualScreen,screen,first,new[] {first,second}) { ShowActivated=false,Opacity=0 };
         try
         {
             overlay.Show();
