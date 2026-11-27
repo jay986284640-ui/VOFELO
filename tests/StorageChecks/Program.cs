@@ -1,0 +1,49 @@
+using System;
+using System.IO;
+using System.Linq;
+using VOFELO;
+var directory=Path.Combine(Path.GetTempPath(),"vofelo-storage-check-"+Guid.NewGuid());
+Directory.CreateDirectory(directory); Storage.Root=directory;
+try
+{
+    void Check(bool condition,string label) { if(!condition)throw new Exception(label); Console.WriteLine("PASS "+label); }
+    Check(Storage.LoadWords().Count==0,"empty wordbook");
+    var legacyJson="""{"Model":"saved-model","ProxyMode":"Direct","ProtectedKey":"opaque-key","HistoryEnabled":false}""";
+    File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
+    Check(Storage.Load().Model=="saved-model","read settings from the executable directory");
+    var otherBuild=Path.Combine(directory,"next-build");
+    Directory.CreateDirectory(otherBuild);
+    Storage.Root=otherBuild;
+    Check(Storage.Load().Model==new Settings().Model,"separate executable directories have independent settings");
+    File.Copy(Path.Combine(directory,"settings.json"),Path.Combine(otherBuild,"settings.json"));
+    var restored=Storage.Load();
+    Check(restored.ProxyMode=="Direct" && restored.ProtectedKey=="opaque-key" && !restored.HistoryEnabled,"moving settings with the app preserves saved values");
+    Storage.Save(new Settings { Model="updated-model" });
+    Storage.Root=directory;
+    Check(Storage.Load().Model=="saved-model","saving a portable copy preserves the original configuration");
+    var defaults=new Settings();
+    var defaultKeys=new[] {defaults.CaptureHotkey,defaults.TranslateHotkey,defaults.OcrHotkey}.Concat(defaults.ExtraHotkeys.Values).ToList();
+    Check(defaultKeys.All(key=>key.StartsWith("Ctrl+Alt+") && key.Split('+').Length==3) && defaultKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count()==defaultKeys.Count,"default shortcut prefix and uniqueness");
+    Check(defaults.ShortcutEnabled.Where(pair=>pair.Value).Count()==4 && !defaults.ShortcutEnabled["GIF 录制"] && !defaults.ShortcutEnabled["长截图"],"only four frequent entry points enabled by default");
+    Storage.Save(new Settings {CaptureHotkey="Ctrl+Alt+K",ExtraHotkeys=new() { ["剪贴板翻译"]="" },ShortcutEnabled=new() { ["区域截图"]=false }});
+    var customKeys=Storage.Load();Check(customKeys.CaptureHotkey=="Ctrl+Alt+K" && customKeys.ExtraHotkeys["剪贴板翻译"]=="" && !customKeys.ShortcutEnabled["区域截图"],"existing custom keys and disabled state preserved");
+    Check(WordExchange.Import("{\"Text\":\" hello \",\"Meaning\":null}\n{\"Text\":\"HELLO\"}",false).Single()==new Word("hello","",""),"normalize null fields and duplicate words");
+    bool emptyRejected=false;
+    try { WordExchange.Import("{}",false); } catch(InvalidDataException) { emptyRejected=true; }
+    Check(emptyRejected,"reject missing word text");
+    var word=new Word("hello","你好\n含换行、引号\"及制表符\t","Hello, world!");
+    Check(WordExchange.Import(WordExchange.Export(new[] {word},true),true).Single()==word,"CSV multiline/quote roundtrip");
+    Check(WordExchange.Import(WordExchange.Export(new[] {word},false),false).Single()==word,"TXT exchange roundtrip");
+    Storage.SaveWords(new[] {word}); Check(Storage.LoadWords().Single()==word,"UTF-8 TXT roundtrip with special characters");
+    Storage.SaveWords(new[] {word,new Word("test","测试","")});
+    Check(File.ReadAllLines(Path.Combine(directory,"words.txt.bak")).Length==1,"previous wordbook backup");
+    Storage.Save(new Settings { Model="test-model",Prompt="中文\n{text}" }); Check(Storage.Load().Model=="test-model","settings roundtrip");
+    Storage.Save(new Settings { ProxyMode="Custom",ProxyUrl="socks5://127.0.0.1:1080" });
+    var proxySettings=Storage.Load(); Check(proxySettings.ProxyMode=="Custom" && proxySettings.ProxyUrl=="socks5://127.0.0.1:1080","proxy settings roundtrip");
+    var shortcutSettings=new Settings(); shortcutSettings.ExtraHotkeys["GIF 录制"]="Ctrl+Shift+G"; Storage.Save(shortcutSettings); Check(Storage.Load().ExtraHotkeys["GIF 录制"]=="Ctrl+Shift+G","additional shortcuts roundtrip");
+    File.WriteAllText(Path.Combine(directory,"words.txt"),"broken");
+    bool rejected=false; try { Storage.LoadWords(); } catch(InvalidDataException) { rejected=true; }
+    Check(rejected && File.ReadAllText(Path.Combine(directory,"words.txt"))=="broken","corruption preserved");
+    Check(!File.Exists(Path.Combine(directory,"words.txt.tmp")),"temporary files cleaned up");
+}
+finally { Directory.Delete(directory,true); }

@@ -11,6 +11,7 @@
 
 # Editors and OS files
 .vs/
+.vscode/launch.json
 .idea/
 *.user
 *.suo
@@ -25,6 +26,7 @@ bin/
 obj/
 target/
 dist/
+artifacts/
 build/
 out/
 __pycache__/
@@ -43,3 +45,16 @@ coverage/
 /captures/
 /recordings/
 /local-data/
+
+# Portable app data in any launch directory, including backup copies
+settings.json
+settings.json.*
+words.txt
+words.txt.*
+
+# Local migration archives
+/VOFELO-windows-migration.zip
+/codex-history-backup-*/
+/截图.png
+style.png
+/project-notes/

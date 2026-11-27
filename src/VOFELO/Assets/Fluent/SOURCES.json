@@ -1,0 +1,163 @@
+{
+    "variant":  "24_regular; square_filled uses 24_filled",
+    "files":  [
+                  {
+                      "sha256":  "488566EEF8203823292A19660C47D4B9C86CA64E6910848342E6B5FA3C5A7558",
+                      "name":  "arrow_clockwise.svg"
+                  },
+                  {
+                      "sha256":  "2749DFD0860188F7DE7A573A634F3E37FE8EA4E99AA36FD1559E62D1A8243910",
+                      "name":  "arrow_download.svg"
+                  },
+                  {
+                      "sha256":  "021FDB11D7300395B8426C4793CBC702F36FA32B96008CC67F2702219CE823A3",
+                      "name":  "arrow_redo.svg"
+                  },
+                  {
+                      "sha256":  "2508592007082DD399D1031D43453DAC7D343E01A2F0B4CDBACAFC1858407E2F",
+                      "name":  "arrow_undo.svg"
+                  },
+                  {
+                      "sha256":  "C4B451F57AD22F04B2F12839E0963EFF4C51BEB79CCADD6C8AF98D6794526A62",
+                      "name":  "arrow_up_right.svg"
+                  },
+                  {
+                      "sha256":  "C2E41256BAF47BF51122CF8EFCA0B2C13BEBB31FB50284CE2B5A9A7EDF0DD608",
+                      "name":  "arrow_upload.svg"
+                  },
+                  {
+                      "sha256":  "BCBD3ADF6830084A9BABF89251EE49284E7065091326D3489D54C249A0FCA50A",
+                      "name":  "blur.svg"
+                  },
+                  {
+                      "sha256":  "B98FC06C9ABE687437C55EE7E4D90A883F8DEAC1B706B96C0DA4D77D51B4A315",
+                      "name":  "camera.svg"
+                  },
+                  {
+                      "sha256":  "643B76BE6638A22B348C14990F0957335FBE98B39E9ADB7BA7B4DC86B6745177",
+                      "name":  "checkmark.svg"
+                  },
+                  {
+                      "sha256":  "8127DEC10FC354A0BF5F5D81B0D7DABB8202ABA9889773A92FCA049A1416D9F2",
+                      "name":  "circle.svg"
+                  },
+                  {
+                      "sha256":  "82A9DB90034F33542B89C8658B351955DA13033C0A00ED6212815C78AA89B25A",
+                      "name":  "color.svg"
+                  },
+                  {
+                      "sha256":  "599789902ED3DE0B58DA04DBAC37E9A96CBA962659197ECD0EA2463799ED85DD",
+                      "name":  "copy.svg"
+                  },
+                  {
+                      "sha256":  "0F0769B54D5862F2390EA7E51AAB825E5DC10D4FA36DA34D1559ACC55799BE92",
+                      "name":  "delete.svg"
+                  },
+                  {
+                      "sha256":  "F23A501BE08E93AD334F1705BE0C9E8224A8E7457BD884FE59263DB1C6A4F3DC",
+                      "name":  "dismiss.svg"
+                  },
+                  {
+                      "sha256":  "2DAE3A8425DBEB5FF15A0E1AF84F5D15719FE62B012937A6A5457A1481804C73",
+                      "name":  "edit.svg"
+                  },
+                  {
+                      "sha256":  "D1A653DB2D775144808D375B0F5C2A0B64DB646E54E54283ECCE1610882352C9",
+                      "name":  "folder_open.svg"
+                  },
+                  {
+                      "sha256":  "206C7049FC72A2072F0C429A958F4BB7021A96418879565EA7BCC8B528AD0DC3",
+                      "name":  "grid.svg"
+                  },
+                  {
+                      "sha256":  "07D75BB67B1B81CF504B86952CF90FC7AF2DE44EE6B335595EE3806047FC45B4",
+                      "name":  "history.svg"
+                  },
+                  {
+                      "sha256":  "EC9891767B25630079FACA1B06026CAB94EEE56129DC1264A40D256AA65911BB",
+                      "name":  "info.svg"
+                  },
+                  {
+                      "sha256":  "28AB75DBEBC0371F8F4F28CA1011ED289439A895BBB0FAC2679690987902B7CC",
+                      "name":  "keyboard.svg"
+                  },
+                  {
+                      "sha256":  "69BC45DC42B9ACB96A69823ADBC6AE538374E3C0BDE169B855B32C48EAAEF52F",
+                      "name":  "LICENSE.txt"
+                  },
+                  {
+                      "sha256":  "FE3F12E95E9C30915CD38729E0FF8C77DDD7372FFB13FB7AE1A95C5E6E307639",
+                      "name":  "line.svg"
+                  },
+                  {
+                      "sha256":  "FB9CB68D136384D84A4D8F4AC434BD5498529814963DF74F8A20FAF14A261F8D",
+                      "name":  "number_symbol.svg"
+                  },
+                  {
+                      "sha256":  "88DC28A6FF16BF9F652432BE4A0490F917625258ED44BFEB6E9D0F448FE7C16E",
+                      "name":  "paint_bucket.svg"
+                  },
+                  {
+                      "sha256":  "33A840CC52A70F4522BDEFB29683C24095E6A16FEBC915814DECE15CD93D9445",
+                      "name":  "pen.svg"
+                  },
+                  {
+                      "sha256":  "B9C336DB06284379D60461FFF1B2F7367236B3E7F7C4D96FBC23EBD87642375A",
+                      "name":  "pin.svg"
+                  },
+                  {
+                      "sha256":  "5082C942DFB966A9D15F3EB9A0692157D9B48B1EFBBE7E5CC7988305E3BCE956",
+                      "name":  "plug_connected.svg"
+                  },
+                  {
+                      "sha256":  "0491DEF10AA59622C6AB623C1D2514019304679FAA5F93D65EE06C84BC6B0771",
+                      "name":  "rectangle_landscape.svg"
+                  },
+                  {
+                      "sha256":  "35D473D8AF5134AB3679D3F41E7270D6AC6BCE66FC5F98CACCB42D75350B237F",
+                      "name":  "save.svg"
+                  },
+                  {
+                      "sha256":  "F2ED35D16D503123AACE7A8BC11E9B6D0A159DF6DCE0D38E4A9A40EC19F66F55",
+                      "name":  "scan_text.svg"
+                  },
+                  {
+                      "sha256":  "5AC05E6E11C9EC9F24703091C42CA1F5C91F4032CB0EEE35C892D1872A38871B",
+                      "name":  "settings.svg"
+                  },
+                  {
+                      "sha256":  "7E8C26C6B8283DF8B41E786B0684FB37355BBAFD626EA6567AE103F286B6C0E3",
+                      "name":  "speaker_2.svg"
+                  },
+                  {
+                      "sha256":  "FAECDCA06BF9B9154BB361552443291E32112073B4B01E46E422DBF8CA87F34F",
+                      "name":  "square_filled.svg"
+                  },
+                  {
+                      "sha256":  "00DBF98C80CAD5069F11311046585118B2F27FD622C84FB28EB90C5127BB760A",
+                      "name":  "stop.svg"
+                  },
+                  {
+                      "sha256":  "BE745A0545F0835717A1C164A110C1DB812B27D58CE9E2A264526D761F86DC26",
+                      "name":  "text_effects.svg"
+                  },
+                  {
+                      "sha256":  "51064A300F1CD26A2E3D3B0556D4E1C669077416EA1AA485857AF0E07ADA858C",
+                      "name":  "text_font.svg"
+                  },
+                  {
+                      "sha256":  "7400FF999B5E806B9B0392C6ACC4FC0960586957E17CAFE35191AB22D8984920",
+                      "name":  "text_font_size.svg"
+                  },
+                  {
+                      "sha256":  "EAEB3785353489A079B95271ADC5569419C0219EBFDE24413E161BF06D80A262",
+                      "name":  "translate.svg"
+                  },
+                  {
+                      "sha256":  "9EA77C6C004BF7CE7232D348BDA79BAF63E4EF3BCCCA09638066DEE955811976",
+                      "name":  "warning.svg"
+                  }
+              ],
+    "source":  "https://github.com/microsoft/fluentui-system-icons",
+    "updated":  "2026-11-24"
+}

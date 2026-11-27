@@ -1,0 +1,47 @@
+using System;
+using System.Threading;
+using System.Windows;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace VOFELO;
+public partial class App : Application
+{
+    static App() => ToolTipLifetime.Register();
+    private Mutex? mutex;
+    private Forms.NotifyIcon? tray;
+    private System.Drawing.Icon? trayIcon;
+    private EventWaitHandle? activate;
+    private DispatcherTimer? activationTimer;
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) => WindowTheme.Apply((Window)sender)));
+        mutex = new Mutex(true, @"Local\VOFELO.Instance", out bool first);
+        activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VOFELO.Activate");
+        if (!first) { activate.Set(); Shutdown(); return; }
+        try
+        {
+            if(VOFELO.Startup.IsEnabled())VOFELO.Startup.SetEnabled(true);
+            using var iconStream=GetResourceStream(new Uri("/VOFELO;component/Assets/AppIcon.ico",UriKind.Relative)).Stream;
+            using var originalIcon=new System.Drawing.Icon(iconStream);trayIcon=(System.Drawing.Icon)originalIcon.Clone();
+            var window = new MainWindow(); MainWindow = window;
+            tray = new Forms.NotifyIcon { Text = "VOFELO", Icon = trayIcon, Visible = true };
+            tray.DoubleClick += (_, _) => window.OpenSettings();
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("打开", null, (_, _) => window.OpenSettings());
+            menu.Items.Add("配置", null, (_, _) => window.OpenSettings());
+            menu.Items.Add("截图", null, (_, _) => window.Capture());
+            menu.Items.Add("退出", null, (_, _) => Shutdown());
+            tray.ContextMenuStrip = menu;
+            activationTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+            activationTimer.Tick += (_, _) => { if (activate.WaitOne(0)) window.OpenSettings(); };
+            activationTimer.Start(); new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle();
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "启动失败"); Shutdown(1); }
+    }
+    protected override void OnExit(ExitEventArgs e)
+    {
+        activationTimer?.Stop(); tray?.Dispose(); trayIcon?.Dispose(); activate?.Dispose(); mutex?.Dispose(); base.OnExit(e);
+    }
+}
