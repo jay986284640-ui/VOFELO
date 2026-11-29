@@ -10,7 +10,7 @@ using System.Windows.Shapes;
 using Microsoft.Win32;
 
 namespace VOFELO;
-public sealed class EditorWindow : Window
+public sealed partial class EditorWindow : Window
 {
     private readonly Canvas canvas;
     internal Panel InlineBar=null!;
@@ -18,7 +18,27 @@ public sealed class EditorWindow : Window
     internal Action? InlineClose;
     internal Action? InlineEscape;
     internal Action<BitmapSource>? InlinePinImage;
+    internal Action? InlineLongScreenshot;
+    internal Button InlineLongScreenshotButton=null!;
     internal bool DrawingToolSelected { get; private set; }
+    private Action refreshToolSelection = null!;
+    internal void ExitLongAnnotation(object sender, KeyEventArgs e)
+    {
+        if(HandleCropKey(e))return;
+        if (e.Key != Key.Escape || !DrawingToolSelected) return;
+        if (textEditor is TextBox draft)
+        {
+            textEditor = null;
+            canvas.Children.Remove(draft);
+        }
+        CancelUnfinishedDrawing();
+        SelectAnnotation(null);
+        DrawingToolSelected = false;
+        HideToolSettings();
+        refreshToolSelection();
+        canvas.Focus();
+        e.Handled = true;
+    }
     internal Action<Int32Rect>? InlineBoundsChanged;
     internal Func<Rect>? InlinePinBounds;
     private void Dismiss() { if(InlineClose!=null)InlineClose(); else Close(); }
@@ -27,7 +47,8 @@ public sealed class EditorWindow : Window
     internal FrameworkElement DetachSurface() { inlineEditing=true;canvas.ClipToBounds=false;if(CaptureData.Items.TryGetValue(original,out var capture))inlineWorkspace=new Rect(-capture.X,-capture.Y,capture.Desktop.PixelWidth,capture.Desktop.PixelHeight); ((ScrollViewer)((DockPanel)Content).Children[2]).Content=null; ((DockPanel)Content).Children.Remove(InlineBar); Content=null; return canvas; }
     internal BitmapSource Export()=>Render();
     internal void HideToolSettings() { if(toolSettingsPopup!=null)toolSettingsPopup.IsOpen=false; }
-    private sealed record Edit(UIElement Item,int Index,bool Removed);
+    private abstract record Change;
+    private sealed record Edit(UIElement Item,int Index,bool Removed):Change;
     internal void RefreshToolSettingsPosition()
     {
         if(toolSettingsPopup==null || !toolSettingsPopup.IsOpen || PresentationSource.FromVisual(InlineBar)==null)return;
@@ -43,7 +64,7 @@ public sealed class EditorWindow : Window
         // A Popup is a separate native window; moving its canvas anchor does not reposition it automatically.
         double offset=toolSettingsPopup.HorizontalOffset;
         toolSettingsPopup.HorizontalOffset=offset+0.01;toolSettingsPopup.HorizontalOffset=offset;
-    }    private readonly Stack<Edit> undo=new(),redo=new();
+    }    private readonly Stack<Change> undo=new(),redo=new();
     private UIElement? selectedAnnotation;
     private SelectionOutline? selectionOutline;
     private readonly ComboBox tools = new() { Width = 85, ItemsSource = new[] { "矩形", "椭圆", "箭头", "直线", "虚线", "书写", "文字", "标号", "马赛克" }, SelectedIndex = 0 };
@@ -74,7 +95,7 @@ public sealed class EditorWindow : Window
     private FontFamily annotationFontFamily=new("Microsoft YaHei UI");
     private TextBox? textEditor;
     private System.Windows.Controls.Primitives.Popup toolSettingsPopup=null!;
-    public EditorWindow(BitmapSource image, Action<BitmapSource> completed, Action<BitmapSource> ocr, IReadOnlyList<BitmapSource>? history=null)
+    public EditorWindow(BitmapSource image, Action<BitmapSource> completed, Action<BitmapSource> ocr, IReadOnlyList<BitmapSource>? history=null, bool longImage=false)
     {
         original=image; Title="截图编辑 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做"; Width=1050; Height=750;
         Style=(Style)Application.Current.FindResource(typeof(Window));
@@ -82,19 +103,64 @@ public sealed class EditorWindow : Window
         var root=new DockPanel(); DockPanel.SetDock(hint,Dock.Bottom);root.Children.Add(hint); var bar=new WrapPanel(); var toolbar=new StackPanel();toolbar.Children.Add(bar); DockPanel.SetDock(toolbar,Dock.Top); root.Children.Add(toolbar); InlineBar=toolbar;
         BuildAnnotationTools(bar,toolbar);
         void Button(string name, Action action) { var b=Icons.Button(name,true); b.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; bar.Children.Add(b); }
-        Button("撤回",Undo); Button("重做",Redo); Button("复制",()=> { var result=Render(); Clipboard.SetImage(result); completed(result); Dismiss(); });
+        Button("撤回",Undo); Button("重做",Redo);
+        AddCropTool(bar);
+        Button("复制",()=> { var result=Render(); Clipboard.SetImage(result); completed(result); Dismiss(); });
         Button("保存",()=> { var dialog=new SaveFileDialog { Filter="PNG 图片|*.png|JPEG 图片|*.jpg", FileName="截图_"+DateTime.Now.ToString("yyyyMMdd_HHmmss"), OverwritePrompt=true }; if(dialog.ShowDialog()!=true)return; var result=Render(); BitmapEncoder encoder=dialog.FilterIndex==2?new JpegBitmapEncoder():new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(result)); using var stream=File.Create(dialog.FileName); encoder.Save(stream); completed(result); Dismiss(); });
-        Button("贴图置顶",()=> { var bounds=InlinePinBounds?.Invoke() ?? GetPinBounds();PinCurrent(completed,bitmap=>PresentPin(bitmap,bounds,ocr)); }); Button("OCR",()=>ocr(Render())); Button("取消",Dismiss);
+        InlineLongScreenshotButton=Icons.Button("截长图模式",true) as Button ?? throw new InvalidOperationException("截长图按钮创建失败");
+        InlineLongScreenshotButton.Visibility=Visibility.Collapsed;
+        InlineLongScreenshotButton.Click+=(_,_)=> { ConfirmCrop(); InlineLongScreenshot?.Invoke(); };
+        bar.Children.Add(InlineLongScreenshotButton);
+        Button("贴图置顶",()=> {
+            var bounds=InlinePinBounds?.Invoke() ?? GetPinBounds();
+            if(longImage && Window.GetWindow(canvas) is Window host)
+                bounds=new Rect(host.PointToScreen(new Point()),new Size(original.PixelWidth,original.PixelHeight));
+            PinCurrent(completed,bitmap=>PresentPin(bitmap,bounds,ocr));
+        }); Button("OCR",()=>ocr(Render())); Button("取消",Dismiss);
         canvas=new Canvas { Width=image.PixelWidth, Height=image.PixelHeight, Background=new ImageBrush(image), ClipToBounds=true,Focusable=true };
-        root.Children.Add(new ScrollViewer { Content=canvas, HorizontalScrollBarVisibility=ScrollBarVisibility.Auto, VerticalScrollBarVisibility=ScrollBarVisibility.Auto }); Content=root;
+        AttachCropInput();
+        var viewport = new ScrollViewer { Content=canvas, HorizontalScrollBarVisibility=ScrollBarVisibility.Auto, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+        if (longImage)
+        {
+            toolSettingsPopup.PreviewKeyDown += ExitLongAnnotation;
+            hint.Visibility=Visibility.Collapsed;
+            viewport.Content=null;
+            var zoom=new ScaleTransform(1,1);
+            var frame = new Border
+            {
+                Child = new Border { Child=canvas, LayoutTransform=zoom },
+                BorderBrush = Brushes.DeepSkyBlue, BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromRgb(37,37,37)), Padding = new Thickness(5),
+                Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top
+            };
+            frame.PreviewMouseLeftButtonDown += (_,e) =>
+            {
+                if (canvas.IsMouseOver && (Cropping || DrawingToolSelected || HitsAnnotation(e))) return;
+                var host = Window.GetWindow(frame);
+                if (host == null || e.LeftButton != MouseButtonState.Pressed) return;
+                e.Handled = true;
+                host.DragMove();
+                RefreshToolSettingsPosition();
+            };
+            viewport.Content=frame;
+            viewport.ToolTip="Ctrl + 滚轮缩放";
+            viewport.PreviewMouseWheel+=(_,e)=>{
+                if(Keyboard.Modifiers!=ModifierKeys.Control)return;
+                zoom.ScaleX=zoom.ScaleY=Math.Clamp(zoom.ScaleX*Math.Pow(1.2,e.Delta/120d),0.05,4);
+                e.Handled=true;
+            };
+        }
+        root.Children.Add(viewport); Content=root;
         canvas.MouseLeftButtonDown+=Begin; canvas.MouseMove+=Move;
         canvas.MouseLeftButtonUp+=(_,_)=> { canvas.ReleaseMouseCapture();FinishDrawing();movingAnnotation=null;selectionOutline?.InvalidateVisual(); };
         var snapshots=new List<BitmapSource>(history ?? Array.Empty<BitmapSource>());
         int index=snapshots.IndexOf(image);if(index<0) { snapshots.Add(image);index=snapshots.Count-1; }
-        var states=new Dictionary<int,(List<UIElement> Items,Edit[] Undo,Edit[] Redo,int Number,BitmapSource Image)>();
+        var states=new Dictionary<int,(List<UIElement> Items,Change[] Undo,Change[] Redo,int Number,BitmapSource Image)>();
         void Background(BitmapSource value) { original=value;canvas.Width=value.PixelWidth;canvas.Height=value.PixelHeight;canvas.Background=new ImageBrush(value); }
         InlineKeys=(_,e)=>
         {
+            if(HandleCropKey(e))return;
             if(CaptureKeys.Typing())return;
             if(e.Key==Key.Delete && Keyboard.Modifiers==ModifierKeys.None) { DeleteSelected();e.Handled=true;return; }
             if(e.Key==Key.Escape) { if(InlineEscape!=null)InlineEscape();else Dismiss();e.Handled=true;return; }
@@ -140,10 +206,7 @@ public sealed class EditorWindow : Window
             types.Visibility=category<2?Visibility.Visible:Visibility.Collapsed;
             toolSettingsPopup.PlacementTarget=InlineBar;
             toolSettingsPopup.Placement=System.Windows.Controls.Primitives.PlacementMode.Custom;
-            toolSettingsPopup.CustomPopupPlacementCallback=(popupSize,targetSize,offset)=>new[] {
-                new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(0,targetSize.Height+4),System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
-                new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(0,-popupSize.Height-4),System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical)
-            };
+            toolSettingsPopup.CustomPopupPlacementCallback=(popup,target,_)=>PinnedChrome.PlaceToolbar(InlineBar,popup,target);
             if(toolSettingsPopup.Child is Border frame)
             {
                 double available=SystemParameters.WorkArea.Width-32;
@@ -306,11 +369,11 @@ public sealed class EditorWindow : Window
         {
             for(int i=0;i<selected.Count;i++)
             {
-                bool active=DrawingToolSelected && i==tools.SelectedIndex;selected[i].Background=active?new SolidColorBrush(Color.FromRgb(35,81,88)):new SolidColorBrush(Color.FromRgb(41,41,41));selected[i].Foreground=active?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.WhiteSmoke;
-                selected[i].BorderBrush=active?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.Transparent;
+                bool active=DrawingToolSelected && i==tools.SelectedIndex;
+                System.Windows.Controls.Primitives.Selector.SetIsSelected(selected[i],active);
                 System.Windows.Automation.AutomationProperties.SetHelpText(selected[i],active?"已选中":"点击选择工具");
             }
-            void Primary(Button button,bool active) { button.Foreground=active?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.WhiteSmoke;button.BorderBrush=active?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.Transparent; }
+            void Primary(Button button,bool active)=>System.Windows.Controls.Primitives.Selector.SetIsSelected(button,active);
             Primary(shapeButton,DrawingToolSelected && tools.SelectedIndex<2);Primary(lineButton,DrawingToolSelected && tools.SelectedIndex>=2 && tools.SelectedIndex<=4);
             textStyles.Visibility=tools.SelectedItem?.ToString()=="文字"?Visibility.Visible:Visibility.Collapsed;
             familyButton.Visibility=tools.SelectedItem?.ToString()=="文字"?Visibility.Visible:Visibility.Collapsed;
@@ -334,6 +397,7 @@ public sealed class EditorWindow : Window
             }
         }
         NormalizePropertyControls(settingsContent);
+        refreshToolSelection = UpdateSelection;
         UpdateSelection();Divider();
         Closed+=(_,_)=>toolSettingsPopup.IsOpen=false;
     }
@@ -391,7 +455,7 @@ public sealed class EditorWindow : Window
         };
         if(valid)return;
         canvas.Children.Remove(item);
-        if(undo.TryPeek(out var edit) && edit.Item==item && !edit.Removed)undo.Pop();
+        if(undo.TryPeek(out var change) && change is Edit edit && edit.Item==item && !edit.Removed)undo.Pop();
         if(selectedAnnotation==item)SelectAnnotation(null);
     }    private void Move(object sender,MouseEventArgs e)
     {
@@ -562,15 +626,17 @@ public sealed class EditorWindow : Window
     private void Undo()
     {
         CommitText();SelectAnnotation(null);
-        if(!undo.TryPop(out var edit))return;
-        if(edit.Removed)canvas.Children.Insert(Math.Min(edit.Index,canvas.Children.Count),edit.Item);else canvas.Children.Remove(edit.Item);
-        redo.Push(edit);
+        if(!undo.TryPop(out var change))return;
+        if(change is CropEdit crop)ApplyCropImage(crop.Before,-crop.X,-crop.Y,crop.ClippedBefore);
+        else if(change is Edit edit) { if(edit.Removed)canvas.Children.Insert(Math.Min(edit.Index,canvas.Children.Count),edit.Item);else canvas.Children.Remove(edit.Item); }
+        redo.Push(change);
     }
     private void Redo()
     {
-        SelectAnnotation(null);if(!redo.TryPop(out var edit))return;
-        if(edit.Removed)canvas.Children.Remove(edit.Item);else canvas.Children.Insert(Math.Min(edit.Index,canvas.Children.Count),edit.Item);
-        undo.Push(edit);
+        SelectAnnotation(null);if(!redo.TryPop(out var change))return;
+        if(change is CropEdit crop)ApplyCropImage(crop.After,crop.X,crop.Y,true);
+        else if(change is Edit edit) { if(edit.Removed)canvas.Children.Remove(edit.Item);else canvas.Children.Insert(Math.Min(edit.Index,canvas.Children.Count),edit.Item); }
+        undo.Push(change);
     }
     private sealed class SelectionOutline : System.Windows.Documents.Adorner
     {
@@ -583,10 +649,12 @@ public sealed class EditorWindow : Window
             if(bounds.IsEmpty)return;bounds.Inflate(3,3);
             context.DrawRectangle(null,new Pen(Brushes.DeepSkyBlue,1) { DashStyle=DashStyles.Dash },bounds);
         }
-    }    private BitmapSource Render() { CommitText(); canvas.UpdateLayout(); var bitmap=new RenderTargetBitmap((int)canvas.Width,(int)canvas.Height,96,96,PixelFormats.Pbgra32); bitmap.Render(canvas); bitmap.Freeze(); return bitmap; }
+    }    private BitmapSource Render() { ConfirmCrop(); CommitText(); canvas.UpdateLayout(); var bitmap=new RenderTargetBitmap((int)canvas.Width,(int)canvas.Height,96,96,PixelFormats.Pbgra32); bitmap.Render(canvas); bitmap.Freeze(); return bitmap; }
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr handle,IntPtr after,int x,int y,int width,int height,uint flags);
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct NativeBounds { public int Left,Top,Right,Bottom; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct TrackLimits { public System.Drawing.Point Reserved,MaxSize,MaxPosition,MinTrack,MaxTrack; }
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr handle,out NativeBounds bounds);
     internal static bool MovePinnedWindow(Window window,Key key)
     {
@@ -599,6 +667,11 @@ public sealed class EditorWindow : Window
     }
     internal static bool ShouldMovePinned(bool drawingToolSelected,bool annotationHit)=>!drawingToolSelected && !annotationHit;
     internal static bool ShouldExitPinnedEditing(bool editing,bool typing)=>editing && !typing;
+    internal static bool PositionDraggedPin(Window window,System.Drawing.Point cursor,System.Drawing.Point grabOffset)
+    {
+        var hwnd=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        return SetWindowPos(hwnd,IntPtr.Zero,cursor.X-grabOffset.X,cursor.Y-grabOffset.Y,0,0,0x0001|0x0004|0x0010);
+    }
     public static void Pin(BitmapSource image,Rect? screenBounds=null,Action<BitmapSource>? recognize=null)
     {
         BitmapSource currentImage=image;
@@ -607,18 +680,89 @@ public sealed class EditorWindow : Window
         var work=SystemParameters.WorkArea;
         double factor=Math.Min(1,Math.Min(work.Width*0.75/image.PixelWidth,work.Height*0.75/image.PixelHeight));
         var window=new Window { Title="截图贴图 · 方向键微调 · 拖动移动 · 滚轮缩放 · 右键菜单 · Esc 关闭", Content=chrome,AllowsTransparency=true,Background=Brushes.Transparent, Width=Math.Max(40,image.PixelWidth*factor)+padding, Height=Math.Max(40,image.PixelHeight*factor)+padding, MinWidth=40+padding,MinHeight=40+padding,Topmost=true,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.CenterScreen };
-        picture.MouseLeftButtonDown+=(_,e)=> { window.Activate();picture.Focus();Keyboard.Focus(picture);window.DragMove();e.Handled=true; };
+        System.Drawing.Point? dragOffset=null;
+        void BeginPinDrag()
+        {
+            var hwnd=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            var cursor=System.Windows.Forms.Cursor.Position;
+            if(GetWindowRect(hwnd,out var rect) && window.CaptureMouse())
+                dragOffset=new System.Drawing.Point(cursor.X-rect.Left,cursor.Y-rect.Top);
+        }
+        window.PreviewMouseMove+=(_,e)=>
+        {
+            if(dragOffset is not System.Drawing.Point offset)return;
+            if(e.LeftButton==MouseButtonState.Pressed)
+                PositionDraggedPin(window,System.Windows.Forms.Cursor.Position,offset);
+            else window.ReleaseMouseCapture();
+            e.Handled=true;
+        };
+        window.PreviewMouseLeftButtonUp+=(_,e)=>
+        {
+            if(dragOffset==null)return;
+            window.ReleaseMouseCapture();
+            e.Handled=true;
+        };
+        window.LostMouseCapture+=(_,_)=>dragOffset=null;
+        picture.MouseLeftButtonDown+=(_,e)=> { window.Activate();picture.Focus();Keyboard.Focus(picture);BeginPinDrag();e.Handled=true; };
         double targetWidth=window.Width-padding,targetHeight=window.Height-padding;
+        double thumbnailScale=targetWidth/image.PixelWidth;
+        window.MinWidth=padding+1;
+        window.MinHeight=padding+1;
+        // WPF uses the native track size limit when measuring the window.
+        // Let a pinned image extend past the monitor at its original resolution.
+        window.MaxWidth=Math.Max(work.Width+padding,image.PixelWidth+padding);
+        window.MaxHeight=Math.Max(work.Height+padding,image.PixelHeight+padding);
+        window.SourceInitialized+=(_,_) =>
+        {
+            var source=(System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window);
+            source.AddHook((IntPtr hwnd,int message,IntPtr wParam,IntPtr lParam,ref bool handled) =>
+            {
+                if(message==0x24) // WM_GETMINMAXINFO: Windows supplies screen-sized maximum track dimensions.
+                {
+                    var limits=System.Runtime.InteropServices.Marshal.PtrToStructure<TrackLimits>(lParam);
+                    var dpi=VisualTreeHelper.GetDpi(window);
+                    limits.MaxTrack.X=Math.Max(limits.MaxTrack.X,(int)Math.Ceiling(window.MaxWidth*dpi.DpiScaleX));
+                    limits.MaxTrack.Y=Math.Max(limits.MaxTrack.Y,(int)Math.Ceiling(window.MaxHeight*dpi.DpiScaleY));
+                    System.Runtime.InteropServices.Marshal.StructureToPtr(limits,lParam,false);
+                }
+                return IntPtr.Zero;
+            });
+        };
         var resizeTimer=new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval=TimeSpan.FromMilliseconds(24) };
         var qualityTimer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(180) };
         qualityTimer.Tick+=(_,_)=> { qualityTimer.Stop(); RenderOptions.SetBitmapScalingMode(picture,BitmapScalingMode.HighQuality); };
+        var zoomLabel=new TextBlock { Foreground=Brushes.White, FontSize=14 };
+        var zoomBadge=new Border
+        {
+            HorizontalAlignment=HorizontalAlignment.Left, VerticalAlignment=VerticalAlignment.Top,
+            Margin=new Thickness(PinnedChrome.Inset+4,PinnedChrome.Inset+4,0,0),
+            Background=Brushes.Black, CornerRadius=new CornerRadius(4), Padding=new Thickness(8,3,8,3),
+            IsHitTestVisible=false, Visibility=Visibility.Collapsed, Child=zoomLabel
+        };
+        chrome.Children.Add(zoomBadge);
+        Panel.SetZIndex(zoomBadge,8);
+        var zoomTimer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(850) };
+        zoomTimer.Tick+=(_,_)=> { zoomTimer.Stop(); zoomBadge.Visibility=Visibility.Collapsed; };
+        void ShowZoom(double scale)
+        {
+            zoomLabel.Text=scale.ToString("0.#%");
+            zoomBadge.Visibility=Visibility.Visible;
+            zoomTimer.Stop();
+            zoomTimer.Start();
+        }
+        void ApplySize()
+        {
+            var dpi=VisualTreeHelper.GetDpi(window);
+            double left=window.Left,top=window.Top;
+            chrome.SetImageSize(targetWidth,targetHeight);
+            window.Width=Math.Ceiling((targetWidth+padding)*dpi.DpiScaleX)/dpi.DpiScaleX;
+            window.Height=Math.Ceiling((targetHeight+padding)*dpi.DpiScaleY)/dpi.DpiScaleY;
+            window.Left=left;window.Top=top;
+        }
         resizeTimer.Tick+=(_,_)=>
         {
             resizeTimer.Stop();
-            // Keep the top-left anchor fixed and avoid SizeToContent fighting native window limits.
-            double left=window.Left,top=window.Top;
-            window.Width=targetWidth+padding;window.Height=targetHeight+padding;
-            window.Left=left;window.Top=top;
+            ApplySize();
             qualityTimer.Stop();qualityTimer.Start();
         };
         window.SizeToContent=SizeToContent.Manual;
@@ -626,10 +770,15 @@ public sealed class EditorWindow : Window
         {
             e.Handled=true;
             double f=Math.Pow(1.1,e.Delta/120d);
-            double min=Math.Max(40d/image.PixelWidth,40d/image.PixelHeight);
-            double max=Math.Min(work.Width/image.PixelWidth,work.Height/image.PixelHeight);
-            double scale=Math.Clamp(targetWidth/image.PixelWidth*f,min,Math.Max(min,max));
-            double nextWidth=image.PixelWidth*scale,nextHeight=image.PixelHeight*scale;
+            var dpi=VisualTreeHelper.GetDpi(window);
+            double originalScale=1/dpi.DpiScaleX;
+            double min=Math.Min(thumbnailScale,Math.Min(originalScale,Math.Max(40d/currentImage.PixelWidth,40d/currentImage.PixelHeight)));
+            double max=Math.Max(originalScale,Math.Min(work.Width/currentImage.PixelWidth,work.Height/currentImage.PixelHeight));
+            double previous=targetWidth/currentImage.PixelWidth;
+            double scale=Math.Clamp(previous*f,min,max);
+            if ((previous-originalScale)*(scale-originalScale)<0) scale=originalScale;
+            double nextWidth=currentImage.PixelWidth*scale,nextHeight=currentImage.PixelHeight*scale;
+            ShowZoom(nextWidth*dpi.DpiScaleX/currentImage.PixelWidth);
             // Wheel events at either limit must not schedule layout or change rendering quality.
             if(Math.Abs(nextWidth-targetWidth)<0.01 && Math.Abs(nextHeight-targetHeight)<0.01)return;
             targetWidth=nextWidth;targetHeight=nextHeight;
@@ -657,6 +806,14 @@ public sealed class EditorWindow : Window
             activeEditor=current;current.InlineClose=CloseEditing;
             current.InlineEscape=CommitAndCloseEditing;
             current.InlinePinImage=updated=> { currentImage=updated;picture.Source=currentImage; };
+            current.InlineCropChanged=(dx,dy,w,h)=>{
+                double scale=targetWidth/currentImage.PixelWidth;
+                targetWidth=w*scale;targetHeight=h*scale;
+                window.Left+=dx*scale;window.Top+=dy*scale;
+                ApplySize();
+                currentImage=current.Export();picture.Source=currentImage;
+                chrome.RefreshToolbarPosition();
+            };
             var surface=current.DetachSurface();
             var handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;double availableWidth=SystemParameters.WorkArea.Width-24;
             if(handle!=IntPtr.Zero && GetWindowRect(handle,out var rect))
@@ -667,17 +824,19 @@ public sealed class EditorWindow : Window
             chrome.MeasureEditorToolbar(current.InlineBar,availableWidth);
             chrome.ShowEditor(surface,e=>
             {
-                if(!ShouldMovePinned(current.DrawingToolSelected,current.HitsAnnotation(e)))return false;
-                current.CancelPointerAction();window.DragMove();return true;
+                if(current.Cropping || !ShouldMovePinned(current.DrawingToolSelected,current.HitsAnnotation(e)))return false;
+                current.CancelPointerAction();BeginPinDrag();return true;
             },(_,e)=>current.InlineKeys(window,e));
         }
         window.LocationChanged+=(_,_)=> { chrome.RefreshToolbarPosition();activeEditor?.RefreshToolSettingsPosition(); };
         window.PreviewKeyDown+=(_,e)=>
         {
+            if(activeEditor?.HandleCropKey(e)==true)return;
             if(e.Key!=Key.Escape || !ShouldExitPinnedEditing(activeEditor!=null,CaptureKeys.Typing()))return;
             CommitAndCloseEditing();e.Handled=true;
         };
-        window.Closed+=(_,_)=> { resizeTimer.Stop();qualityTimer.Stop();CloseEditing(); };        var menu=new ContextMenu();
+        window.Closed+=(_,_)=> { resizeTimer.Stop();qualityTimer.Stop();zoomTimer.Stop();CloseEditing(); };
+        var menu=new ContextMenu();
         void Item(string title,Action action) { var item=new MenuItem { Header=title, Icon=Icons.Glyph(Icons.Name(title) ?? "info",16) }; item.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"贴图操作失败"); } }; menu.Items.Add(item); }
         Item("复制图片",()=>Clipboard.SetImage(currentImage));
         editingItem=new MenuItem { Header="显示编辑操作栏",ToolTip="按 Esc 退出标注，再拖动贴图移动位置。",Icon=Icons.Glyph(Icons.Name("编辑") ?? "edit",16),IsCheckable=true };editingItem.Click+=(_,_)=> { if(editingItem.IsChecked)OpenEditing();else CloseEditing(); };menu.Items.Add(editingItem);
@@ -713,19 +872,43 @@ public sealed class EditorWindow : Window
         opacityMenu.PreviewKeyDown+=(_,e)=> { if(e.Key is Key.Enter or Key.Space or Key.Right) { HighlightOpacity(window.Opacity);opacityPopup.IsOpen=true;e.Handled=true; } };
         menu.Closed+=(_,_)=>opacityPopup.IsOpen=false;
         menu.Items.Add(opacityMenu);
-        Item("恢复原始大小",()=> { targetWidth=image.PixelWidth;targetHeight=image.PixelHeight;resizeTimer.Start(); });
+        Item("恢复原始大小",()=> {
+            var dpi=VisualTreeHelper.GetDpi(window);
+            targetWidth=currentImage.PixelWidth/dpi.DpiScaleX;
+            targetHeight=currentImage.PixelHeight/dpi.DpiScaleY;
+            ShowZoom(1);
+            resizeTimer.Start();
+        });
         Item("关闭贴图（Esc）",window.Close); picture.ContextMenu=menu;
         window.KeyDown+=(_,e)=> { if(Keyboard.Modifiers==ModifierKeys.None && MovePinnedWindow(window,e.Key)) { e.Handled=true;return; } if(e.Key==Key.Escape) { window.Close();e.Handled=true; } else if(e.Key==Key.C && Keyboard.Modifiers==ModifierKeys.Control) { Clipboard.SetImage(currentImage);e.Handled=true; } };
-        if(screenBounds.HasValue) { window.Opacity=0;window.WindowStartupLocation=WindowStartupLocation.Manual; }
+        window.Opacity=0;
+        window.WindowStartupLocation=WindowStartupLocation.Manual;
         window.Show();
-        if(screenBounds is Rect bounds)
         {
-            var screen=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)bounds.X,(int)bounds.Y));
+            var anchor=screenBounds is Rect bounds
+                ? new System.Drawing.Point((int)Math.Round(bounds.X),(int)Math.Round(bounds.Y))
+                : System.Windows.Forms.Cursor.Position;
+            var screen=System.Windows.Forms.Screen.FromPoint(anchor);
+            var area=screen.WorkingArea;
             double scale=CaptureWindow.GetDpi(screen)/96d;
-            int inset=(int)Math.Round(PinnedChrome.Inset*scale);
-            SetWindowPos(new System.Windows.Interop.WindowInteropHelper(window).Handle,new IntPtr(-1),(int)Math.Round(bounds.X)-inset,(int)Math.Round(bounds.Y)-inset,(int)Math.Round(bounds.Width)+inset*2,(int)Math.Round(bounds.Height)+inset*2,0x10);
-            targetWidth=bounds.Width/scale;targetHeight=bounds.Height/scale;
-            window.Width=targetWidth+padding;window.Height=targetHeight+padding;
+            int inset=(int)Math.Ceiling(PinnedChrome.Inset*scale);
+            int availableWidth=Math.Max(1,area.Width-2*inset-2);
+            int availableHeight=Math.Max(1,area.Height-2*inset-2);
+            double fit=Math.Min(1,Math.Min((double)availableWidth/image.PixelWidth,(double)availableHeight/image.PixelHeight));
+            int w=Math.Max(1,(int)Math.Floor(image.PixelWidth*fit));
+            int h=Math.Max(1,(int)Math.Floor(image.PixelHeight*fit));
+            int left=screenBounds.HasValue?anchor.X-inset:area.Left+(area.Width-w)/2-inset;
+            int top=screenBounds.HasValue?anchor.Y-inset:area.Top+(area.Height-h)/2-inset;
+            if(fit<1 || !screenBounds.HasValue)
+            {
+                left=Math.Clamp(left,area.Left,area.Right-w-2*inset);
+                top=Math.Clamp(top,area.Top,area.Bottom-h-2*inset);
+            }
+            SetWindowPos(new System.Windows.Interop.WindowInteropHelper(window).Handle,new IntPtr(-1),left,top,w+2*inset,h+2*inset,0x10);
+            targetWidth=image.PixelWidth*fit/scale;
+            targetHeight=image.PixelHeight*fit/scale;
+            thumbnailScale=targetWidth/image.PixelWidth;
+            ApplySize();
         }
         window.Opacity=1;window.Activate();
     }

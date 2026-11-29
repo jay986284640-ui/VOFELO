@@ -11,9 +11,247 @@ using System.Windows.Media.Imaging;
 using VOFELO;
 internal static class Program
 {
+    private static void CheckDelayPicker()
+    {
+        var app=new App();
+        app.InitializeComponent();
+        Storage.Root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
+        var main=new MainWindow();
+        main.OpenSettings();
+        var window=app.Windows.OfType<Window>().Single(w=>w.IsVisible);
+        window.UpdateLayout();
+        static System.Collections.Generic.IEnumerable<T> Find<T>(DependencyObject parent) where T:DependencyObject
+        {
+            for(int i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++)
+            {
+                var child=VisualTreeHelper.GetChild(parent,i);
+                if(child is T value)yield return value;
+                foreach(var item in Find<T>(child))yield return item;
+            }
+        }
+        var picker=Find<ComboBox>(window).Single(c=>AutomationProperties.GetName(c)=="截图延迟时间");
+        foreach(string value in new[]{"3 秒","5 秒","10 秒"})
+        {
+            if(value!="3 秒")picker.SelectedItem=value;
+            window.UpdateLayout();
+            var text=Find<TextBlock>(picker).Single(t=>t.Text==value);
+            var rect=text.TransformToAncestor(picker).TransformBounds(new Rect(text.RenderSize));
+            if(rect.Top<0 || rect.Bottom>picker.ActualHeight || rect.Width<text.DesiredSize.Width ||
+                rect.Right>picker.ActualWidth-picker.Padding.Right+1 || rect.Height<text.FontSize)
+                throw new Exception($"Clipped delay label {value}: {rect}");
+        }
+        window.Close();
+        Console.WriteLine("PASS default and selected delay labels fit the compact settings row");
+    }
+    private static void CheckDelayedCapture()
+    {
+        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
+        app.Resources.Add("DropdownMenuItem",new Style(typeof(MenuItem)));
+        System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
+        var main=new MainWindow();
+        main.Capture(delay:3);
+        var countdown=app.Windows.OfType<Window>().Where(w=>w.IsVisible).ToArray();
+        var monitors=System.Windows.Forms.Screen.AllScreens;
+        if(countdown.Length!=monitors.Length || countdown.Count(w=>w.Content is Border { Child: not null })!=1)
+            throw new Exception("Countdown must outline each monitor and display one timer");
+        foreach(var w in countdown)
+        {
+            w.UpdateLayout();
+            var origin=w.PointToScreen(new Point());
+            var end=w.PointToScreen(new Point(w.ActualWidth,w.ActualHeight));
+            if(w.ShowActivated || w.IsHitTestVisible || !w.Topmost || w.Content is not Border {BorderThickness.Left: >0} ||
+                !monitors.Any(m=>Math.Abs(origin.X-m.Bounds.Left)<=1 && Math.Abs(origin.Y-m.Bounds.Top)<=1 &&
+                    Math.Abs(end.X-m.Bounds.Right)<=1 && Math.Abs(end.Y-m.Bounds.Bottom)<=1))
+                throw new Exception("Countdown border must follow monitor bounds and allow desktop interaction");
+        }
+        main.Capture(delay:3);
+        var cancellation=new System.Windows.Threading.DispatcherFrame();
+        var cancelTimeout=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(200)};
+        cancelTimeout.Tick+=(_,_)=>{ cancelTimeout.Stop(); cancellation.Continue=false; };
+        cancelTimeout.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(cancellation);
+        if(countdown.Any(w=>w.IsVisible))throw new Exception("Repeated delay shortcut did not cancel countdown");
+        var loop=new System.Windows.Threading.DispatcherFrame();
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        var timer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(50)};
+        bool ready=false;
+        timer.Tick+=(_,_)=>{
+            var capture=app.Windows.OfType<CaptureWindow>().FirstOrDefault(w=>w.IsLoaded);
+            if(capture!=null)
+            {
+                var bounds=System.Windows.Forms.SystemInformation.VirtualScreen;
+                var canvas=(Canvas)capture.Content;
+                var selected=canvas.Children.OfType<System.Windows.Shapes.Rectangle>().First();
+                var toolbar=canvas.Children.OfType<Border>().Single(b=>b.IsVisible);
+                bool ShowsButton(DependencyObject node,string name)
+                {
+                    if(node is Button b && b.IsVisible && AutomationProperties.GetName(b)==name)return true;
+                    for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
+                        if(ShowsButton(VisualTreeHelper.GetChild(node,i),name))return true;
+                    return false;
+                }
+                toolbar.UpdateLayout();
+                ready=canvas.Children.OfType<Viewbox>().Any(v=>v.Child is Canvas) && selected.Width==capture.Width && selected.Height==capture.Height &&
+                    capture.IsVisible && ShowsButton(toolbar,"裁剪") && ShowsButton(toolbar,"截长图模式") &&
+                    ((ImageBrush)canvas.Background).ImageSource is BitmapSource image &&
+                    image.PixelWidth==bounds.Width && image.PixelHeight==bounds.Height;
+                capture.Close();
+            }
+            if(capture!=null || watch.Elapsed.TotalSeconds>8){timer.Stop();loop.Continue=false;}
+        };
+        timer.Start();
+        main.Capture(delay:1);
+        System.Windows.Threading.Dispatcher.PushFrame(loop);
+        if(!ready)throw new Exception("Countdown did not open the full desktop with the annotation toolbar");
+        Console.WriteLine("PASS cancellable countdown opens the full desktop directly in the annotation interface");
+    }
+    private static void CheckCaptureHints()
+    {
+        var type=typeof(App).Assembly.GetType("VOFELO.CaptureKeys")!;
+        var tip=(Grid)type.GetMethod("Tip")!.Invoke(null,null)!;
+        static bool Outlined(object? label)=>label?.GetType().GetProperty("HasOutline")?.GetValue(label) is true;
+        var caps=tip.Children.OfType<StackPanel>().SelectMany(row=>row.Children.OfType<Border>()).ToArray();
+        var descriptions=tip.Children.OfType<Control>().ToArray();
+        if(tip.IsHitTestVisible || caps.Length!=11 || caps.Any(cap=>!Outlined(cap.Child)) ||
+            descriptions.Length!=4 || descriptions.Any(label=>!Outlined(label) || Grid.GetColumn(label)!=1 || label.HorizontalAlignment!=HorizontalAlignment.Left))
+            throw new Exception("Capture hints must have outlined keycaps and left-aligned outlined descriptions");
+        var modes=(Grid)type.GetMethod("AddModeHints",BindingFlags.NonPublic|BindingFlags.Static)!.Invoke(null,new object?[]{tip})!;
+        var labels=modes.Children.OfType<StackPanel>().Single();
+        var modeCaps=modes.Children.OfType<Border>().Concat(labels.Children.OfType<Border>()).ToArray();
+        var counts=new int[tip.RowDefinitions.Count];
+        foreach(var keys in tip.Children.OfType<StackPanel>())counts[Grid.GetRow(keys)]=keys.Children.Count;
+        counts[Grid.GetRow(modes)]=modeCaps.Length;
+        if(!counts.SequenceEqual(new[]{4,4,2,2,1}))throw new Exception("Hint rows must be ordered by descending key count");
+        var sharedLabel=modes.Children.OfType<Control>().Single();
+        static string? Caption(UIElement label)=>label.GetType().GetProperty("Text")?.GetValue(label) as string;
+        if(labels.HorizontalAlignment!=HorizontalAlignment.Right || Grid.GetColumn(labels)!=0 ||
+            !modeCaps.Select(cap=>Caption(cap.Child)).SequenceEqual(new[]{"L","G"}) || modeCaps.Any(cap=>!Outlined(cap.Child)) ||
+            Grid.GetColumn(sharedLabel)!=1 || sharedLabel.HorizontalAlignment!=HorizontalAlignment.Left ||
+            !Outlined(sharedLabel) || Caption(sharedLabel)!="截长图/录制")
+            throw new Exception("Long capture and recording must share a row with outlined hints");
+        Console.WriteLine("PASS outlined capture keycaps, descriptions and shared L/G hint row");
+    }
     static System.Windows.Media.Imaging.BitmapSource BitmapSourceForTest()=>System.Windows.Media.Imaging.BitmapSource.Create(100,100,96,96,PixelFormats.Bgra32,null,new byte[40000],400);
+    private static void CheckCrop()
+    {
+        var app=new App();
+        app.InitializeComponent();
+        foreach(var longImage in new[]{false,true})
+        {
+            var editor=new EditorWindow(BitmapSourceForTest(),_=>{},_=>{},longImage:longImage);
+            editor.Show();
+            const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            var type=typeof(EditorWindow);
+            var canvas=(Canvas)type.GetField("canvas",flags)!.GetValue(editor)!;
+            var shape=new System.Windows.Shapes.Rectangle {Width=16,Height=8,Fill=Brushes.Red};
+            Canvas.SetLeft(shape,20);Canvas.SetTop(shape,30);canvas.Children.Add(shape);
+            object? Call(string name,params object[] args)=>type.GetMethod(name,flags|BindingFlags.DeclaredOnly)!.Invoke(editor,args);
+            var cropField=type.GetField("cropButton",flags)!;
+            var cropButton=(Button)cropField.GetValue(editor)!;
+            void CheckHighlight(bool active)
+            {
+                cropButton.ApplyTemplate();
+                var frame=(Border)cropButton.Template.FindName("Frame",cropButton);
+                if(System.Windows.Controls.Primitives.Selector.GetIsSelected(cropButton)!=active ||
+                    (((SolidColorBrush)frame.Background).Color==Color.FromRgb(35,81,88))!=active ||
+                    (((SolidColorBrush)cropButton.Foreground).Color==Color.FromRgb(67,200,223))!=active)
+                    throw new Exception("Crop button highlight does not follow crop mode");
+            }
+            type.GetProperty("CropWindows",flags)!.SetValue(editor,new[]{new Rect(24,20,48,55),new Rect(-10,0,100,88)});
+            cropButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            CheckHighlight(true);
+            Int32Rect PreviewBounds()
+            {
+                var border=type.GetField("cropFrame",flags)!.GetValue(editor)!;
+                return (Int32Rect)border.GetType().GetProperty("Bounds",flags)!.GetValue(border)!;
+            }
+            Call("RecommendCrop",new Point(5,15));
+            if(PreviewBounds()!=new Int32Rect(0,0,90,88))throw new Exception("Crop recommendation outside image bounds");
+            Call("RecommendCrop",new Point(40,40));
+            if(PreviewBounds()!=new Int32Rect(24,20,48,55))throw new Exception("Front window did not win crop recommendation");
+            Call("StartCropDrag",new Point(40,40));
+            Call("RecommendCrop",new Point(95,95));
+            if(PreviewBounds()!=new Int32Rect(24,20,48,55))throw new Exception("Locked crop changed on hover");
+            if(!(bool)Call("CancelCrop")!)throw new Exception("Crop button did not enter crop mode");
+            CheckHighlight(false);
+            var before=(BitmapSource)Call("Export")!;
+            var bounds=new Int32Rect(15,25,45,50);
+            var expected=ScrollStitcher.Read(new CroppedBitmap(before,bounds));
+            cropButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Call("RecommendCrop",new Point(95,95));
+            if(PreviewBounds()!=new Int32Rect(0,0,100,100))throw new Exception("Desktop fallback did not cover image");
+            if((bool)Call("StartCropDrag",new Point(90,92))!)throw new Exception("Crop interior started a new selection");
+            if(!(bool)Call("StartCropDrag",new Point(0,0))!)throw new Exception("Missing full-image crop corner");
+            Call("DragCrop",new Point(15,25));
+            if(!(bool)Call("StartCropDrag",new Point(100,100))!)throw new Exception("Missing opposite crop corner");
+            Call("DragCrop",new Point(60,75));
+            CheckHighlight(true);
+            if(canvas.Width!=100 || canvas.Height!=100)throw new Exception("Border drag applied crop prematurely");
+            canvas.UpdateLayout();
+            var overlay=(FrameworkElement)type.GetField("cropFrame",flags)!.GetValue(editor)!;
+            var preview=new RenderTargetBitmap(100,100,96,96,PixelFormats.Pbgra32);
+            preview.Render(overlay);
+            var pixels=new byte[100*100*4];
+            preview.CopyPixels(pixels,400,0);
+            int outside=4*(10*100+10),inside=4*(45*100+35);
+            if(pixels[outside+3] is 0 or 255 || pixels[outside]==0 || pixels[outside]!=pixels[outside+1] ||
+                pixels[outside]!=pixels[outside+2] || pixels[inside+3]!=0 ||
+                !Enumerable.Range(0,10000).Any(i=>pixels[4*i+2]==255 && pixels[4*i+1]==140 && pixels[4*i]==0))
+                throw new Exception("Crop preview must show an orange frame, a neutral gray mask and a clear interior");
+            cropButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            CheckHighlight(false);
+            void Verify()
+            {
+                var result=(BitmapSource)Call("Export")!;
+                if(result.PixelWidth!=45 || result.PixelHeight!=50 || !ScrollStitcher.Read(result).SequenceEqual(expected) ||
+                    !canvas.Children.Contains(shape))throw new Exception("Crop lost annotation geometry or pixels");
+            }
+            Verify();Call("Undo");
+            if(!ScrollStitcher.Read((BitmapSource)Call("Export")!).SequenceEqual(ScrollStitcher.Read(before)))throw new Exception("Crop undo failed");
+            Call("Redo");Verify();editor.Close();
+        }
+        Console.WriteLine("PASS crop mode, cancellation, editable annotations, pixel export, undo and redo for screenshot and long image");
+    }
     [STAThread] static void Main(string[] args)
     {
+        if(args.Contains("--long-outline"))
+        {
+            var outlineApp=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+            outlineApp.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
+            var type=typeof(CaptureWindow).Assembly.GetType("VOFELO.LongCaptureWindow")!;
+            Action<BitmapSource> ignore=_=>{};
+            foreach(var monitor in System.Windows.Forms.Screen.AllScreens)
+            {
+                var region=monitor.Bounds;
+                var session=(Window)Activator.CreateInstance(type,region,CaptureWindow.Grab(region),ignore,ignore)!;
+                try
+                {
+                    session.Show();
+                    session.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    var outline=(Window)type.GetField("outline",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(session)!;
+                    var border=(Border)outline.Content;
+                    var start=border.PointToScreen(new Point());
+                    var end=border.PointToScreen(new Point(border.ActualWidth,border.ActualHeight));
+                    if(!outline.IsVisible || border.BorderThickness.Left<=0 ||
+                        Math.Round(start.X)!=region.Left || Math.Round(start.Y)!=region.Top ||
+                        Math.Round(end.X)!=region.Right || Math.Round(end.Y)!=region.Bottom)
+                        throw new Exception($"Full-screen long capture outline is outside {region}: {start} to {end}");
+                }
+                finally { session.Close(); }
+            }
+            Console.WriteLine("PASS full-screen long capture outline on each connected monitor");
+            return;
+        }
+        if(args.Contains("--capture-hints")) { CheckCaptureHints(); return; }
+        if(args.Contains("--delay-picker")) { CheckDelayPicker(); return; }
+        if(args.Contains("--crop")) { CheckCrop(); return; }
+        if(args.Contains("--delayed-capture")) { CheckDelayedCapture(); return; }
+        if(args.Contains("--auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(); return; }
+        if(args.Contains("--fullscreen-auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(fullscreen:true); return; }
+        if(args.Contains("--delayed-auto-scroll")) { DelayedScrollCheck.Run(); return; }
+        if(args.Contains("--delayed-l-scroll")) { DelayedScrollCheck.Run(keyboard:true); return; }
+        if (args.Contains("--long-capture")) { ScrollStitchChecks.Run(); return; }
         if(args.Contains("--tooltip"))
         {
             // Pump a real dispatcher without starting the tray or the single-instance host.
@@ -21,6 +259,78 @@ internal static class Program
             System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(App).TypeHandle);
             CheckToolTipLifetime();
             CheckPopupHoverTip();
+            return;
+        }
+        if(args.Contains("--pin-scale"))
+        {
+            var host=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+            host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
+            host.Resources.Add("DropdownMenuItem",new Style(typeof(MenuItem)));
+            const int width=320,height=8000;
+            var bitmap=BitmapSource.Create(width,height,96,96,PixelFormats.Bgra32,null,new byte[width*height*4],width*4);
+            var area=System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+            EditorWindow.Pin(bitmap,new Rect(area.Left+40,area.Top+40,width,height));
+            var pin=host.Windows.OfType<Window>().Single();
+            var pinLayout=(Grid)pin.Content;
+            var image=(Image)((Grid)((Border)pinLayout.Children[0]).Child).Children[0];
+            pin.UpdateLayout();
+            var topLeft=image.PointToScreen(new Point());
+            var bottomRight=image.PointToScreen(new Point(image.ActualWidth,image.ActualHeight));
+            if(topLeft.X<area.Left || topLeft.Y<area.Top || bottomRight.X>area.Right+1 ||
+                bottomRight.Y>area.Bottom+1 ||
+                Math.Abs((bottomRight.X-topLeft.X)-(bottomRight.Y-topLeft.Y)*width/height)>1)
+                throw new Exception($"Initial thumbnail {topLeft}..{bottomRight}, monitor {area}, window {pin.Width}x{pin.Height}");
+            void CheckScale()
+            {
+                // Wait for the coalesced resize and WPF layout.
+                var frame=new System.Windows.Threading.DispatcherFrame();
+                var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(150) };
+                timer.Tick+=(_,_)=>{timer.Stop();frame.Continue=false;};timer.Start();
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                pin.UpdateLayout();
+                var a=image.PointToScreen(new Point());
+                var b=image.PointToScreen(new Point(image.ActualWidth,image.ActualHeight));
+                var windowExtent=pin.PointToScreen(new Point(pin.ActualWidth,pin.ActualHeight))-pin.PointToScreen(new Point());
+                if(Math.Abs(b.X-a.X-width)>1 || Math.Abs(b.Y-a.Y-height)>1 || windowExtent.Y<height)
+                    throw new Exception($"Pinned image is {b.X-a.X} x {b.Y-a.Y} physical pixels");
+            }
+            image.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice,Environment.TickCount,120*80){ RoutedEvent=UIElement.MouseWheelEvent });
+            CheckScale();
+            image.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice,Environment.TickCount,-120){ RoutedEvent=UIElement.MouseWheelEvent });
+            image.ContextMenu.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"恢复原始大小")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            CheckScale();
+            var drag=typeof(EditorWindow).GetMethod("PositionDraggedPin",BindingFlags.Static|BindingFlags.NonPublic)!;
+            var offset=new System.Drawing.Point(24,500);
+            foreach(int y in new[]{area.Top+300,area.Top+200,area.Top+100,area.Top+600})
+            {
+                var cursor=new System.Drawing.Point(area.Left+200,y);
+                drag.Invoke(null,new object[]{pin,cursor,offset});
+                var origin=pin.PointToScreen(new Point());
+                if(Math.Abs(origin.Y-(cursor.Y-offset.Y))>1 || Math.Abs(origin.X-(cursor.X-offset.X))>1)
+                    throw new Exception($"Pin stopped at {origin} while dragging past top edge");
+            }
+            pin.Close();
+            EditorWindow.Pin(BitmapSourceForTest(),new Rect(area.Left+40,area.Top+40,100,100));
+            var smallPin=host.Windows.OfType<Window>().Single();
+            var smallChrome=(Grid)smallPin.Content;
+            var smallImage=(Image)((Grid)((Border)smallChrome.Children[0]).Child).Children[0];
+            var edit=smallImage.ContextMenu.Items.OfType<MenuItem>().Single(i=>Equals(i.Header,"显示编辑操作栏"));
+            edit.IsChecked=true;
+            edit.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var smallPopup=(System.Windows.Controls.Primitives.Popup)smallChrome.GetType().GetField("toolbarPopup",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(smallChrome)!;
+            var bar=(FrameworkElement)smallPopup.Child;
+            foreach(int y in new[]{area.Bottom-72,area.Top+60,area.Bottom-20})
+            {
+                drag.Invoke(null,new object[]{smallPin,new System.Drawing.Point(area.Left+40,y),new System.Drawing.Point()});
+                smallPin.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                var start=bar.PointToScreen(new Point());
+                var end=bar.PointToScreen(new Point(bar.ActualWidth,bar.ActualHeight));
+                if(start.Y<area.Top || end.Y>area.Bottom+1 || (y==area.Top+60 ? start.Y<=y+100 : end.Y>y+12))
+                    throw new Exception($"Dragged pin toolbar at {start}..{end} for pin y={y}, work area {area}");
+            }
+            smallPin.Close();
+            Console.WriteLine("PASS dragged toolbar moves above and below the pin within the monitor work area");
+            Console.WriteLine("PASS wheel and restore: entire pinned window contains 320 x 8000 physical pixels");
             return;
         }
         var app=new App();app.InitializeComponent();
@@ -312,15 +622,7 @@ internal static class Program
         }
         Console.WriteLine("PASS eight resize handles respect bounds/minimum size and export resized region without scaling annotations");
         cropEditor.Close();Console.WriteLine("PASS crop boundary moves, annotations remain screen-fixed, limits compensate correctly and outside marks are clipped only on export");
-        var keyTip=(Grid)typeof(App).Assembly.GetType("VOFELO.CaptureKeys")!.GetMethod("Tip")!.Invoke(null,null)!;
-        int capCount=0,descriptionCount=0;
-        foreach(UIElement child in keyTip.Children)
-        {
-            if(child is StackPanel keys)foreach(var cap in keys.Children) {if(cap is not Border frame || frame.Child is not TextBlock)throw new Exception("key label needs a rectangular cap");capCount++;}
-            if(child is TextBlock description) {if(description.TextAlignment!=TextAlignment.Left || Grid.GetColumn(description)!=1)throw new Exception("descriptions must align left in one column");descriptionCount++;}
-        }
-        if(capCount!=11 || descriptionCount!=4 || keyTip.IsHitTestVisible)throw new Exception("invalid noninteractive keycap hint");
-        Console.WriteLine("PASS eleven rectangular keycaps and four left-aligned description rows");
+        CheckCaptureHints();
         var hiddenPin=new Window {Width=120,Height=80,Left=100,Top=100,WindowStyle=WindowStyle.None,ShowActivated=false};
         var pinHandle=new System.Windows.Interop.WindowInteropHelper(hiddenPin).EnsureHandle();
         var nativeRect=typeof(EditorWindow).GetMethod("GetWindowRect",BindingFlags.Static|BindingFlags.NonPublic)!;
@@ -353,7 +655,7 @@ internal static class Program
         if(!pinned)throw new Exception("pin not invoked");
         Console.WriteLine("PASS fill toggle and overlay closes before a single pin is presented");
         EditorWindow.Pin(BitmapSourceForTest());
-        var pinnedWindow=app.Windows.OfType<Window>().Last(w=>w.Content is Grid grid && grid.GetType().Name=="PinnedChrome");var pinnedRoot=(Grid)pinnedWindow.Content;var pinnedPicture=(Image)((Border)pinnedRoot.Children[0]).Child;
+        var pinnedWindow=app.Windows.OfType<Window>().Last(w=>w.Content is Grid grid && grid.GetType().Name=="PinnedChrome");var pinnedRoot=(Grid)pinnedWindow.Content;var pinnedPicture=(Image)((Grid)((Border)pinnedRoot.Children[0]).Child).Children[0];
         var editToggle=(MenuItem)pinnedPicture.ContextMenu.Items[1];if(!editToggle.IsCheckable)throw new Exception("pinned toolbar menu entry must be a toggle");
         var pinEditor=new EditorWindow(BitmapSourceForTest(),_=>{},_=>{});var pinSurface=(FrameworkElement)typeof(EditorWindow).GetMethod("DetachSurface",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinEditor,null)!;var pinBar=(FrameworkElement)typeof(EditorWindow).GetField("InlineBar",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(pinEditor)!;chromeType.GetMethod("CloseEditor",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,null);chromeType.GetMethod("MeasureEditorToolbar",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,new object[] {pinBar,SystemParameters.WorkArea.Width-24});chromeType.GetMethod("ShowEditor",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,new object[] {pinSurface,new Func<MouseButtonEventArgs,bool>(_=>false),new KeyEventHandler((_,_)=>{})});var popupField=chromeType.GetField("toolbarPopup",BindingFlags.Instance|BindingFlags.NonPublic)!;
         var toolbarPopup=(System.Windows.Controls.Primitives.Popup?)popupField.GetValue(pinnedRoot);if(toolbarPopup?.Child is not Border editorBarFrame)throw new Exception("pinned popup toolbar host was not attached");var editorBarScroll=(ScrollViewer)editorBarFrame.Child;var editorBarContent=(FrameworkElement)editorBarScroll.Content;

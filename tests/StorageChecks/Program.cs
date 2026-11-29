@@ -22,9 +22,14 @@ try
     Storage.Root=directory;
     Check(Storage.Load().Model=="saved-model","saving a portable copy preserves the original configuration");
     var defaults=new Settings();
+    Check(defaults.DelayedCaptureSeconds==3 && new Settings {DelayedCaptureSeconds=37}.DelayedCaptureSeconds==3,"delay defaults to three seconds");
+    Storage.Save(new Settings {DelayedCaptureSeconds=10});
+    Check(Storage.Load().DelayedCaptureSeconds==10,"capture delay persists");
     var defaultKeys=new[] {defaults.CaptureHotkey,defaults.TranslateHotkey,defaults.OcrHotkey}.Concat(defaults.ExtraHotkeys.Values).ToList();
     Check(defaultKeys.All(key=>key.StartsWith("Ctrl+Alt+") && key.Split('+').Length==3) && defaultKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count()==defaultKeys.Count,"default shortcut prefix and uniqueness");
-    Check(defaults.ShortcutEnabled.Where(pair=>pair.Value).Count()==4 && !defaults.ShortcutEnabled["GIF 录制"] && !defaults.ShortcutEnabled["长截图"],"only four frequent entry points enabled by default");
+    Check(defaults.ShortcutEnabled.Where(pair=>pair.Value).Count()==4 && !defaults.ShortcutEnabled["GIF 录制"],"only four frequent entry points enabled by default");
+    Check(!defaults.ExtraHotkeys.ContainsKey("长截图") && !defaults.ShortcutEnabled.ContainsKey("长截图"),"long capture is a local capture action");
+    Check(!defaults.ExtraHotkeys.ContainsKey("窗口截图") && !defaults.ShortcutEnabled.ContainsKey("窗口截图"),"window selection has no dedicated global shortcut");
     Storage.Save(new Settings {CaptureHotkey="Ctrl+Alt+K",ExtraHotkeys=new() { ["剪贴板翻译"]="" },ShortcutEnabled=new() { ["区域截图"]=false }});
     var customKeys=Storage.Load();Check(customKeys.CaptureHotkey=="Ctrl+Alt+K" && customKeys.ExtraHotkeys["剪贴板翻译"]=="" && !customKeys.ShortcutEnabled["区域截图"],"existing custom keys and disabled state preserved");
     Check(WordExchange.Import("{\"Text\":\" hello \",\"Meaning\":null}\n{\"Text\":\"HELLO\"}",false).Single()==new Word("hello","",""),"normalize null fields and duplicate words");

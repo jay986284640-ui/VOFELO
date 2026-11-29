@@ -15,7 +15,7 @@ using Forms=System.Windows.Forms;
 namespace VOFELO;
 public sealed class MainWindow : Window
 {
-    private static readonly string[] AdditionalShortcuts={ "窗口截图", "延时截图", "长截图", "GIF 录制", "剪贴板翻译" };
+    private static readonly string[] AdditionalShortcuts={ "延时截图", "GIF 录制", "剪贴板翻译" };
     private Settings settings=Storage.Load();
     private Hotkeys? hotkeys;
     private readonly Dictionary<int,string> hotkeyErrors=new();
@@ -33,20 +33,21 @@ public sealed class MainWindow : Window
     private readonly Image preview=new() { MaxHeight=260, Stretch=System.Windows.Media.Stretch.Uniform };
     private readonly TextBox ocrText=new() { AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, MinHeight=90 };
     private bool capturing;
+    private CancellationTokenSource? countdown;
     private dynamic? voice;
     public MainWindow()
     {
         Style=(Style)Application.Current.FindResource(typeof(Window));
         Title="VOFELO · 翻译与 OCR"; Width=940; Height=720; MinWidth=700; MinHeight=500;
         words=Storage.LoadWords(); var root=new DockPanel(); var actions=new WrapPanel(); DockPanel.SetDock(actions,Dock.Top); root.Children.Add(actions);
-        AddButton(actions,"区域截图",()=>Capture()); AddButton(actions,"延时 3 秒截图",()=>Capture(false,3)); AddButton(actions,"截图 OCR",()=>Capture(true));
+        AddButton(actions,"区域截图",()=>Capture()); AddButton(actions,"延时截图",DelayedCapture); AddButton(actions,"截图 OCR",()=>Capture(true));
         AddButton(actions,"全屏截图",()=>Capture(false,0,true)); AddButton(actions,"退出",()=>Application.Current.Shutdown());
         DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(tabs); Content=root;
         BuildTranslate(); BuildHistory(); BuildWords();
         var context=new ContextMenu(); var configure=new MenuItem { Header="配置外接服务与快捷键" }; configure.Click+=(_,_)=>OpenSettings(); context.Items.Add(configure); ContextMenu=context;
         SourceInitialized+=(_,_)=> { hotkeys=new Hotkeys(new WindowInteropHelper(this).Handle); RegisterKeys(); };
         Closing+=(_,e)=> { e.Cancel=true; Hide(); };
-        Application.Current.Exit+=(_,_)=> { request?.Cancel(); hotkeys?.Dispose(); history.Clear(); StopSpeech(); };
+        Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); request?.Cancel(); hotkeys?.Dispose(); history.Clear(); StopSpeech(); };
     }
     public void Reveal() { Show(); WindowState=WindowState.Normal; Activate(); }
     private static void AddButton(Panel panel,string label,Action action,bool compact=false) { var button=Icons.Button(label,compact); button.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; panel.Children.Add(button); }
@@ -60,7 +61,7 @@ public sealed class MainWindow : Window
             string name=AdditionalShortcuts[i];
             string value=settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "";
             Action action=name switch {
-                "剪贴板翻译"=>()=> { Reveal(); tabs.SelectedIndex=0; if(Clipboard.ContainsText()) { input.Text=Clipboard.GetText(); _=Translate(); } else status.Text="剪贴板中没有文本"; }, "延时截图"=>()=>Capture(false,3),
+                "剪贴板翻译"=>()=> { Reveal(); tabs.SelectedIndex=0; if(Clipboard.ContainsText()) { input.Text=Clipboard.GetText(); _=Translate(); } else status.Text="剪贴板中没有文本"; }, "延时截图"=>DelayedCapture,
                 "单词本"=>()=> { Reveal(); tabs.SelectedIndex=2; },
                 "单词发音" or "句子朗读"=>()=> { Reveal(); Speak(input.Text); },
                 _=>()=> { Reveal(); status.Text=name+"功能待实现，快捷键已保留"; }
@@ -133,15 +134,37 @@ public sealed class MainWindow : Window
         voice!.Speak(value,3);
     }
     private void StopSpeech() { if(voice!=null) { try { voice.Speak("",3); } catch { } } }
+    private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
     public async void Capture(bool ocr=false,int delay=0,bool full=false)
     {
-        if(capturing)return; capturing=true;
+        if(capturing)return;
+        if(countdown!=null)
+        {
+            countdown.Cancel();
+            if(delay>0)return;
+        }
+        bool acquired=false;
         try
         {
             ToolTipLifetime.DismissCurrent();
             settingsWindow?.Hide();
-            Hide(); await Task.Delay(delay*1000+180);
-            var screen=Forms.Screen.FromPoint(Forms.Cursor.Position); var virtualBounds=Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
+            Hide();
+            if(delay>0)
+            {
+                using var pending=new CancellationTokenSource();
+                countdown=pending;
+                try
+                {
+                    await CaptureCountdown.WaitAsync(Forms.Screen.FromPoint(Forms.Cursor.Position),delay,pending.Token);
+                    pending.Token.ThrowIfCancellationRequested();
+                }
+                catch(OperationCanceledException) when(pending.IsCancellationRequested) { return; }
+                finally { countdown=null; }
+            }
+            capturing=acquired=true;
+            if(delay==0)await Task.Delay(180);
+            var capturePointer=Forms.Cursor.Position;
+            var screen=Forms.Screen.FromPoint(capturePointer); var virtualBounds=Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
             void Open(BitmapSource bitmap)
             {
                 preview.Source=bitmap; Remember(bitmap);
@@ -149,10 +172,19 @@ public sealed class MainWindow : Window
                 else new EditorWindow(bitmap,Remember,selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); },history.ToArray()).Show();
             }
             if(full)Open(image);
-            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray()); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog(); }
+            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog();
+                if (selection.LongRegion is System.Drawing.Rectangle region)
+                {
+                    await Task.Delay(160);
+                    var session = new LongCaptureWindow(region, CaptureWindow.Grab(region), Remember,
+                        selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); })
+                        { PreferredScrollPoint=delay>0 ? capturePointer : null };
+                    session.ShowDialog();
+                }
+            }
         }
         catch(Exception ex) { MessageBox.Show(ex.Message,"截图失败"); }
-        finally { capturing=false; }
+        finally { if(acquired)capturing=false; }
     }
     private async Task Recognize(BitmapSource image)
     {
@@ -240,13 +272,20 @@ public sealed class MainWindow : Window
         hotkeyIndicators.Clear();
         var shortcutBoxes=new Dictionary<string,TextBox>();
         var shortcutToggles=new Dictionary<string,CheckBox>();
+        int[] delayChoices={3,5,10};
+        var delayPicker=new ComboBox { Width=80,Height=30,Margin=new Thickness(2,0,2,0),Padding=new Thickness(8,0,24,0),VerticalAlignment=VerticalAlignment.Center,
+            ItemTemplate=(DataTemplate)Application.Current.FindResource("CompactDelayText"),
+            ItemsSource=delayChoices.Select(s=>$"{s} 秒").ToArray(),SelectedIndex=Array.IndexOf(delayChoices,settings.DelayedCaptureSeconds),
+            ToolTip="截图倒计时" };
+        System.Windows.Automation.AutomationProperties.SetName(delayPicker,"截图延迟时间");
         TextBox Shortcut(int id,string label,string value)
         {
             string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":AdditionalShortcuts[id-4];
             var row=new DockPanel { Height=32 };
             var enabled=new CheckBox { IsChecked=settings.ShortcutEnabled?.GetValueOrDefault(name,true) ?? true, Margin=new Thickness(2), Padding=new Thickness(0), VerticalAlignment=VerticalAlignment.Center, ToolTip="启用此快捷功能；关闭后保留键位" };
             DockPanel.SetDock(enabled,Dock.Left); row.Children.Add(enabled); shortcutToggles[name]=enabled;
-            var caption=new TextBlock { Text=label, Width=190, Margin=new Thickness(3), VerticalAlignment=VerticalAlignment.Center, FontSize=12 }; DockPanel.SetDock(caption,Dock.Left); row.Children.Add(caption);
+            var caption=new TextBlock { Text=label, Width=name=="延时截图"?106:190, Margin=new Thickness(3), VerticalAlignment=VerticalAlignment.Center, FontSize=12 }; DockPanel.SetDock(caption,Dock.Left); row.Children.Add(caption);
+            if(name=="延时截图") { DockPanel.SetDock(delayPicker,Dock.Left); row.Children.Add(delayPicker); }
             var indicator=new Button { Style=(Style)Application.Current.FindResource("WarningButton"), Cursor=Cursors.Help, VerticalAlignment=VerticalAlignment.Center };
             ToolTipService.SetInitialShowDelay(indicator,100);
             ToolTipService.SetShowDuration(indicator,30000);
@@ -268,12 +307,12 @@ public sealed class MainWindow : Window
         var ocrHotkey=Shortcut(3,"截图 OCR 快捷键",settings.OcrHotkey);
         for(int i=0;i<AdditionalShortcuts.Length;i++)
         {
-            var name=AdditionalShortcuts[i]; bool pending=name is "窗口截图" or "长截图" or "GIF 录制" or "词典查询";
+            var name=AdditionalShortcuts[i]; bool pending=name is "GIF 录制" or "词典查询";
             shortcutBoxes[name]=Shortcut(4+i,name+(pending?" · 待实现":""),settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "");
         }
         UpdateHotkeyIndicators();
         var shortcutsBar=new StackPanel { Orientation=Orientation.Horizontal };
-        AddButton(shortcutsBar,"恢复默认",()=> { var defaults=new Settings();captureKey.Text=defaults.CaptureHotkey;translateKey.Text=defaults.TranslateHotkey;ocrHotkey.Text=defaults.OcrHotkey;foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";foreach(var pair in shortcutToggles)pair.Value.IsChecked=defaults.ShortcutEnabled.GetValueOrDefault(pair.Key,true); });
+        AddButton(shortcutsBar,"恢复默认",()=> { var defaults=new Settings();delayPicker.SelectedIndex=Array.IndexOf(delayChoices,defaults.DelayedCaptureSeconds);captureKey.Text=defaults.CaptureHotkey;translateKey.Text=defaults.TranslateHotkey;ocrHotkey.Text=defaults.OcrHotkey;foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";foreach(var pair in shortcutToggles)pair.Value.IsChecked=defaults.ShortcutEnabled.GetValueOrDefault(pair.Key,true); });
         AddButton(shortcutsBar,"全部禁用",()=> { foreach(var toggle in shortcutToggles.Values)toggle.IsChecked=false; });
         panel.Children.Add(new TextBlock { Text="勾选启用快捷功能 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · ⚠ 悬停查看异常", FontSize=11, Margin=new Thickness(2), TextWrapping=TextWrapping.Wrap });
         var shortcutActions=new DockPanel { LastChildFill=false,HorizontalAlignment=HorizontalAlignment.Stretch };
@@ -328,6 +367,7 @@ public sealed class MainWindow : Window
         {
             var updated=new Settings { BaseUrl=endpoint.Text.Trim(),Model=model.Text.Trim(),Prompt=prompt.Text,ProtectedKey=WindowsSecrets.Protect(key.Password),OcrUrl=ocr.Text.Trim(),ProtectedOcrKey=WindowsSecrets.Protect(ocrKey.Password),CaptureHotkey=captureKey.Text.Trim(),TranslateHotkey=translateKey.Text.Trim(),OcrHotkey=ocrHotkey.Text.Trim(),HistoryEnabled=historyToggle.IsChecked==true,ProxyMode=proxyMode.SelectedIndex==2?"Custom":proxyMode.SelectedIndex==1?"Direct":"System",ProxyUrl=proxyUrl.Text.Trim() };
             updated.ShortcutEnabled=shortcutToggles.ToDictionary(pair=>pair.Key,pair=>pair.Value.IsChecked==true);
+            updated.DelayedCaptureSeconds=delayChoices[delayPicker.SelectedIndex];
             updated.ExtraHotkeys=shortcutBoxes.ToDictionary(pair=>pair.Key,pair=>pair.Value.Text.Trim());
             Services.ValidateProxy(updated);
             bool previousStartup=Startup.IsEnabled();

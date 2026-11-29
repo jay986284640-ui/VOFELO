@@ -17,8 +17,10 @@ public sealed class Settings
     public string ProxyMode { get; set; } = "System";
     public string ProxyUrl { get; set; } = "";
     public bool HistoryEnabled { get; set; } = true;
-    public Dictionary<string,bool> ShortcutEnabled { get; set; } = new() { ["区域截图"]=true,["选中文字翻译"]=true,["截图 OCR"]=true,["剪贴板翻译"]=true,["窗口截图"]=false,["延时截图"]=false,["长截图"]=false,["GIF 录制"]=false };
-    public Dictionary<string,string> ExtraHotkeys { get; set; } = new() { ["剪贴板翻译"]="Ctrl+Alt+B",["窗口截图"]="Ctrl+Alt+W",["延时截图"]="Ctrl+Alt+J",["长截图"]="Ctrl+Alt+H",["GIF 录制"]="Ctrl+Alt+G" };
+    private int delaySeconds=3;
+    public int DelayedCaptureSeconds { get=>delaySeconds; set=>delaySeconds=value is 3 or 5 or 10 ? value : 3; }
+    public Dictionary<string,bool> ShortcutEnabled { get; set; } = new() { ["区域截图"]=true,["选中文字翻译"]=true,["截图 OCR"]=true,["剪贴板翻译"]=true,["延时截图"]=false,["GIF 录制"]=false };
+    public Dictionary<string,string> ExtraHotkeys { get; set; } = new() { ["剪贴板翻译"]="Ctrl+Alt+B",["延时截图"]="Ctrl+Alt+J",["GIF 录制"]="Ctrl+Alt+G" };
     public string CaptureHotkey { get; set; } = "Ctrl+Alt+A";
     public string TranslateHotkey { get; set; } = "Ctrl+Alt+Q";
     public string OcrHotkey { get; set; } = "Ctrl+Alt+X";

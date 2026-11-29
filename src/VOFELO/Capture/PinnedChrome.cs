@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -10,15 +11,24 @@ internal sealed class PinnedChrome : Grid
 {
     internal const double Inset=12;
     private readonly Border imageHost,outline;
+    private readonly Grid imageLayer = new();
+    private readonly Image picture;
     private Grid? editingLayer;
     private Border? editorToolbar;
     private System.Windows.Controls.Primitives.Popup? toolbarPopup;
     internal PinnedChrome(Image image)
     {
         RowDefinitions.Add(new RowDefinition { Height=new GridLength(1,GridUnitType.Star) });
-        imageHost=new Border { Margin=new Thickness(Inset),Child=image };
+        picture=image;
+        imageLayer.Children.Add(image);
+        imageHost=new Border { Margin=new Thickness(Inset),Child=imageLayer };
         outline=new Border { Margin=new Thickness(Inset),BorderBrush=new SolidColorBrush(Color.FromRgb(110,110,110)),BorderThickness=new Thickness(1),IsHitTestVisible=false };
         Children.Add(imageHost);Children.Add(outline);SetRow(imageHost,0);SetRow(outline,0);SetZIndex(outline,7);SetVisible(true);
+    }
+    internal void SetImageSize(double width,double height)
+    {
+        imageLayer.Width=width;
+        imageLayer.Height=height;
     }
     internal void SetVisible(bool visible)
     {
@@ -61,9 +71,9 @@ internal sealed class PinnedChrome : Grid
     }
     internal void ShowEditor(FrameworkElement surface,Func<MouseButtonEventArgs,bool> dragPinned,KeyEventHandler handleEditKey)
     {
-        var layer=new Grid { Background=Brushes.Transparent,ClipToBounds=false,ContextMenu=((Image)imageHost.Child).ContextMenu };
-        var view=new Viewbox { Child=surface,Stretch=Stretch.Fill,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Margin=new Thickness(Inset),ClipToBounds=false };
-        layer.Children.Add(view);Children.Add(layer);SetRow(layer,0);SetZIndex(layer,5);editingLayer=layer;
+        var layer=new Grid { Background=Brushes.Transparent,ClipToBounds=false,ContextMenu=picture.ContextMenu };
+        var view=new Viewbox { Child=surface,Stretch=Stretch.Fill };
+        layer.Children.Add(view);imageLayer.Children.Add(layer);editingLayer=layer;
         layer.PreviewMouseLeftButtonDown+=(_,e)=>
         {
             for(DependencyObject? node=e.OriginalSource as DependencyObject;node!=null;node=node is Visual?VisualTreeHelper.GetParent(node):LogicalTreeHelper.GetParent(node))if(ReferenceEquals(node,editorToolbar))return;
@@ -71,18 +81,29 @@ internal sealed class PinnedChrome : Grid
         };
         layer.PreviewKeyDown+=handleEditKey;
         toolbarPopup=new System.Windows.Controls.Primitives.Popup { AllowsTransparency=true,StaysOpen=true,Placement=System.Windows.Controls.Primitives.PlacementMode.Custom,PlacementTarget=imageHost,Child=editorToolbar };
-        toolbarPopup.CustomPopupPlacementCallback=(popupSize,targetSize,offset)=>new[] {
-            new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(0,targetSize.Height+4),System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
-            new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(0,-popupSize.Height-4),System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical),
-            new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(targetSize.Width-popupSize.Width,targetSize.Height+4),System.Windows.Controls.Primitives.PopupPrimaryAxis.Vertical)
-        };
+        toolbarPopup.CustomPopupPlacementCallback=(popup,target,_)=>PlaceToolbar(imageHost,popup,target);
         editorToolbar!.PreviewKeyDown+=handleEditKey;
         toolbarPopup.PreviewKeyDown+=handleEditKey;
         toolbarPopup.IsOpen=true;
     }
+    internal static CustomPopupPlacement[] PlaceToolbar(FrameworkElement anchor,Size popup,Size target)
+    {
+        // WPF passes device-pixel bounds to the custom placement callback.
+        var origin=anchor.PointToScreen(new Point());
+        var bounds=new System.Drawing.Rectangle((int)origin.X,(int)origin.Y,
+            Math.Max(1,(int)Math.Ceiling(target.Width)),Math.Max(1,(int)Math.Ceiling(target.Height)));
+        var work=System.Windows.Forms.Screen.FromRectangle(bounds).WorkingArea;
+        double gap=4*VisualTreeHelper.GetDpi(anchor).DpiScaleY;
+        double lastTop=Math.Max(work.Top,work.Bottom-popup.Height);
+        double below=origin.Y+target.Height+gap,above=origin.Y-gap-popup.Height;
+        double y=below>lastTop && above>=work.Top ? above : below;
+        double x=Math.Clamp(origin.X,work.Left,Math.Max(work.Left,work.Right-popup.Width));
+        y=Math.Clamp(y,work.Top,lastTop);
+        return new[] { new CustomPopupPlacement(new Point(x-origin.X,y-origin.Y),PopupPrimaryAxis.None) };
+    }
     internal void CloseEditor()
     {
-        if(editingLayer!=null) { Children.Remove(editingLayer);editingLayer=null; }
+        if(editingLayer!=null) { imageLayer.Children.Remove(editingLayer);editingLayer=null; }
         if(toolbarPopup!=null) { toolbarPopup.IsOpen=false;toolbarPopup.Child=null;toolbarPopup=null; }
         editorToolbar=null;
     }

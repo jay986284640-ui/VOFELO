@@ -9,6 +9,7 @@ internal static class Icons
 {
     internal static string? Name(string label)
     {
+        if(label=="裁剪")return "crop";
         if(label.Contains("置顶")||label.Contains("贴图"))return "pin";
         if(label.Contains("取消")||label.Contains("关闭")||label.Contains("退出"))return "dismiss";
         if(label.Contains("撤回")||label.Contains("撤销"))return "arrow_undo";
@@ -23,7 +24,7 @@ internal static class Icons
         if(label.Contains("停止")||label.Contains("禁用"))return "stop";
         if(label.Contains("OCR")||label.Contains("识别"))return "scan_text";
         if(label.Contains("翻译")||label.Contains("Google"))return "translate";
-        if(label.Contains("截图")||label.Contains("选区"))return "camera";
+        if(label.Contains("截图")||label.Contains("选区")||label.Contains("长图"))return "camera";
         if(label.Contains("历史"))return "history";
         if(label.Contains("标注")||label.Contains("矩形")||label.Contains("椭圆")||label.Contains("箭头")||label.Contains("直线")||label.Contains("虚线")||label.Contains("书写")||label.Contains("文字")||label.Contains("标号")||label.Contains("马赛克"))return "edit";
         if(label.Contains("快捷键"))return "keyboard";

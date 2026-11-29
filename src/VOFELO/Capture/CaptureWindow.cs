@@ -16,10 +16,11 @@ public sealed class CaptureWindow : Window
     private Point start;
     private readonly BitmapSource desktop;
     private readonly double scaleX, scaleY;
+    internal System.Drawing.Rectangle? LongRegion { get; private set; }
     public event Action<BitmapSource>? Captured;
     public event Action<BitmapSource>? Copied;
     public event Action<BitmapSource>? Recognized;
-    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null)
+    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false)
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
@@ -45,6 +46,11 @@ public sealed class CaptureWindow : Window
         }
         canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-virtualBounds.Left)/scaleX); Canvas.SetTop(cursorPreview,(cursorLayer.Y-virtualBounds.Top)/scaleY); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth/scaleX;cursorPreview.Height=cursorLayer.Image.PixelHeight/scaleY; }
         var tip=CaptureKeys.Tip(); canvas.Children.Add(tip); Panel.SetZIndex(tip,100);
+        var modeHints=CaptureKeys.AddModeHints(tip);
+        var status=CaptureKeys.Description("请选定截图区域");
+        status.IsHitTestVisible=false;
+        canvas.Children.Add(status);
+        Panel.SetZIndex(status,100);
         void PlaceTip()
         {
             var working=dpiScreen.WorkingArea;
@@ -56,6 +62,8 @@ public sealed class CaptureWindow : Window
             tip.Measure(new Size(tip.MaxWidth,double.PositiveInfinity));
             Canvas.SetLeft(tip,left+8);
             Canvas.SetTop(tip,Math.Max(top,bottom-tip.DesiredSize.Height-8));
+            Canvas.SetRight(status,Width-right+18);
+            Canvas.SetBottom(status,Height-bottom+18);
         }
         tip.SizeChanged+=(_,_)=>PlaceTip();
         SizeChanged+=(_,_)=>PlaceTip();
@@ -65,12 +73,27 @@ public sealed class CaptureWindow : Window
         int index=liveIndex;
         var pages=new System.Collections.Generic.Dictionary<int,EditPage>();
         EditPage? page=null;
+        System.Drawing.Rectangle PhysicalRegion(Rect bounds)
+        {
+            var first = canvas.PointToScreen(bounds.TopLeft);
+            var last = canvas.PointToScreen(bounds.BottomRight);
+            return System.Drawing.Rectangle.FromLTRB((int)Math.Round(first.X),(int)Math.Round(first.Y),
+                (int)Math.Round(last.X),(int)Math.Round(last.Y));
+        }
+        void StartLongCapture()
+        {
+            if (index != liveIndex || page == null) return;
+            var region = PhysicalRegion(page.Bounds);
+            if (!Forms.Screen.FromRectangle(region).Bounds.Contains(region)) return;
+            LongRegion = region;
+            Close();
+        }
         bool selecting=false,dragged=false,moving=false;
         int resizeHandle=-1;
         Int32Rect originalCrop=default;
         Point pointerStart=default;
         Rect originalBounds=Rect.Empty;
-        var windows=WindowRegions.Snapshot(virtualBounds,scaleX);
+        var windows=WindowRegions.Snapshot(virtualBounds,1);
 
         Rect Frame()=>new(Canvas.GetLeft(selection),Canvas.GetTop(selection),selection.Width,selection.Height);
         void Place(Rect bounds)
@@ -86,6 +109,11 @@ public sealed class CaptureWindow : Window
             Canvas.SetTop(page.Surface,bounds.Top);
             page.Surface.Width=bounds.Width;
             page.Surface.Height=bounds.Height;
+            var region = PhysicalRegion(bounds);
+            bool single = Forms.Screen.FromRectangle(region).Bounds.Contains(region);
+            page.Editor.InlineLongScreenshotButton.IsEnabled = single;
+            modeHints.Visibility=index==liveIndex ? Visibility.Visible : Visibility.Collapsed;
+            status.Text=index!=liveIndex ? "正在查看历史截图" : single ? "已选定截图区域" : "截长图需要单屏选区";
             var bar=page.Toolbar;
             bar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
             double screenLeft=0,screenTop=0,screenRight=Width,screenBottom=Height,bestArea=-1;
@@ -105,14 +133,18 @@ public sealed class CaptureWindow : Window
             double y=bounds.Bottom+8;
             if(y+bar.DesiredSize.Height>screenBottom)y=bounds.Top-bar.DesiredSize.Height-8;
             y=Math.Clamp(y,screenTop,Math.Max(screenTop,screenBottom-bar.DesiredSize.Height));
-            Canvas.SetLeft(bar,x);
-            Canvas.SetTop(bar,y);
+            var barLeft=Math.Clamp(x+page.ToolbarOffset.X,screenLeft,Math.Max(screenLeft,screenRight-bar.DesiredSize.Width));
+            var barTop=Math.Clamp(y+page.ToolbarOffset.Y,screenTop,Math.Max(screenTop,screenBottom-bar.DesiredSize.Height));
+            page.ToolbarOffset=new Vector(barLeft-x,barTop-y);
+            Canvas.SetLeft(bar,barLeft);
+            Canvas.SetTop(bar,barTop);
             page.Editor.RefreshToolSettingsPosition();
         }
         void Recommend(Point point)
         {
+            var pixel=new Point(point.X*scaleX,point.Y*scaleY);
             foreach(var region in windows)
-                if(region.Contains(point)) { Place(region);return; }
+                if(region.Contains(pixel)) { Place(new Rect(region.X/scaleX,region.Y/scaleY,region.Width/scaleX,region.Height/scaleY));return; }
             Place(new Rect(0,0,Width,Height));
         }
         Rect HistoricalBounds(BitmapSource image)
@@ -126,13 +158,13 @@ public sealed class CaptureWindow : Window
             }
             return new Rect((Width-width)/2,(Height-height)/2,width,height);
         }
-        BitmapSource? CropDesktop()
+        BitmapSource? CropDesktop(bool entireDesktop=false)
         {
             var bounds=Frame();
             int x=Math.Clamp((int)(bounds.X*scaleX),0,desktop.PixelWidth-1);
             int y=Math.Clamp((int)(bounds.Y*scaleY),0,desktop.PixelHeight-1);
-            int w=Math.Min((int)(bounds.Width*scaleX),desktop.PixelWidth-x);
-            int h=Math.Min((int)(bounds.Height*scaleY),desktop.PixelHeight-y);
+            int w=entireDesktop?desktop.PixelWidth:Math.Min((int)(bounds.Width*scaleX),desktop.PixelWidth-x);
+            int h=entireDesktop?desktop.PixelHeight:Math.Min((int)(bounds.Height*scaleY),desktop.PixelHeight-y);
             if(w<2 || h<2)return null;
             var data=new CaptureData { Desktop=desktop,Cursor=cursorLayer,X=x,Y=y,ScreenX=virtualBounds.Left,ScreenY=virtualBounds.Top,Width=w,Height=h,Show=showCursor };
             var image=data.Render();
@@ -142,11 +174,37 @@ public sealed class CaptureWindow : Window
         EditPage CreatePage(BitmapSource image,Rect bounds,bool live)
         {
             var editor=new EditorWindow(image,bitmap=>Copied?.Invoke(bitmap),bitmap=> { Recognized?.Invoke(bitmap);Close(); });
+            if(selectDesktop && live)editor.CropWindows=windows;
             var surface=new Viewbox { Child=editor.DetachSurface(),Stretch=Stretch.Fill,ClipToBounds=!live };
             double availableWidth=Width-24;
             foreach(var monitor in Forms.Screen.AllScreens)availableWidth=Math.Min(availableWidth,monitor.WorkingArea.Width/scaleX-16);
+            editor.InlineLongScreenshotButton.Visibility=live?Visibility.Visible:Visibility.Collapsed;
+            var dots=new System.Windows.Controls.Primitives.UniformGrid { Rows=3,Columns=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
+            for(int i=0;i<6;i++)dots.Children.Add(new Ellipse { Width=3,Height=3,Margin=new Thickness(1.5),Fill=Brushes.Silver });
+            var grip=new Border { Child=dots,Width=24,Background=Brushes.Transparent,Cursor=Cursors.SizeAll,ToolTip="拖动截图操作栏" };
+            System.Windows.Automation.AutomationProperties.SetName(grip,"拖动截图操作栏");
+            ((Panel)editor.InlineBar.Children[0]).Children.Insert(0,grip);
             var toolbar=PinnedChrome.CreateEditorToolbar(editor.InlineBar,Math.Max(240,availableWidth));
             var result=new EditPage(editor,surface,toolbar,bounds);
+            Point lastPointer=default;
+            grip.MouseLeftButtonDown+=(_,e)=>{
+                lastPointer=e.GetPosition(canvas);
+                e.Handled=grip.CaptureMouse();
+            };
+            grip.MouseMove+=(_,e)=>{
+                if(!grip.IsMouseCaptured)return;
+                var pointer=e.GetPosition(canvas);
+                result.ToolbarOffset+=pointer-lastPointer;
+                lastPointer=pointer;
+                Place(result.Bounds);
+                e.Handled=true;
+            };
+            grip.MouseLeftButtonUp+=(_,e)=>{
+                if(!grip.IsMouseCaptured)return;
+                grip.ReleaseMouseCapture();
+                e.Handled=true;
+            };
+            if(live)editor.InlineLongScreenshot=StartLongCapture;
             editor.InlineClose=Close;
             editor.InlinePinBounds=()=>new Rect(surface.PointToScreen(new Point()),surface.PointToScreen(new Point(surface.ActualWidth,surface.ActualHeight)));
             if(live)
@@ -155,6 +213,7 @@ public sealed class CaptureWindow : Window
             }
             else
             {
+                editor.InlineCropChanged=(dx,dy,w,h)=>Place(new Rect(result.Bounds.X+dx/scaleX,result.Bounds.Y+dy/scaleY,w/scaleX,h/scaleY));
                 var toggle=new MenuItem { Header="显示编辑操作栏",IsCheckable=true,IsChecked=true,Icon=Icons.Glyph("edit",16) };
                 toggle.Click+=(_,_)=> {
                     toolbar.Visibility=toggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
@@ -199,6 +258,8 @@ public sealed class CaptureWindow : Window
                 if(index==liveIndex)
                 {
                     showResizeHandles=false;
+                    modeHints.Visibility=Visibility.Visible;
+                    status.Text="请选定截图区域";
                     lastSelection=Rect.Empty;
                     Cursor=Cursors.Cross;
                     Recommend(Mouse.GetPosition(canvas));
@@ -225,7 +286,18 @@ public sealed class CaptureWindow : Window
             bounds.Y=Math.Clamp(y,Math.Min(0,Height-bounds.Height),Math.Max(0,Height-bounds.Height));
             Place(bounds);
         }
-        Loaded+=(_,_)=>Recommend(Mouse.GetPosition(canvas));
+        void ConfirmSelection(bool entireDesktop)
+        {
+            var image=CropDesktop(entireDesktop);
+            if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
+            var selected=CreatePage(image,HistoricalBounds(image),true);
+            pages[liveIndex]=selected;
+            ShowPage(selected);
+        }
+        Loaded+=(_,_)=>{
+            if(selectDesktop) { Activate(); Place(new Rect(0,0,Width,Height)); ConfirmSelection(true); }
+            else Recommend(Mouse.GetPosition(canvas));
+        };
         Closed+=(_,_)=> {
             foreach(var entry in pages.Values) { entry.Editor.HideToolSettings();entry.Editor.Close(); }
         };
@@ -235,6 +307,7 @@ public sealed class CaptureWindow : Window
             if(page!=null)
             {
                 if(page.Toolbar.IsMouseOver)return;
+                if(page.Editor.Cropping)return;
                 resizeHandle=HitResize(pointer);
                 if(resizeHandle<0)
                 {
@@ -296,16 +369,17 @@ public sealed class CaptureWindow : Window
             resizeHandle=-1;
             if(!selecting)return;
             selecting=false;
-            var image=CropDesktop();
-            if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
-            var selected=CreatePage(image,HistoricalBounds(image),true);
-            pages[liveIndex]=selected;
-            ShowPage(selected);
+            ConfirmSelection(false);
         };
         MouseRightButtonUp+=(_,_)=> { if(index==liveIndex)Close(); };
         KeyDown+=(_,e)=>
         {
             if(CaptureKeys.Typing())return;
+            if(page?.Editor.HandleCropKey(e)==true)return;
+            if(e.Key==Key.L && Keyboard.Modifiers==ModifierKeys.None && index==liveIndex)
+            {
+                StartLongCapture();e.Handled=true;return;
+            }
             if(Keyboard.Modifiers==ModifierKeys.None && (e.Key==Key.OemComma || e.Key==Key.OemPeriod))
             {
                 Browse(e.Key==Key.OemComma?-1:1);
@@ -348,6 +422,7 @@ public sealed class CaptureWindow : Window
     private sealed record EditPage(EditorWindow Editor,Viewbox Surface,Border Toolbar,Rect InitialBounds)
     {
         internal Rect Bounds { get; set; }=InitialBounds;
+        internal Vector ToolbarOffset { get; set; }
     }
     [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);

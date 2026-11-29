@@ -2,6 +2,10 @@
     "variant":  "24_regular; square_filled uses 24_filled",
     "files":  [
                   {
+                      "sha256":  "82F5FBC7CB0C942959A3D693B33C48F6BECA79CFAFE7F3D44E5285C13BCC989E",
+                      "name":  "crop.svg"
+                  },
+                  {
                       "sha256":  "488566EEF8203823292A19660C47D4B9C86CA64E6910848342E6B5FA3C5A7558",
                       "name":  "arrow_clockwise.svg"
                   },

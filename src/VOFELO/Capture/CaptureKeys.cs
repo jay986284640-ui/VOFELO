@@ -39,7 +39,6 @@ internal sealed class CaptureCursor
 }
 internal static class CaptureKeys
 {
-    public const string Hint="W A S D    移 动 鼠 标\n↑ ↓ ← →    移 动 选 区\n,  .    上 一 张 / 下 一 张 历 史\n`    显 示 / 隐 藏 捕 获 鼠 标";
     public static Grid Tip()
     {
         var panel=new Grid { Margin=new Thickness(18,10,18,10),HorizontalAlignment=HorizontalAlignment.Left,Background=Brushes.Transparent,IsHitTestVisible=false,Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=3,ShadowDepth=1,Opacity=0.8} };
@@ -51,13 +50,50 @@ internal static class CaptureKeys
             var keys=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
             foreach(var key in rows[row].Item1)
             {
-                keys.Children.Add(new Border {Width=32,Height=30,Margin=new Thickness(0,0,6,0),CornerRadius=new CornerRadius(4),BorderBrush=Brushes.WhiteSmoke,BorderThickness=new Thickness(1,1,1,2),Background=new SolidColorBrush(Color.FromArgb(65,45,45,45)),Child=new TextBlock {Text=key,FontFamily=new FontFamily("Segoe UI"),FontSize=16,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,TextAlignment=TextAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0),Padding=new Thickness(0)} });
+                keys.Children.Add(Keycap(key));
             }
-            var description=new TextBlock {Text=rows[row].Item2,FontSize=18,FontFamily=new FontFamily("KaiTi, STKaiti, Microsoft YaHei UI"),FontWeight=FontWeights.Medium,Foreground=Brushes.White,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,TextAlignment=TextAlignment.Left};
+            var description=Description(rows[row].Item2);
             Grid.SetRow(keys,row);Grid.SetRow(description,row);Grid.SetColumn(description,1);panel.Children.Add(keys);panel.Children.Add(description);
         }
         return panel;
-    }    public static bool Typing()=>Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase || Keyboard.FocusedElement is ComboBox || Keyboard.FocusedElement is PasswordBox;
+    }
+    private static Border Keycap(string key)=>new()
+    {
+        Width=32,Height=30,Margin=new Thickness(0,0,6,0),CornerRadius=new CornerRadius(4),
+        BorderBrush=Brushes.WhiteSmoke,BorderThickness=new Thickness(1,1,1,2),
+        Background=new SolidColorBrush(Color.FromArgb(65,45,45,45)),
+        Child=new AnnotationText {Text=key,HasOutline=true,FontFamily=new FontFamily("Segoe UI"),FontSize=16,
+            FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,Focusable=false,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}
+    };
+    internal static AnnotationText Description(string text)=>new()
+    {
+        Text=text,HasOutline=true,FontSize=18,FontFamily=new FontFamily("KaiTi, STKaiti, Microsoft YaHei UI"),
+        FontWeight=FontWeights.Medium,Foreground=Brushes.White,Focusable=false,Margin=new Thickness(8,0,0,0),
+        VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left
+    };
+    internal static Grid AddModeHints(Grid tip)
+    {
+        const int index=3;
+        tip.RowDefinitions.Insert(index,new RowDefinition {Height=GridLength.Auto});
+        foreach(UIElement child in tip.Children)
+            if(Grid.GetRow(child)>=index)Grid.SetRow(child,Grid.GetRow(child)+1);
+        var row=new Grid {Height=42};
+        row.ColumnDefinitions.Add(new ColumnDefinition {Width=tip.ColumnDefinitions[0].Width});
+        row.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
+        var keys=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+        keys.Children.Add(Keycap("L"));
+        keys.Children.Add(Keycap("G"));
+        row.Children.Add(keys);
+        var label=Description("截长图/录制");
+        Grid.SetColumn(label,1);
+        row.Children.Add(label);
+        Grid.SetRow(row,index);
+        Grid.SetColumnSpan(row,2);
+        tip.Children.Add(row);
+        return row;
+    }
+    public static bool Typing()=>Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase || Keyboard.FocusedElement is ComboBox || Keyboard.FocusedElement is PasswordBox;
 
     public static bool MoveMouse(Key key)
     {
