@@ -11,7 +11,7 @@ namespace VOFELO;
 public sealed class CaptureWindow : Window
 {
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr handle,IntPtr after,int x,int y,int width,int height,uint flags);
-    private readonly Canvas canvas = new();
+    private readonly Canvas canvas = new() { Focusable=true };
     private readonly Rectangle selection = new() { Stroke = Brushes.DodgerBlue, StrokeThickness = 2, Fill = Brushes.Transparent, IsHitTestVisible=false, SnapsToDevicePixels=true };
     private Point start;
     private readonly BitmapSource desktop;
@@ -307,9 +307,10 @@ public sealed class CaptureWindow : Window
             if(gifShortcut)StartRegionMode(true);
         }
         Loaded+=(_,_)=>{
+            Activate();
+            canvas.Focus();
             if(selectDesktop)
             {
-                Activate();
                 var screen=dpiScreen.Bounds;
                 Place(new Rect((screen.Left-virtualBounds.Left)/scaleX,(screen.Top-virtualBounds.Top)/scaleY,
                     screen.Width/scaleX,screen.Height/scaleY));
@@ -352,6 +353,7 @@ public sealed class CaptureWindow : Window
                 start=pointer;
             }
             pointerStart=pointer;
+            canvas.Focus();
             canvas.CaptureMouse();
             e.Handled=true;
         };
@@ -392,6 +394,14 @@ public sealed class CaptureWindow : Window
             ConfirmSelection();
         };
         MouseRightButtonUp+=(_,_)=> { if(index==liveIndex)Close(); };
+        PreviewKeyDown+=(_,e)=>
+        {
+            if(e.Key!=Key.Escape || (page!=null && !moving && resizeHandle<0))return;
+            e.Handled=true;
+            selecting=false;
+            if(canvas.IsMouseCaptured)canvas.ReleaseMouseCapture();
+            Close();
+        };
         KeyDown+=(_,e)=>
         {
             if(CaptureKeys.Typing())return;
@@ -428,7 +438,6 @@ public sealed class CaptureWindow : Window
                 return;
             }
             if(page!=null) { page.Editor.InlineKeys(this,e);return; }
-            if(e.Key==Key.Escape) { Close();e.Handled=true;return; }
             if(Keyboard.Modifiers!=ModifierKeys.None)return;
             if(CaptureKeys.MoveMouse(e.Key))e.Handled=true;
             if(e.Key==Key.Oem3)

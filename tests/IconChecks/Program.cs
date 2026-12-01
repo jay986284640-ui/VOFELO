@@ -135,6 +135,38 @@ internal static class Program
             throw new Exception("Pinning must show the pin and leave hidden application windows hidden");
         Console.WriteLine("PASS cancellable countdown selects the pointer monitor and captures only the original monitor for editing");
     }
+    private static void CheckSelectionEscape()
+    {
+        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        var screen=System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
+        var image=CaptureWindow.Grab(screen.Bounds);
+        var input=new TextBox();
+        var previous=new Window { Content=input };
+        previous.Show();
+        foreach(bool drag in new[]{false,true})
+        {
+            previous.Activate();
+            input.Focus();
+            var capture=new CaptureWindow(screen.Bounds,screen,image);
+            capture.Show();
+            app.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var canvas=(Canvas)capture.Content;
+            if(!canvas.IsKeyboardFocused)throw new Exception("Selection did not take keyboard focus");
+            if(drag)
+            {
+                canvas.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left)
+                    { RoutedEvent=UIElement.PreviewMouseLeftButtonDownEvent });
+                if(!canvas.IsMouseCaptured)throw new Exception("Selection did not capture the mouse");
+            }
+            var escape=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(canvas)!,Environment.TickCount,Key.Escape)
+                { RoutedEvent=Keyboard.PreviewKeyDownEvent };
+            canvas.RaiseEvent(escape);
+            if(!escape.Handled || capture.IsVisible || canvas.IsMouseCaptured)
+                throw new Exception("Escape must close the selection and release the mouse");
+        }
+        previous.Close();
+        Console.WriteLine("PASS Escape cancels selection before clicking and while holding the mouse");
+    }
     private static void CheckCaptureHints()
     {
         var type=typeof(App).Assembly.GetType("VOFELO.CaptureKeys")!;
@@ -278,6 +310,7 @@ internal static class Program
         if(args.Contains("--delay-picker")) { CheckDelayPicker(); return; }
         if(args.Contains("--crop")) { CheckCrop(); return; }
         if(args.Contains("--delayed-capture")) { CheckDelayedCapture(); return; }
+        if(args.Contains("--selection-escape")) { CheckSelectionEscape(); return; }
         if(args.Contains("--auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(); return; }
         if(args.Contains("--fullscreen-auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(fullscreen:true); return; }
         if(args.Contains("--delayed-auto-scroll")) { DelayedScrollCheck.Run(); return; }
