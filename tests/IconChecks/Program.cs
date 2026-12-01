@@ -48,12 +48,19 @@ internal static class Program
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
         app.Resources.Add("DropdownMenuItem",new Style(typeof(MenuItem)));
+        app.Resources.Add("WarningButton",new Style(typeof(Button)));
+        app.Resources.Add("CompactDelayText",new DataTemplate());
+        Storage.Root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
         System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
         var main=new MainWindow();
+        main.Reveal();
+        main.OpenSettings();
+        var settings=app.Windows.OfType<Window>().Single(w=>w.IsVisible && w!=main);
         var originalPointer=System.Windows.Forms.Cursor.Position;
         var target=System.Windows.Forms.Screen.FromPoint(originalPointer);
         main.Capture(delay:3);
-        var countdown=app.Windows.OfType<Window>().Where(w=>w.IsVisible).ToArray();
+        if(!main.IsVisible || !settings.IsVisible)throw new Exception("Capture hid an open application window");
+        var countdown=app.Windows.OfType<Window>().Where(w=>w.IsVisible && w!=settings && w!=main).ToArray();
         var monitors=System.Windows.Forms.Screen.AllScreens;
         if(countdown.Length!=1 || countdown.Count(w=>w.Content is Border { Child: not null })!=1)
             throw new Exception("Countdown must outline only the target monitor and display its timer");
@@ -74,6 +81,12 @@ internal static class Program
         cancelTimeout.Start();
         System.Windows.Threading.Dispatcher.PushFrame(cancellation);
         if(countdown.Any(w=>w.IsVisible))throw new Exception("Repeated delay shortcut did not cancel countdown");
+        if(!main.IsVisible || !settings.IsVisible)throw new Exception("Cancelling capture hid an open application window");
+        settings.Hide();
+        main.Hide();
+        bool revealed=false;
+        main.IsVisibleChanged+=(_,_)=>revealed|=main.IsVisible;
+        settings.IsVisibleChanged+=(_,_)=>revealed|=settings.IsVisible;
         var loop=new System.Windows.Threading.DispatcherFrame();
         var watch=System.Diagnostics.Stopwatch.StartNew();
         var timer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(50)};
@@ -86,12 +99,12 @@ internal static class Program
                 var canvas=(Canvas)capture.Content;
                 var selected=canvas.Children.OfType<System.Windows.Shapes.Rectangle>().First();
                 var toolbar=canvas.Children.OfType<Border>().Single(b=>b.IsVisible);
-                bool ShowsButton(DependencyObject node,string name)
+                Button? FindButton(DependencyObject node,string name)
                 {
-                    if(node is Button b && b.IsVisible && AutomationProperties.GetName(b)==name)return true;
+                    if(node is Button b && b.IsVisible && AutomationProperties.GetName(b)==name)return b;
                     for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
-                        if(ShowsButton(VisualTreeHelper.GetChild(node,i),name))return true;
-                    return false;
+                        if(FindButton(VisualTreeHelper.GetChild(node,i),name) is Button found)return found;
+                    return null;
                 }
                 toolbar.UpdateLayout();
                 var monitor=target.Bounds;
@@ -100,10 +113,11 @@ internal static class Program
                 ready=canvas.Children.OfType<Viewbox>().Any(v=>v.Child is Canvas) &&
                     Math.Round(first.X)==monitor.Left && Math.Round(first.Y)==monitor.Top &&
                     Math.Round(last.X)==monitor.Right && Math.Round(last.Y)==monitor.Bottom &&
-                    capture.IsVisible && ShowsButton(toolbar,"裁剪") && ShowsButton(toolbar,"截长图模式") &&
+                    capture.IsVisible && FindButton(toolbar,"裁剪")!=null && FindButton(toolbar,"截长图模式")!=null &&
                     ((ImageBrush)canvas.Background).ImageSource is BitmapSource image &&
                     image.PixelWidth==bounds.Width && image.PixelHeight==bounds.Height;
-                capture.Close();
+                var pin=FindButton(toolbar,"贴图置顶") ?? throw new Exception("Missing pin button");
+                pin.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,pin));
             }
             if(capture!=null || watch.Elapsed.TotalSeconds>8){timer.Stop();loop.Continue=false;}
         };
@@ -117,6 +131,8 @@ internal static class Program
         }
         finally { if(other!=null)System.Windows.Forms.Cursor.Position=originalPointer; }
         if(!ready)throw new Exception("Countdown did not select the pointer monitor with the annotation toolbar");
+        if(revealed || !app.Windows.OfType<Window>().Any(w=>w.IsVisible && w.Topmost && w is not CaptureWindow))
+            throw new Exception("Pinning must show the pin and leave hidden application windows hidden");
         Console.WriteLine("PASS cancellable countdown selects the pointer monitor and captures only the original monitor for editing");
     }
     private static void CheckCaptureHints()

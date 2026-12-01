@@ -150,8 +150,6 @@ public sealed class MainWindow : Window
             var capturePointer=Forms.Cursor.Position;
             var screen=Forms.Screen.FromPoint(capturePointer);
             ToolTipLifetime.DismissCurrent();
-            settingsWindow?.Hide();
-            Hide();
             if(delay>0)
             {
                 using var pending=new CancellationTokenSource();
