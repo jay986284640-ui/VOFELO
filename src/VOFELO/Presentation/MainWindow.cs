@@ -15,7 +15,7 @@ using Forms=System.Windows.Forms;
 namespace VOFELO;
 public sealed class MainWindow : Window
 {
-    private static readonly string[] AdditionalShortcuts={ "延时截图", "GIF 录制", "剪贴板翻译" };
+    private const string DelayedShortcut="延时截图";
     private Settings settings=Storage.Load();
     private Hotkeys? hotkeys;
     private readonly Dictionary<int,string> hotkeyErrors=new();
@@ -54,21 +54,9 @@ public sealed class MainWindow : Window
     private void RegisterKeys()
     {
         hotkeys?.Clear(); hotkeyErrors.Clear(); if(hotkeys==null)return;
-        void Register(int id,string value,Action action) { string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":AdditionalShortcuts[id-4]; if(settings.ShortcutEnabled?.GetValueOrDefault(name,true)==false)return; try { hotkeys.Register(id,value,action); } catch(Exception ex) { hotkeyErrors[id]=ex.Message; status.Text=ex.Message; } }
+        void Register(int id,string value,Action action) { string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":DelayedShortcut; if(settings.ShortcutEnabled?.GetValueOrDefault(name,true)==false)return; try { hotkeys.Register(id,value,action); } catch(Exception ex) { hotkeyErrors[id]=ex.Message; status.Text=ex.Message; } }
         Register(1,settings.CaptureHotkey,()=>Capture()); Register(2,settings.TranslateHotkey,()=>_=TranslateSelection()); Register(3,settings.OcrHotkey,()=>Capture(true));
-        for(int i=0;i<AdditionalShortcuts.Length;i++)
-        {
-            string name=AdditionalShortcuts[i];
-            string value=settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "";
-            Action action=name switch {
-                "剪贴板翻译"=>()=> { Reveal(); tabs.SelectedIndex=0; if(Clipboard.ContainsText()) { input.Text=Clipboard.GetText(); _=Translate(); } else status.Text="剪贴板中没有文本"; }, "延时截图"=>DelayedCapture,
-                "GIF 录制"=>()=>Capture(gifShortcut:true),
-                "单词本"=>()=> { Reveal(); tabs.SelectedIndex=2; },
-                "单词发音" or "句子朗读"=>()=> { Reveal(); Speak(input.Text); },
-                _=>()=> { Reveal(); status.Text=name+"功能待实现，快捷键已保留"; }
-            };
-            Register(4+i,value,action);
-        }
+        Register(4,settings.ExtraHotkeys?.GetValueOrDefault(DelayedShortcut) ?? "",DelayedCapture);
         UpdateHotkeyIndicators();
     }
     private void UpdateHotkeyIndicators()
@@ -136,7 +124,7 @@ public sealed class MainWindow : Window
     }
     private void StopSpeech() { if(voice!=null) { try { voice.Speak("",3); } catch { } } }
     private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
-    public async void Capture(bool ocr=false,int delay=0,bool full=false,bool gifShortcut=false)
+    public async void Capture(bool ocr=false,int delay=0,bool full=false)
     {
         if(capturing)return;
         if(countdown!=null)
@@ -176,7 +164,7 @@ public sealed class MainWindow : Window
                 else new EditorWindow(bitmap,Remember,selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); },history.ToArray()).Show();
             }
             if(full)Open(image);
-            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0,gifShortcut:gifShortcut); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog();
+            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog();
                 if (selection.LongRegion is System.Drawing.Rectangle region)
                 {
                     await Task.Delay(160);
@@ -293,7 +281,7 @@ public sealed class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(delayPicker,"截图延迟时间");
         TextBox Shortcut(int id,string label,string value)
         {
-            string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":AdditionalShortcuts[id-4];
+            string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":DelayedShortcut;
             var row=new DockPanel { Height=32 };
             var enabled=new CheckBox { IsChecked=settings.ShortcutEnabled?.GetValueOrDefault(name,true) ?? true, Margin=new Thickness(2), Padding=new Thickness(0), VerticalAlignment=VerticalAlignment.Center, ToolTip="启用此快捷功能；关闭后保留键位" };
             DockPanel.SetDock(enabled,Dock.Left); row.Children.Add(enabled); shortcutToggles[name]=enabled;
@@ -318,11 +306,7 @@ public sealed class MainWindow : Window
         var captureKey=Shortcut(1,"截图快捷键",settings.CaptureHotkey);
         var translateKey=Shortcut(2,"选中文字翻译",settings.TranslateHotkey);
         var ocrHotkey=Shortcut(3,"截图 OCR 快捷键",settings.OcrHotkey);
-        for(int i=0;i<AdditionalShortcuts.Length;i++)
-        {
-            var name=AdditionalShortcuts[i]; bool pending=name=="词典查询";
-            shortcutBoxes[name]=Shortcut(4+i,name+(pending?" · 待实现":""),settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "");
-        }
+        shortcutBoxes[DelayedShortcut]=Shortcut(4,DelayedShortcut,settings.ExtraHotkeys?.GetValueOrDefault(DelayedShortcut) ?? "");
         UpdateHotkeyIndicators();
         var shortcutsBar=new StackPanel { Orientation=Orientation.Horizontal };
         AddButton(shortcutsBar,"恢复默认",()=> { var defaults=new Settings();delayPicker.SelectedIndex=Array.IndexOf(delayChoices,defaults.DelayedCaptureSeconds);captureKey.Text=defaults.CaptureHotkey;translateKey.Text=defaults.TranslateHotkey;ocrHotkey.Text=defaults.OcrHotkey;foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";foreach(var pair in shortcutToggles)pair.Value.IsChecked=defaults.ShortcutEnabled.GetValueOrDefault(pair.Key,true); });

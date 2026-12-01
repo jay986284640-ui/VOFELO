@@ -19,8 +19,8 @@ public sealed class Settings
     public bool HistoryEnabled { get; set; } = true;
     private int delaySeconds=3;
     public int DelayedCaptureSeconds { get=>delaySeconds; set=>delaySeconds=value is 3 or 5 or 10 ? value : 3; }
-    public Dictionary<string,bool> ShortcutEnabled { get; set; } = new() { ["区域截图"]=true,["选中文字翻译"]=true,["截图 OCR"]=true,["剪贴板翻译"]=true,["延时截图"]=false,["GIF 录制"]=false };
-    public Dictionary<string,string> ExtraHotkeys { get; set; } = new() { ["剪贴板翻译"]="Ctrl+Alt+B",["延时截图"]="Ctrl+Alt+J",["GIF 录制"]="Ctrl+Alt+G" };
+    public Dictionary<string,bool> ShortcutEnabled { get; set; } = new() { ["区域截图"]=true,["选中文字翻译"]=true,["截图 OCR"]=true,["延时截图"]=false };
+    public Dictionary<string,string> ExtraHotkeys { get; set; } = new() { ["延时截图"]="Ctrl+Alt+J" };
     public string CaptureHotkey { get; set; } = "Ctrl+Alt+A";
     public string TranslateHotkey { get; set; } = "Ctrl+Alt+Q";
     public string OcrHotkey { get; set; } = "Ctrl+Alt+X";
@@ -36,8 +36,16 @@ public static class Storage
         return File.Exists(path) ? ReadSettings(File.ReadAllText(path)) : new Settings();
     }
 
-    private static Settings ReadSettings(string json) =>
-        JsonSerializer.Deserialize<Settings>(json) ?? throw new InvalidDataException("配置文件内容为空。");
+    private static Settings ReadSettings(string json)
+    {
+        var settings=JsonSerializer.Deserialize<Settings>(json) ?? throw new InvalidDataException("配置文件内容为空。");
+        foreach(var removed in new[]{"GIF 录制","剪贴板翻译"})
+        {
+            settings.ShortcutEnabled?.Remove(removed);
+            settings.ExtraHotkeys?.Remove(removed);
+        }
+        return settings;
+    }
 
     public static void Save(Settings value) =>
         WriteAtomic(SettingsPath, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));

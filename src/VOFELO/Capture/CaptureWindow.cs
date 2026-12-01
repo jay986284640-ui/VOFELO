@@ -21,7 +21,7 @@ public sealed class CaptureWindow : Window
     public event Action<BitmapSource>? Captured;
     public event Action<BitmapSource>? Copied;
     public event Action<BitmapSource>? Recognized;
-    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false,bool gifShortcut=false)
+    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false)
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
@@ -304,7 +304,6 @@ public sealed class CaptureWindow : Window
             var selected=CreatePage(image,HistoricalBounds(image),true);
             pages[liveIndex]=selected;
             ShowPage(selected);
-            if(gifShortcut)StartRegionMode(true);
         }
         Loaded+=(_,_)=>{
             Activate();
