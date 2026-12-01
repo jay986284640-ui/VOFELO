@@ -14,6 +14,15 @@ internal static class WindowRegions
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out Bounds bounds,int size);
     [DllImport("dwmapi.dll",EntryPoint="DwmGetWindowAttribute")] private static extern int GetCloaked(IntPtr window,int attribute,out int value,int size);
     [StructLayout(LayoutKind.Sequential)] private struct Bounds { public int Left,Top,Right,Bottom; }
+    internal static Rect Recommend(IReadOnlyList<Rect> windows,Point pixel,Rect monitor)
+    {
+        foreach(var window in windows)
+        {
+            if(pixel.X>=window.Left && pixel.X<window.Right && pixel.Y>=window.Top && pixel.Y<window.Bottom)
+                return Rect.Intersect(window,monitor);
+        }
+        return monitor;
+    }
     // EnumWindows returns top-level windows in screen stacking order. Capture before showing the overlay.
     public static List<Rect> Snapshot(System.Drawing.Rectangle virtualBounds,double scale)
     {

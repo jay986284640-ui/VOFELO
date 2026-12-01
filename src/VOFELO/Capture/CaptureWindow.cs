@@ -145,10 +145,13 @@ public sealed class CaptureWindow : Window
         }
         void Recommend(Point point)
         {
-            var pixel=new Point(point.X*scaleX,point.Y*scaleY);
-            foreach(var region in windows)
-                if(region.Contains(pixel)) { Place(new Rect(region.X/scaleX,region.Y/scaleY,region.Width/scaleX,region.Height/scaleY));return; }
-            Place(new Rect(0,0,Width,Height));
+            var screenPoint=canvas.PointToScreen(point);
+            var cursor=new System.Drawing.Point((int)Math.Round(screenPoint.X),(int)Math.Round(screenPoint.Y));
+            var screen=Forms.Screen.FromPoint(cursor).Bounds;
+            var monitor=new Rect(screen.Left-virtualBounds.Left,screen.Top-virtualBounds.Top,screen.Width,screen.Height);
+            var pixel=new Point(cursor.X-virtualBounds.Left,cursor.Y-virtualBounds.Top);
+            var region=WindowRegions.Recommend(windows,pixel,monitor);
+            Place(new Rect(region.X/scaleX,region.Y/scaleY,region.Width/scaleX,region.Height/scaleY));
         }
         Rect HistoricalBounds(BitmapSource image)
         {
@@ -161,13 +164,13 @@ public sealed class CaptureWindow : Window
             }
             return new Rect((Width-width)/2,(Height-height)/2,width,height);
         }
-        BitmapSource? CropDesktop(bool entireDesktop=false)
+        BitmapSource? CropDesktop()
         {
             var bounds=Frame();
-            int x=Math.Clamp((int)(bounds.X*scaleX),0,desktop.PixelWidth-1);
-            int y=Math.Clamp((int)(bounds.Y*scaleY),0,desktop.PixelHeight-1);
-            int w=entireDesktop?desktop.PixelWidth:Math.Min((int)(bounds.Width*scaleX),desktop.PixelWidth-x);
-            int h=entireDesktop?desktop.PixelHeight:Math.Min((int)(bounds.Height*scaleY),desktop.PixelHeight-y);
+            int x=Math.Clamp((int)Math.Round(bounds.X*scaleX),0,desktop.PixelWidth-1);
+            int y=Math.Clamp((int)Math.Round(bounds.Y*scaleY),0,desktop.PixelHeight-1);
+            int w=Math.Min((int)Math.Round(bounds.Right*scaleX),desktop.PixelWidth)-x;
+            int h=Math.Min((int)Math.Round(bounds.Bottom*scaleY),desktop.PixelHeight)-y;
             if(w<2 || h<2)return null;
             var data=new CaptureData { Desktop=desktop,Cursor=cursorLayer,X=x,Y=y,ScreenX=virtualBounds.Left,ScreenY=virtualBounds.Top,Width=w,Height=h,Show=showCursor };
             var image=data.Render();
@@ -294,9 +297,9 @@ public sealed class CaptureWindow : Window
             bounds.Y=Math.Clamp(y,Math.Min(0,Height-bounds.Height),Math.Max(0,Height-bounds.Height));
             Place(bounds);
         }
-        void ConfirmSelection(bool entireDesktop)
+        void ConfirmSelection()
         {
-            var image=CropDesktop(entireDesktop);
+            var image=CropDesktop();
             if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
             var selected=CreatePage(image,HistoricalBounds(image),true);
             pages[liveIndex]=selected;
@@ -304,7 +307,14 @@ public sealed class CaptureWindow : Window
             if(gifShortcut)StartRegionMode(true);
         }
         Loaded+=(_,_)=>{
-            if(selectDesktop) { Activate(); Place(new Rect(0,0,Width,Height)); ConfirmSelection(true); }
+            if(selectDesktop)
+            {
+                Activate();
+                var screen=dpiScreen.Bounds;
+                Place(new Rect((screen.Left-virtualBounds.Left)/scaleX,(screen.Top-virtualBounds.Top)/scaleY,
+                    screen.Width/scaleX,screen.Height/scaleY));
+                ConfirmSelection();
+            }
             else Recommend(Mouse.GetPosition(canvas));
         };
         Closed+=(_,_)=> {
@@ -378,7 +388,8 @@ public sealed class CaptureWindow : Window
             resizeHandle=-1;
             if(!selecting)return;
             selecting=false;
-            ConfirmSelection(false);
+            if(!dragged)Recommend(Mouse.GetPosition(canvas));
+            ConfirmSelection();
         };
         MouseRightButtonUp+=(_,_)=> { if(index==liveIndex)Close(); };
         KeyDown+=(_,e)=>

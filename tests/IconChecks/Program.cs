@@ -50,19 +50,21 @@ internal static class Program
         app.Resources.Add("DropdownMenuItem",new Style(typeof(MenuItem)));
         System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));
         var main=new MainWindow();
+        var originalPointer=System.Windows.Forms.Cursor.Position;
+        var target=System.Windows.Forms.Screen.FromPoint(originalPointer);
         main.Capture(delay:3);
         var countdown=app.Windows.OfType<Window>().Where(w=>w.IsVisible).ToArray();
         var monitors=System.Windows.Forms.Screen.AllScreens;
-        if(countdown.Length!=monitors.Length || countdown.Count(w=>w.Content is Border { Child: not null })!=1)
-            throw new Exception("Countdown must outline each monitor and display one timer");
+        if(countdown.Length!=1 || countdown.Count(w=>w.Content is Border { Child: not null })!=1)
+            throw new Exception("Countdown must outline only the target monitor and display its timer");
         foreach(var w in countdown)
         {
             w.UpdateLayout();
             var origin=w.PointToScreen(new Point());
             var end=w.PointToScreen(new Point(w.ActualWidth,w.ActualHeight));
             if(w.ShowActivated || w.IsHitTestVisible || !w.Topmost || w.Content is not Border {BorderThickness.Left: >0} ||
-                !monitors.Any(m=>Math.Abs(origin.X-m.Bounds.Left)<=1 && Math.Abs(origin.Y-m.Bounds.Top)<=1 &&
-                    Math.Abs(end.X-m.Bounds.Right)<=1 && Math.Abs(end.Y-m.Bounds.Bottom)<=1))
+                (Math.Abs(origin.X-target.Bounds.Left)>1 || Math.Abs(origin.Y-target.Bounds.Top)>1 ||
+                    Math.Abs(end.X-target.Bounds.Right)>1 || Math.Abs(end.Y-target.Bounds.Bottom)>1))
                 throw new Exception("Countdown border must follow monitor bounds and allow desktop interaction");
         }
         main.Capture(delay:3);
@@ -80,7 +82,7 @@ internal static class Program
             var capture=app.Windows.OfType<CaptureWindow>().FirstOrDefault(w=>w.IsLoaded);
             if(capture!=null)
             {
-                var bounds=System.Windows.Forms.SystemInformation.VirtualScreen;
+                var bounds=target.Bounds;
                 var canvas=(Canvas)capture.Content;
                 var selected=canvas.Children.OfType<System.Windows.Shapes.Rectangle>().First();
                 var toolbar=canvas.Children.OfType<Border>().Single(b=>b.IsVisible);
@@ -92,7 +94,12 @@ internal static class Program
                     return false;
                 }
                 toolbar.UpdateLayout();
-                ready=canvas.Children.OfType<Viewbox>().Any(v=>v.Child is Canvas) && selected.Width==capture.Width && selected.Height==capture.Height &&
+                var monitor=target.Bounds;
+                var first=canvas.PointToScreen(new Point(Canvas.GetLeft(selected),Canvas.GetTop(selected)));
+                var last=canvas.PointToScreen(new Point(Canvas.GetLeft(selected)+selected.Width,Canvas.GetTop(selected)+selected.Height));
+                ready=canvas.Children.OfType<Viewbox>().Any(v=>v.Child is Canvas) &&
+                    Math.Round(first.X)==monitor.Left && Math.Round(first.Y)==monitor.Top &&
+                    Math.Round(last.X)==monitor.Right && Math.Round(last.Y)==monitor.Bottom &&
                     capture.IsVisible && ShowsButton(toolbar,"裁剪") && ShowsButton(toolbar,"截长图模式") &&
                     ((ImageBrush)canvas.Background).ImageSource is BitmapSource image &&
                     image.PixelWidth==bounds.Width && image.PixelHeight==bounds.Height;
@@ -102,9 +109,15 @@ internal static class Program
         };
         timer.Start();
         main.Capture(delay:1);
-        System.Windows.Threading.Dispatcher.PushFrame(loop);
-        if(!ready)throw new Exception("Countdown did not open the full desktop with the annotation toolbar");
-        Console.WriteLine("PASS cancellable countdown opens the full desktop directly in the annotation interface");
+        var other=monitors.FirstOrDefault(m=>m.DeviceName!=target.DeviceName);
+        try
+        {
+            if(other!=null)System.Windows.Forms.Cursor.Position=new System.Drawing.Point(other.Bounds.Left+10,other.Bounds.Top+10);
+            System.Windows.Threading.Dispatcher.PushFrame(loop);
+        }
+        finally { if(other!=null)System.Windows.Forms.Cursor.Position=originalPointer; }
+        if(!ready)throw new Exception("Countdown did not select the pointer monitor with the annotation toolbar");
+        Console.WriteLine("PASS cancellable countdown selects the pointer monitor and captures only the original monitor for editing");
     }
     private static void CheckCaptureHints()
     {

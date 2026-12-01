@@ -147,6 +147,8 @@ public sealed class MainWindow : Window
         bool acquired=false;
         try
         {
+            var capturePointer=Forms.Cursor.Position;
+            var screen=Forms.Screen.FromPoint(capturePointer);
             ToolTipLifetime.DismissCurrent();
             settingsWindow?.Hide();
             Hide();
@@ -156,16 +158,19 @@ public sealed class MainWindow : Window
                 countdown=pending;
                 try
                 {
-                    await CaptureCountdown.WaitAsync(Forms.Screen.FromPoint(Forms.Cursor.Position),delay,pending.Token);
+                    await CaptureCountdown.WaitAsync(screen,delay,pending.Token);
                     pending.Token.ThrowIfCancellationRequested();
                 }
                 catch(OperationCanceledException) when(pending.IsCancellationRequested) { return; }
                 finally { countdown=null; }
             }
             capturing=acquired=true;
-            if(delay==0)await Task.Delay(180);
-            var capturePointer=Forms.Cursor.Position;
-            var screen=Forms.Screen.FromPoint(capturePointer); var virtualBounds=Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
+            if(delay==0)
+            {
+                await Task.Delay(180);
+                screen=Forms.Screen.FromPoint(Forms.Cursor.Position);
+            }
+            var virtualBounds=delay>0 ? screen.Bounds : Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
             void Open(BitmapSource bitmap)
             {
                 preview.Source=bitmap; Remember(bitmap);
