@@ -10,6 +10,7 @@ internal static class Icons
     internal static string? Name(string label)
     {
         if(label=="裁剪")return "crop";
+        if(label.Contains("录制"))return "record";
         if(label.Contains("置顶")||label.Contains("贴图"))return "pin";
         if(label.Contains("取消")||label.Contains("关闭")||label.Contains("退出"))return "dismiss";
         if(label.Contains("撤回")||label.Contains("撤销"))return "arrow_undo";
@@ -50,6 +51,16 @@ internal static class Icons
         row.Children.Add(Glyph(name));
         if(!compact)row.Children.Add(new TextBlock { Text=text,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center });
         return row;
+    }
+    internal static Button MenuButton(string title,object content)
+    {
+        var button=new Button { Content=content,ToolTip=title,Padding=new Thickness(7),Margin=new Thickness(2),Focusable=false };
+        System.Windows.Automation.AutomationProperties.SetName(button,title);
+        var menu=new ContextMenu { ItemContainerStyle=(Style)Application.Current.FindResource("DropdownMenuItem"),
+            PlacementTarget=button,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        button.ContextMenu=menu;
+        button.Click+=(_,_)=>menu.IsOpen=true;
+        return button;
     }
     internal static TextBlock ButtonText(Button owner,string text)
     {

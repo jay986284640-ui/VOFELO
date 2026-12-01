@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <AssemblyName>VOFELO</AssemblyName><RootNamespace>VOFELO</RootNamespace><Product>VOFELO</Product><AssemblyTitle>VOFELO</AssemblyTitle><ApplicationIcon>Assets/AppIcon.ico</ApplicationIcon>

@@ -17,10 +17,11 @@ public sealed class CaptureWindow : Window
     private readonly BitmapSource desktop;
     private readonly double scaleX, scaleY;
     internal System.Drawing.Rectangle? LongRegion { get; private set; }
+    internal System.Drawing.Rectangle? RecordingRegion { get; private set; }
     public event Action<BitmapSource>? Captured;
     public event Action<BitmapSource>? Copied;
     public event Action<BitmapSource>? Recognized;
-    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false)
+    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false,bool gifShortcut=false)
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
@@ -80,12 +81,13 @@ public sealed class CaptureWindow : Window
             return System.Drawing.Rectangle.FromLTRB((int)Math.Round(first.X),(int)Math.Round(first.Y),
                 (int)Math.Round(last.X),(int)Math.Round(last.Y));
         }
-        void StartLongCapture()
+        void StartRegionMode(bool recording)
         {
             if (index != liveIndex || page == null) return;
             var region = PhysicalRegion(page.Bounds);
             if (!Forms.Screen.FromRectangle(region).Bounds.Contains(region)) return;
-            LongRegion = region;
+            if(recording)RecordingRegion=region;
+            else LongRegion=region;
             Close();
         }
         bool selecting=false,dragged=false,moving=false;
@@ -112,8 +114,9 @@ public sealed class CaptureWindow : Window
             var region = PhysicalRegion(bounds);
             bool single = Forms.Screen.FromRectangle(region).Bounds.Contains(region);
             page.Editor.InlineLongScreenshotButton.IsEnabled = single;
+            page.Editor.InlineRecordButton.IsEnabled=single;
             modeHints.Visibility=index==liveIndex ? Visibility.Visible : Visibility.Collapsed;
-            status.Text=index!=liveIndex ? "正在查看历史截图" : single ? "已选定截图区域" : "截长图需要单屏选区";
+            status.Text=index!=liveIndex ? "正在查看历史截图" : single ? "已选定截图区域" : "截长图和录制需要单屏选区";
             var bar=page.Toolbar;
             bar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
             double screenLeft=0,screenTop=0,screenRight=Width,screenBottom=Height,bestArea=-1;
@@ -179,6 +182,7 @@ public sealed class CaptureWindow : Window
             double availableWidth=Width-24;
             foreach(var monitor in Forms.Screen.AllScreens)availableWidth=Math.Min(availableWidth,monitor.WorkingArea.Width/scaleX-16);
             editor.InlineLongScreenshotButton.Visibility=live?Visibility.Visible:Visibility.Collapsed;
+            editor.InlineRecordButton.Visibility=editor.InlineLongScreenshotButton.Visibility;
             var dots=new System.Windows.Controls.Primitives.UniformGrid { Rows=3,Columns=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
             for(int i=0;i<6;i++)dots.Children.Add(new Ellipse { Width=3,Height=3,Margin=new Thickness(1.5),Fill=Brushes.Silver });
             var grip=new Border { Child=dots,Width=24,Background=Brushes.Transparent,Cursor=Cursors.SizeAll,ToolTip="拖动截图操作栏" };
@@ -204,7 +208,11 @@ public sealed class CaptureWindow : Window
                 grip.ReleaseMouseCapture();
                 e.Handled=true;
             };
-            if(live)editor.InlineLongScreenshot=StartLongCapture;
+            if(live)
+            {
+                editor.InlineLongScreenshot=()=>StartRegionMode(false);
+                editor.InlineRecord=()=>StartRegionMode(true);
+            }
             editor.InlineClose=Close;
             editor.InlinePinBounds=()=>new Rect(surface.PointToScreen(new Point()),surface.PointToScreen(new Point(surface.ActualWidth,surface.ActualHeight)));
             if(live)
@@ -293,6 +301,7 @@ public sealed class CaptureWindow : Window
             var selected=CreatePage(image,HistoricalBounds(image),true);
             pages[liveIndex]=selected;
             ShowPage(selected);
+            if(gifShortcut)StartRegionMode(true);
         }
         Loaded+=(_,_)=>{
             if(selectDesktop) { Activate(); Place(new Rect(0,0,Width,Height)); ConfirmSelection(true); }
@@ -376,9 +385,9 @@ public sealed class CaptureWindow : Window
         {
             if(CaptureKeys.Typing())return;
             if(page?.Editor.HandleCropKey(e)==true)return;
-            if(e.Key==Key.L && Keyboard.Modifiers==ModifierKeys.None && index==liveIndex)
+            if(e.Key is Key.L or Key.G && Keyboard.Modifiers==ModifierKeys.None && index==liveIndex)
             {
-                StartLongCapture();e.Handled=true;return;
+                StartRegionMode(e.Key==Key.G);e.Handled=true;return;
             }
             if(Keyboard.Modifiers==ModifierKeys.None && (e.Key==Key.OemComma || e.Key==Key.OemPeriod))
             {

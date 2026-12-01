@@ -11,6 +11,9 @@ namespace VOFELO;
 internal sealed class ToolTipLifetime
 {
     private static ToolTipLifetime? current;
+    private static bool recordingActive;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr window,int command);
     private readonly ToolTip tip;
     private readonly FrameworkElement target;
     private readonly DispatcherTimer timer;
@@ -21,13 +24,31 @@ internal sealed class ToolTipLifetime
 
     internal static void Register()
     {
+        EventManager.RegisterClassHandler(typeof(ToolTip),FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender,_)=>Protect((ToolTip)sender)),true);
         EventManager.RegisterClassHandler(typeof(ToolTip),ToolTip.OpenedEvent,
             new RoutedEventHandler(OnOpened),true);
+    }
+
+    internal static void SetRecordingActive(bool active)
+    {
+        recordingActive=active;
+        if(active && current!=null)Protect(current.tip);
+    }
+
+    private static void Protect(ToolTip tip)
+    {
+        if(!recordingActive || PresentationSource.FromVisual(tip) is not HwndSource source)return;
+        if(RecordingWindow.ExcludeControls(tip))return;
+        ShowWindow(source.Handle,0);
+        tip.SetCurrentValue(ToolTip.IsOpenProperty,false);
     }
 
     private static void OnOpened(object sender,RoutedEventArgs e)
     {
         var tip=(ToolTip)sender;
+        Protect(tip);
+        if(!tip.IsOpen)return;
         if(tip.PlacementTarget is not FrameworkElement target || ReferenceEquals(current?.tip,tip))return;
         DismissCurrent();
         current=new ToolTipLifetime(tip,target);

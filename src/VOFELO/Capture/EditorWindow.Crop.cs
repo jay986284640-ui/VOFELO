@@ -76,6 +76,8 @@ public sealed partial class EditorWindow
         if(!Cropping)return false;
         if(e.Key==Key.Escape)CancelCrop();
         else if(e.Key==Key.Enter)ConfirmCrop();
+        else if(e.Key==Key.G && Keyboard.Modifiers==ModifierKeys.None && InlineRecord!=null)
+        { ConfirmCrop();InlineRecord(); }
         else if(e.Key==Key.L && Keyboard.Modifiers==ModifierKeys.None && InlineLongScreenshot!=null)
         {
             ConfirmCrop();

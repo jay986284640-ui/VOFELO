@@ -19,6 +19,8 @@ public sealed partial class EditorWindow : Window
     internal Action? InlineEscape;
     internal Action<BitmapSource>? InlinePinImage;
     internal Action? InlineLongScreenshot;
+    internal Action? InlineRecord;
+    internal Button InlineRecordButton=null!;
     internal Button InlineLongScreenshotButton=null!;
     internal bool DrawingToolSelected { get; private set; }
     private Action refreshToolSelection = null!;
@@ -111,13 +113,17 @@ public sealed partial class EditorWindow : Window
         InlineLongScreenshotButton.Visibility=Visibility.Collapsed;
         InlineLongScreenshotButton.Click+=(_,_)=> { ConfirmCrop(); InlineLongScreenshot?.Invoke(); };
         bar.Children.Add(InlineLongScreenshotButton);
+        InlineRecordButton=Icons.Button("区域录制",true);
+        InlineRecordButton.Visibility=Visibility.Collapsed;
+        InlineRecordButton.Click+=(_,_)=> { ConfirmCrop();InlineRecord?.Invoke(); };
+        bar.Children.Add(InlineRecordButton);
         Button("贴图置顶",()=> {
             var bounds=InlinePinBounds?.Invoke() ?? GetPinBounds();
             if(longImage && Window.GetWindow(canvas) is Window host)
                 bounds=new Rect(host.PointToScreen(new Point()),new Size(original.PixelWidth,original.PixelHeight));
             PinCurrent(completed,bitmap=>PresentPin(bitmap,bounds,ocr));
         }); Button("OCR",()=>ocr(Render())); Button("取消",Dismiss);
-        canvas=new Canvas { Width=image.PixelWidth, Height=image.PixelHeight, Background=new ImageBrush(image), ClipToBounds=true,Focusable=true };
+        canvas=CreateDrawingCanvas(image,new ImageBrush(image));
         AttachCropInput();
         var viewport = new ScrollViewer { Content=canvas, HorizontalScrollBarVisibility=ScrollBarVisibility.Auto, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
         if (longImage)
@@ -152,8 +158,6 @@ public sealed partial class EditorWindow : Window
             };
         }
         root.Children.Add(viewport); Content=root;
-        canvas.MouseLeftButtonDown+=Begin; canvas.MouseMove+=Move;
-        canvas.MouseLeftButtonUp+=(_,_)=> { canvas.ReleaseMouseCapture();FinishDrawing();movingAnnotation=null;selectionOutline?.InvalidateVisual(); };
         var snapshots=new List<BitmapSource>(history ?? Array.Empty<BitmapSource>());
         int index=snapshots.IndexOf(image);if(index<0) { snapshots.Add(image);index=snapshots.Count-1; }
         var states=new Dictionary<int,(List<UIElement> Items,Change[] Undo,Change[] Redo,int Number,BitmapSource Image)>();
@@ -187,6 +191,44 @@ public sealed partial class EditorWindow : Window
             }
         };
         KeyDown+=InlineKeys;
+    }
+    private Canvas CreateDrawingCanvas(BitmapSource image,Brush background)
+    {
+        var surface=new Canvas { Width=image.PixelWidth,Height=image.PixelHeight,Background=background,ClipToBounds=true,Focusable=true };
+        surface.MouseLeftButtonDown+=Begin;surface.MouseMove+=Move;
+        surface.MouseLeftButtonUp+=(_,_)=>{surface.ReleaseMouseCapture();FinishDrawing();movingAnnotation=null;selectionOutline?.InvalidateVisual();};
+        return surface;
+    }
+    private readonly Func<BitmapSource>? recordingPixels;
+    internal EditorWindow(Func<BitmapSource> recordingPixels)
+    {
+        this.recordingPixels=recordingPixels;
+        original=recordingPixels();
+        canvas=CreateDrawingCanvas(original,Brushes.Transparent);
+        InlineBar=new StackPanel { Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Left };
+        BuildAnnotationTools(InlineBar,InlineBar);
+        tools.SelectedIndex=5;
+        toolSettingsPopup.Opened+=(_,_)=>RecordingWindow.ExcludeControls(toolSettingsPopup.Child);
+    }
+    internal Canvas RecordingSurface=>canvas;
+    internal void SetRecordingInput(bool enabled)
+    {
+        if(!enabled)
+        {
+            CommitText();FinishDrawing();CancelPointerAction();SelectAnnotation(null);HideToolSettings();
+        }
+        DrawingToolSelected=enabled;
+        canvas.Background=enabled?new SolidColorBrush(Color.FromArgb(1,0,0,0)):Brushes.Transparent;
+        refreshToolSelection();
+    }
+    internal void RecordingKeys(object sender,KeyEventArgs e)
+    {
+        if(CaptureKeys.Typing())return;
+        if(e.Key==Key.Delete)DeleteSelected();
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.Z)Undo();
+        else if(Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.Y)Redo();
+        else return;
+        e.Handled=true;
     }
     private void BuildAnnotationTools(Panel bar,Panel optionsHost)
     {
@@ -223,7 +265,9 @@ public sealed partial class EditorWindow : Window
         }
         string[] names={ "矩形", "椭圆", "箭头", "直线", "虚线", "书写", "文字", "标号", "马赛克" };
         string[] glyphs={ "rectangle_landscape", "circle", "arrow_up_right", "line", "line", "pen", "text_font", "number_symbol", "grid" };
-        var group=new WrapPanel { Margin=new Thickness(3),VerticalAlignment=VerticalAlignment.Center };
+        Panel group=recordingPixels==null?new WrapPanel():new StackPanel { Orientation=Orientation.Horizontal };
+        group.Margin=new Thickness(recordingPixels==null?3:0);
+        group.VerticalAlignment=VerticalAlignment.Center;
         bar.Children.Add(group);group.Children.Add(shapeButton);group.Children.Add(lineButton);
         shapeButton.Click+=(_,_)=> { DrawingToolSelected=true;if(tools.SelectedIndex>1)tools.SelectedIndex=0;UpdateSelection();ShowSettings(shapeButton,0); };
         lineButton.Click+=(_,_)=> { DrawingToolSelected=true;if(tools.SelectedIndex<2 || tools.SelectedIndex>4)tools.SelectedIndex=2;UpdateSelection();ShowSettings(lineButton,1); };
@@ -240,14 +284,16 @@ public sealed partial class EditorWindow : Window
             button.Click+=(_,_)=> { DrawingToolSelected=true;tools.SelectedIndex=index;UpdateSelection();if(index>=5)ShowSettings(button,2); };
             selected.Add(button);if(i<5) { secondary.Add(button);types.Children.Add(button); } else group.Children.Add(button);
         }
-        void Divider() => bar.Children.Add(new Border { Width=1,Height=26,Background=Brushes.DimGray,Margin=new Thickness(5,3,5,3) });
+        void Divider()
+        {
+            if(recordingPixels==null)bar.Children.Add(new Border { Width=1,Height=26,Background=Brushes.DimGray,Margin=new Thickness(5,3,5,3) });
+        }
         Divider();
         options=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5,0,5,3) };settingsContent.Children.Add(options);
         Button MenuButton(string title,object content)
         {
-            var button=new Button { Content=content,ToolTip=title,Padding=new Thickness(7),Margin=new Thickness(2),Focusable=false };
-            System.Windows.Automation.AutomationProperties.SetName(button,title);options.Children.Add(button);
-            button.ContextMenu=new ContextMenu { ItemContainerStyle=(Style)Application.Current.FindResource("DropdownMenuItem") };button.Click+=(_,_)=> { button.ContextMenu.PlacementTarget=button;button.ContextMenu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;button.ContextMenu.IsOpen=true; };return button;
+            var button=Icons.MenuButton(title,content);
+            options.Children.Add(button);return button;
         }
         void Highlight(Control control,bool selected)
         {
@@ -415,7 +461,7 @@ public sealed partial class EditorWindow : Window
         drawing=tool switch { "椭圆"=>new Ellipse(),"直线" or "虚线"=>new Line(),"箭头" or "马赛克"=>new System.Windows.Shapes.Path(),"书写"=>new Polyline(),_=>new Rectangle() };
         drawing.Stroke=ColorBrush; drawing.StrokeThickness=thickness;
         if(tool is "矩形" or "椭圆")drawing.Fill=fillShapes?ColorBrush:Brushes.Transparent;
-        if(tool=="马赛克") { drawing.Stroke=null;drawing.Fill=CreateMosaicBrush();mosaicPoints.Clear();mosaicPoints.Add(start); }
+        if(tool=="马赛克") { if(recordingPixels!=null)original=recordingPixels();drawing.Stroke=null;drawing.Fill=CreateMosaicBrush();mosaicPoints.Clear();mosaicPoints.Add(start); }
         if(tool=="箭头") { drawing.Fill=ColorBrush;drawing.Stroke=null; }
         if(tool=="虚线")drawing.StrokeDashArray=new DoubleCollection { 4,3 };
         if(drawing is Polyline poly)poly.Points.Add(start);
@@ -609,7 +655,7 @@ public sealed partial class EditorWindow : Window
     }    private void SelectAnnotation(UIElement? item)
     {
         selectedAnnotation=item;
-        if(selectionOutline==null)
+        if(selectionOutline==null && recordingPixels==null)
         {
             var layer=System.Windows.Documents.AdornerLayer.GetAdornerLayer(canvas);
             if(layer!=null) { selectionOutline=new SelectionOutline(canvas,()=>selectedAnnotation);layer.Add(selectionOutline); }
@@ -623,7 +669,7 @@ public sealed partial class EditorWindow : Window
         canvas.ReleaseMouseCapture();movingAnnotation=null;drawing=null;
         canvas.Children.Remove(item);undo.Push(new Edit(item,index,true));redo.Clear();SelectAnnotation(null);
     }
-    private void Undo()
+    internal void Undo()
     {
         CommitText();SelectAnnotation(null);
         if(!undo.TryPop(out var change))return;
@@ -631,7 +677,7 @@ public sealed partial class EditorWindow : Window
         else if(change is Edit edit) { if(edit.Removed)canvas.Children.Insert(Math.Min(edit.Index,canvas.Children.Count),edit.Item);else canvas.Children.Remove(edit.Item); }
         redo.Push(change);
     }
-    private void Redo()
+    internal void Redo()
     {
         SelectAnnotation(null);if(!redo.TryPop(out var change))return;
         if(change is CropEdit crop)ApplyCropImage(crop.After,crop.X,crop.Y,true);

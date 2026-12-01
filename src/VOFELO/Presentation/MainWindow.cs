@@ -62,6 +62,7 @@ public sealed class MainWindow : Window
             string value=settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "";
             Action action=name switch {
                 "剪贴板翻译"=>()=> { Reveal(); tabs.SelectedIndex=0; if(Clipboard.ContainsText()) { input.Text=Clipboard.GetText(); _=Translate(); } else status.Text="剪贴板中没有文本"; }, "延时截图"=>DelayedCapture,
+                "GIF 录制"=>()=>Capture(gifShortcut:true),
                 "单词本"=>()=> { Reveal(); tabs.SelectedIndex=2; },
                 "单词发音" or "句子朗读"=>()=> { Reveal(); Speak(input.Text); },
                 _=>()=> { Reveal(); status.Text=name+"功能待实现，快捷键已保留"; }
@@ -135,7 +136,7 @@ public sealed class MainWindow : Window
     }
     private void StopSpeech() { if(voice!=null) { try { voice.Speak("",3); } catch { } } }
     private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
-    public async void Capture(bool ocr=false,int delay=0,bool full=false)
+    public async void Capture(bool ocr=false,int delay=0,bool full=false,bool gifShortcut=false)
     {
         if(capturing)return;
         if(countdown!=null)
@@ -172,7 +173,7 @@ public sealed class MainWindow : Window
                 else new EditorWindow(bitmap,Remember,selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); },history.ToArray()).Show();
             }
             if(full)Open(image);
-            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog();
+            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0,gifShortcut:gifShortcut); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { preview.Source=bitmap; Remember(bitmap); Reveal(); tabs.SelectedIndex=0; _=Recognize(bitmap); }; selection.ShowDialog();
                 if (selection.LongRegion is System.Drawing.Rectangle region)
                 {
                     await Task.Delay(160);
@@ -180,6 +181,15 @@ public sealed class MainWindow : Window
                         selected=> { Reveal(); tabs.SelectedIndex=0; _=Recognize(selected); })
                         { PreferredScrollPoint=delay>0 ? capturePointer : null };
                     session.ShowDialog();
+                }
+                else if(selection.RecordingRegion is System.Drawing.Rectangle recording)
+                {
+                    await Task.Delay(160);
+                    var session=new RecordingWindow(recording);
+                    var closed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    session.Closed+=(_,_)=>closed.TrySetResult();
+                    session.Show();
+                    await closed.Task;
                 }
             }
         }
@@ -307,7 +317,7 @@ public sealed class MainWindow : Window
         var ocrHotkey=Shortcut(3,"截图 OCR 快捷键",settings.OcrHotkey);
         for(int i=0;i<AdditionalShortcuts.Length;i++)
         {
-            var name=AdditionalShortcuts[i]; bool pending=name is "GIF 录制" or "词典查询";
+            var name=AdditionalShortcuts[i]; bool pending=name=="词典查询";
             shortcutBoxes[name]=Shortcut(4+i,name+(pending?" · 待实现":""),settings.ExtraHotkeys?.GetValueOrDefault(name) ?? "");
         }
         UpdateHotkeyIndicators();

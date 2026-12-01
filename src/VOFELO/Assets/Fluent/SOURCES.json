@@ -160,8 +160,24 @@
                   {
                       "sha256":  "9EA77C6C004BF7CE7232D348BDA79BAF63E4EF3BCCCA09638066DEE955811976",
                       "name":  "warning.svg"
+                  },
+                  {
+                      "sha256":  "EFE2E0A90260AEDC81FEFC45658D0E7D77CE78E09BF345AD8AEDC6B0E28FD043",
+                      "name":  "cursor.svg"
+                  },
+                  {
+                      "sha256":  "8AC5E79AF932A41554F8236F6E180FEA3FFB646544490AE039D241677347EBE3",
+                      "name":  "record.svg"
+                  },
+                  {
+                      "sha256":  "C500F2B5D0E71A9FC29359887B9DF17448111956F7BBE91EA52AD36B7A5A066F",
+                      "name":  "pause.svg"
+                  },
+                  {
+                      "sha256":  "5345128C168B3D238D40F90A185E7D47AC6F226DB48898C3A938AF11EB7E65E0",
+                      "name":  "play.svg"
                   }
               ],
     "source":  "https://github.com/microsoft/fluentui-system-icons",
-    "updated":  "2026-11-24"
+    "updated":  "2026-11-30"
 }
