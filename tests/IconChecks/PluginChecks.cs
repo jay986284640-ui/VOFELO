@@ -68,7 +68,7 @@ internal static class PluginChecks
                 var file=Path.Combine(temp.FullName,kind+".potext");ZipFile.CreateFromDirectory(src,file);
                 var catalog=PluginCatalog.Load();
                 var instance=catalog.Add(PotPackage.Install(file));catalog.Save();
-                if(PluginCatalog.Load().Current(kind)?.Key!=instance.Key)throw new Exception("Plugin config not preserved");
+                if(!PluginCatalog.Load().Services.Any(s=>s.Kind==kind && s.Enabled && s.Key==instance.Key))throw new Exception("Plugin config not preserved");
                 var call=new PluginCall(instance.Package().DirectoryPath,cache,kind,kind=="recognize"?"AA==":"text","en","zh",
                     new(){["prefix"]="test-"},"Direct","");
                 if(PotRuntime.Execute(call)!=expected)throw new Exception("Wrong result for "+kind);
@@ -98,7 +98,7 @@ internal static class PluginChecks
         Storage.Root=Path.Combine(root,"portable");
         ZipFile.ExtractToDirectory(file,Path.Combine(Storage.Root,"plugins","bundled",PotPackage.PaddleId));
         var catalog=PluginCatalog.Load();
-        if(catalog.Current("recognize")?.Package().Id!=PotPackage.PaddleId)throw new Exception("Missing default Paddle service");
+        if(!catalog.Services.Any(s=>s.Kind=="recognize" && s.Enabled && s.Package().Id==PotPackage.PaddleId))throw new Exception("Missing default Paddle service");
         var drawing=new DrawingVisual();
         using(var dc=drawing.RenderOpen())
         {

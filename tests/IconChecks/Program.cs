@@ -309,6 +309,7 @@ internal static class Program
         if(args.Contains("--capture-hints")) { CheckCaptureHints(); return; }
         if(args.Contains("--delay-picker")) { CheckDelayPicker(); return; }
         if(args.Contains("--services-page")) { PluginChecks.CheckServicesPage(); return; }
+        if(args.Contains("--plugin-drag")) { PluginDragCheck.Run(); return; }
         if(args.Contains("--crop")) { CheckCrop(); return; }
         if(args.Contains("--delayed-capture")) { CheckDelayedCapture(); return; }
         if(args.Contains("--selection-escape")) { CheckSelectionEscape(); return; }

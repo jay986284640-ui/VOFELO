@@ -9,16 +9,19 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace VOFELO;
 
-internal sealed class PluginServicesPage : DockPanel
+internal sealed partial class PluginServicesPage : DockPanel
 {
     private readonly PluginCatalog catalog;
     private readonly StackPanel rows=new();
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap};
     private readonly Dictionary<string,Button> categories=new();
+    private readonly Canvas dragOverlayCanvas=new() {IsHitTestVisible=false,ClipToBounds=false};
     private string kind="translate";
     private Window Owner=>Window.GetWindow(this);
     private static SolidColorBrush Gray(byte value)=>new(Color.FromRgb(value,value,value));
@@ -36,13 +39,18 @@ internal sealed class PluginServicesPage : DockPanel
             AutomationProperties.SetName(tab,title);categories.Add(id,tab);tabs.Children.Add(tab);tab.Click+=(_,_)=>SelectCategory(id);
         }
         var card=new DockPanel {Margin=new Thickness(12)};
-        Children.Add(new Border {Background=Gray(42),CornerRadius=new CornerRadius(10),Child=card});
+        var body=new Grid();
+        body.Children.Add(new Border {Background=Gray(42),CornerRadius=new CornerRadius(10),Child=card});
+        Panel.SetZIndex(dragOverlayCanvas,1);body.Children.Add(dragOverlayCanvas);Children.Add(body);
         var add=Icons.Button("添加插件");add.Content=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,
             Children={Icons.Glyph("plug_connected",18),new TextBlock {Text="添加插件",Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center}}};
         add.ToolTip="导入插件；选择已安装插件的新版本时会替换旧版本并保留配置";add.HorizontalAlignment=HorizontalAlignment.Stretch;
         add.Click+=(_,_)=>Run(Install);SetDock(add,Dock.Bottom);card.Children.Add(add);
         SetDock(status,Dock.Bottom);card.Children.Add(status);
-        card.Children.Add(new ScrollViewer {Content=rows,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        pluginViewport.Content = rows;
+        card.Children.Add(pluginViewport);
+        Focusable = true;
+        Unloaded += (_, _) => EndRowDrag();
         SelectCategory(kind);
     }
     internal void SelectCategory(string category)
@@ -57,13 +65,36 @@ internal sealed class PluginServicesPage : DockPanel
     }
     private void Refresh()
     {
+        EndRowDrag();
+        var oldPositions=new Dictionary<PluginInstance,double>();
+        foreach(var card in rows.Children.OfType<Border>())
+            if(card.Tag is PluginInstance previous)
+                oldPositions[previous]=card.TransformToAncestor(rows).Transform(new Point(0,0)).Y;
         rows.Children.Clear();status.Text=string.Join(Environment.NewLine,catalog.LoadErrors);
         foreach(var item in catalog.Services.Where(s=>s.Kind==kind))AddRow(item,item.Name);
+        if(oldPositions.Count==0 || !IsLoaded)return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>
+        {
+            rows.UpdateLayout();
+            foreach(var card in rows.Children.OfType<Border>())
+            {
+                if(card.Tag is not PluginInstance current || !oldPositions.TryGetValue(current,out var oldY))continue;
+                var newY=card.TransformToAncestor(rows).Transform(new Point(0,0)).Y;
+                var offset=oldY-newY;
+                if(Math.Abs(offset)<1)continue;
+                var move=new TranslateTransform(0,offset);card.RenderTransform=move;
+                var animation=new DoubleAnimation(offset,0,new Duration(TimeSpan.FromMilliseconds(190)))
+                {EasingFunction=new CubicEase {EasingMode=EasingMode.EaseOut},FillBehavior=FillBehavior.HoldEnd};
+                animation.Completed+=(_,_)=>{move.BeginAnimation(TranslateTransform.YProperty,null);move.Y=0;};
+                move.BeginAnimation(TranslateTransform.YProperty,animation);
+            }
+        }));
     }
     private void AddRow(PluginInstance? item,string label)
     {
-        var row=new DockPanel {LastChildFill=true,Margin=new Thickness(9,4,9,4),AllowDrop=item!=null};
-        rows.Children.Add(new Border {Child=row,Background=Gray(51),CornerRadius=new CornerRadius(6),MinHeight=52,Margin=new Thickness(0,0,0,7)});
+        var row=new DockPanel {LastChildFill=true,Margin=new Thickness(9,4,9,4)};
+        var rowCard=new Border {Child=row,Tag=item,Background=Gray(51),CornerRadius=new CornerRadius(6),MinHeight=52,Margin=new Thickness(0,0,0,7)};
+        rows.Children.Add(rowCard);
         var actions=new StackPanel {Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         SetDock(actions,Dock.Right);row.Children.Add(actions);
         void ActionButton(string title,string icon,Action action,bool active=true)
@@ -99,27 +130,7 @@ internal sealed class PluginServicesPage : DockPanel
             }
             MoveButton("上移","arrow_upload",-1,index>0);MoveButton("下移","arrow_download",1,index<peers.Count-1);
 
-            Point dragStart=default;
-            row.PreviewMouseLeftButtonDown+=(_,e)=>
-            {
-                if(!HasButtonAncestor(e.OriginalSource as DependencyObject))dragStart=e.GetPosition(row);
-            };
-            row.PreviewMouseMove+=(_,e)=>
-            {
-                if(e.LeftButton!=MouseButtonState.Pressed || HasButtonAncestor(e.OriginalSource as DependencyObject))return;
-                var point=e.GetPosition(row);
-                if(Math.Abs(point.X-dragStart.X)<SystemParameters.MinimumHorizontalDragDistance &&
-                   Math.Abs(point.Y-dragStart.Y)<SystemParameters.MinimumVerticalDragDistance)return;
-                DragDrop.DoDragDrop(row,item,DragDropEffects.Move);
-            };
-            row.DragOver+=(_,e)=>e.Effects=e.Data.GetDataPresent(typeof(PluginInstance))?DragDropEffects.Move:DragDropEffects.None;
-            row.Drop+=(_,e)=>
-            {
-                if(e.Data.GetData(typeof(PluginInstance)) is not PluginInstance source || source==item || source.Kind!=kind)return;
-                var targetPoint=e.GetPosition(row);catalog.Services.Remove(source);
-                int targetIndex=catalog.Services.IndexOf(item)+(targetPoint.Y>=row.ActualHeight/2?1:0);
-                catalog.Services.Insert(targetIndex,source);catalog.Save();Refresh();
-            };
+            rowCard.PreviewMouseLeftButtonDown += BeginRowDrag;
         }
         if(item!=null)ActionButton("删除 "+label,"delete",()=>{
             catalog.Services.Remove(item);catalog.Save();
@@ -268,4 +279,5 @@ internal sealed class PluginServicesPage : DockPanel
             item.Name=string.IsNullOrWhiteSpace(name())?package.Display:name().Trim();item.LocalOnly=local.IsChecked==true;catalog.Save();};
         dialog.ShowDialog();
     }
+
 }
