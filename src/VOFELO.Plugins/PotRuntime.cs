@@ -9,7 +9,8 @@ using Jint.Runtime.Interop;
 namespace VOFELO;
 
 public sealed record PluginCall(string Directory,string Cache,string Kind,string Input,string From,string To,
-    Dictionary<string,string> Config,string ProxyMode,string ProxyUrl,bool LocalOnly=false);
+    Dictionary<string,string> Config,string ProxyMode,string ProxyUrl,bool LocalOnly=false,
+    string ProxyUsername="",string ProtectedProxyPassword="");
 
 public static class PotRuntime
 {
@@ -21,7 +22,8 @@ public static class PotRuntime
         string cache=System.IO.Directory.CreateTempSubdirectory("vofelo-plugin-").FullName;
         try
         {
-            var call=new PluginCall(package.DirectoryPath,cache,package.Kind,input,Map(from),Map(to),config,settings.ProxyMode,settings.ProxyUrl,instance.LocalOnly);
+            var call=new PluginCall(package.DirectoryPath,cache,package.Kind,input,Map(from),Map(to),config,settings.ProxyMode,settings.ProxyUrl,instance.LocalOnly,
+                settings.ProxyUsername,settings.ProtectedProxyPassword);
             var start=new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"VOFELO.exe"),"--plugin-worker") {
                 UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,
                 StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=Encoding.UTF8 };
@@ -50,7 +52,8 @@ public static class PotRuntime
         var package=PotPackage.Read(call.Directory);
         if(package.Kind!=call.Kind)throw new InvalidDataException("插件服务类型不匹配");
         if(call.Kind=="recognize")File.WriteAllBytes(Path.Combine(call.Cache,"pot_screenshot_cut.png"),Convert.FromBase64String(call.Input));
-        using var client=call.LocalOnly?null:Services.CreateClient(new Settings {ProxyMode=call.ProxyMode,ProxyUrl=call.ProxyUrl});
+        using var client=call.LocalOnly?null:Services.CreateClient(new Settings {ProxyMode=call.ProxyMode, ProxyUrl=call.ProxyUrl,
+            ProxyUsername=call.ProxyUsername, ProtectedProxyPassword=call.ProtectedProxyPassword});
         using var engine=new Engine(o=>o.LimitMemory(192L*1024*1024).TimeoutInterval(TimeSpan.FromSeconds(85)));
         engine.SetValue("URL", TypeReference.CreateTypeReference<PluginUrl>(engine));
         engine.SetValue("nativeRun",(string path,string args)=>Run(package.DirectoryPath,path,args));

@@ -10,6 +10,8 @@ public sealed class Settings
 {
     public string ProxyMode { get; set; } = "System";
     public string ProxyUrl { get; set; } = "";
+    public string ProxyUsername { get; set; } = "";
+    public string ProtectedProxyPassword { get; set; } = "";
     public bool HistoryEnabled { get; set; } = true;
     private int delaySeconds=3;
     public int DelayedCaptureSeconds { get=>delaySeconds; set=>delaySeconds=value is 3 or 5 or 10 ? value : 3; }

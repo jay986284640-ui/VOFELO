@@ -331,7 +331,6 @@ public sealed class MainWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(servicesTab,"外接服务");
         navigation.Items.Add(servicesTab);
         var panel=Section("快捷键设置");
-        TextBox Field(string label,string value) { panel.Children.Add(new TextBlock { Text=label }); var box=new TextBox { Text=value }; panel.Children.Add(box); return box; }
         panel.Children.Clear();
         var shortcutPage=panel;
         shortcutPage.Focusable=true;
@@ -394,14 +393,23 @@ public sealed class MainWindow : Window
         shortcutActions.Children.Add(shortcutsBar);
         panel.Children.Add(shortcutActions);
         panel=Section("网络代理");
-        panel.Children.Add(new TextBlock { Text="请求代理（翻译与 OCR）" });
-        var proxyMode=new ComboBox { Margin=new Thickness(3), ItemsSource=new[] { "跟随系统代理", "直接连接", "自定义代理" }, SelectedIndex=settings.ProxyMode=="Custom"?2:settings.ProxyMode=="Direct"?1:0 }; panel.Children.Add(proxyMode);
-        var proxyUrl=Field("代理地址，例如 http://127.0.0.1:7890 或 socks5://127.0.0.1:1080",settings.ProxyUrl);
-        proxyUrl.IsEnabled=proxyMode.SelectedIndex==2; proxyMode.SelectionChanged+=(_,_)=>proxyUrl.IsEnabled=proxyMode.SelectedIndex==2;
+        var proxyEditor = new ProxySettingsEditor(settings);
+        panel.Children.Add(proxyEditor);
         panel=Section("开机启动");
-        var startupToggle=new CheckBox { Content="登录 Windows 时自动启动（驻留托盘）", IsChecked=Startup.IsEnabled(), Margin=new Thickness(5) }; panel.Children.Add(startupToggle);
-        panel.Children.Add(new TextBlock { Text="便携版移动目录后，请重新保存开机启动设置。浏览器中的 Google 查询使用浏览器自身代理。", TextWrapping=TextWrapping.Wrap });
-        var historyToggle=new CheckBox { Content="保存本次运行最近 30 张截图", IsChecked=settings.HistoryEnabled,Margin=new Thickness(5) }; panel.Children.Add(historyToggle);
+        CheckBox GeneralOption(string label, bool value)
+        {
+            var option = new CheckBox {
+                Content = new TextBlock { Text = label, Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Center },
+                IsChecked = value, VerticalContentAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 3, 6, 3), Padding = new Thickness(5, 0, 0, 0)
+            };
+            System.Windows.Automation.AutomationProperties.SetName(option, label);
+            panel.Children.Add(option);
+            return option;
+        }
+        var startupToggle = GeneralOption("登录 Windows 时自动启动（驻留托盘）", Startup.IsEnabled());
+        panel.Children.Add(new TextBlock { Text="已启用开机启动时，移动目录后从新位置运行一次 VOFELO 即可更新启动路径。", TextWrapping=TextWrapping.Wrap });
+        var historyToggle = GeneralOption("保存本次运行最近 30 张截图", settings.HistoryEnabled);
         panel=Section("检查更新");
         panel.Children.Add(new TextBlock { Text="当前版本："+(typeof(App).Assembly.GetName().Version?.ToString() ?? "开发版") });
         panel.Children.Add(new TextBlock { Text="当前为开发预览版，尚未配置更新发布源，暂时无法在线检查更新。", TextWrapping=TextWrapping.Wrap });
@@ -439,7 +447,8 @@ public sealed class MainWindow : Window
         });
         AddButton(saveBar,"保存全部配置",()=>
         {
-            var updated=new Settings { CaptureHotkey=captureKey.Text.Trim(),TranslateHotkey=translateKey.Text.Trim(),OcrHotkey=ocrHotkey.Text.Trim(),HistoryEnabled=historyToggle.IsChecked==true,ProxyMode=proxyMode.SelectedIndex==2?"Custom":proxyMode.SelectedIndex==1?"Direct":"System",ProxyUrl=proxyUrl.Text.Trim() };
+            var updated=new Settings { CaptureHotkey=captureKey.Text.Trim(),TranslateHotkey=translateKey.Text.Trim(),OcrHotkey=ocrHotkey.Text.Trim(),HistoryEnabled=historyToggle.IsChecked==true };
+            proxyEditor.Apply(updated, settings);
             updated.ShortcutEnabled=shortcutToggles.ToDictionary(pair=>pair.Key,pair=>pair.Value.IsChecked==true);
             updated.DelayedCaptureSeconds=delayChoices[delayPicker.SelectedIndex];
             updated.ExtraHotkeys=shortcutBoxes.ToDictionary(pair=>pair.Key,pair=>pair.Value.Text.Trim());
