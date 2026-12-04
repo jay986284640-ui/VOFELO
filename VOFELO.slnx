@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="src/VOFELO/VOFELO.csproj" />
   <Project Path="src/VOFELO.Foundation/VOFELO.Foundation.csproj" />
+  <Project Path="src/VOFELO.Plugins/VOFELO.Plugins.csproj" />
   <Project Path="tests/CaptureChecks/CaptureChecks.csproj" />
   <Project Path="tests/IconChecks/IconChecks.csproj" />
   <Project Path="tests/StorageChecks/StorageChecks.csproj" />

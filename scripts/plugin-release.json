@@ -1,0 +1,20 @@
+{
+  "win-x64": [{
+    "id": "plugin.com.pot-app.paddle",
+    "kind": "recognize",
+    "version": "2.0.0",
+    "file": "paddle-release.potext",
+    "url": "https://github.com/pot-app/pot-app-recognize-plugin-paddle/releases/download/2.0.0/plugin.com.pot-app.paddle.potext",
+    "sha256": "D6A862F8E8C0267492607A25657D264A3E6472953813513269C76EE0CA823A13",
+    "licenses": [
+      {"file":"Paddle-plugin-LICENSE.txt","url":"https://raw.githubusercontent.com/pot-app/pot-app-recognize-plugin-paddle/2.0.0/LICENSE","sha256":"3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"},
+      {"file":"PaddleOCR-json-LICENSE.txt","url":"https://raw.githubusercontent.com/hiroi-sora/PaddleOCR-json/v1.3.1/LICENSE","sha256":"0455D1B0BEAC6E5B9E89C02FFB5C1F531EB7DFF698A7DF21CD029E81EDBFC2A1"},
+      {"file":"PaddleOCR-LICENSE.txt","url":"https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/release/2.7/LICENSE","sha256":"FF6311C56C1B22C9209C96CC8AFC16DA91C24EE55A15E14EBC46FE1960DBD856"}
+    ]
+  }],
+  "win-x86": [],
+  "runtimeLicenses": [
+    {"file":"Jint-LICENSE.txt","url":"https://raw.githubusercontent.com/sebastienros/jint/v4.18.2/LICENSE.txt","sha256":"7FD0F56C1BC3AC00B50E44FC9B93EEEAEB6905B62A272EB310590B68D4A5C3FF"},
+    {"file":"Acornima-LICENSE.txt","url":"https://raw.githubusercontent.com/adams85/acornima/6261d94091f18d6ab31eebc149916b6ba070d427/LICENSE","sha256":"4182D3E7CE42F69B01F35C6ED27D075D26794A3C2F0B0182AA475BE6CA565BAB"}
+  ]
+}

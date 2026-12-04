@@ -16,6 +16,19 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if(Array.IndexOf(e.Args,"--plugin-worker")>=0)
+        {
+            Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+            Console.InputEncoding=System.Text.Encoding.UTF8;
+            try
+            {
+                var call=System.Text.Json.JsonSerializer.Deserialize<PluginCall>(Console.In.ReadToEnd())!;
+                Console.Write(PotRuntime.Execute(call));
+                Shutdown(0);
+            }
+            catch(Exception ex) { Console.Write(ex.Message); Shutdown(1); }
+            return;
+        }
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler((sender, _) => WindowTheme.Apply((Window)sender)));
         mutex = new Mutex(true, @"Local\VOFELO.Instance", out bool first);
         activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VOFELO.Activate");

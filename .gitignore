@@ -49,6 +49,9 @@ coverage/
 # Portable app data in any launch directory, including backup copies
 settings.json
 settings.json.*
+plugin-services.json
+plugin-services.json.*
+/plugins/
 words.txt
 words.txt.*
 
@@ -58,3 +61,7 @@ words.txt.*
 /截图.png
 style.png
 /project-notes/
+ocr.png
+.gitignore
+服务设置.png
+translate.png

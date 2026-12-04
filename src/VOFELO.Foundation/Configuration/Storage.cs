@@ -8,12 +8,6 @@ using System.Text.Json;
 namespace VOFELO;
 public sealed class Settings
 {
-    public string BaseUrl { get; set; } = "https://api.deepseek.com/v1";
-    public string Model { get; set; } = "";
-    public string Prompt { get; set; } = "请将以下英文翻译成中文，保持原意。仅输出译文：\n{text}";
-    public string ProtectedKey { get; set; } = "";
-    public string OcrUrl { get; set; } = "";
-    public string ProtectedOcrKey { get; set; } = "";
     public string ProxyMode { get; set; } = "System";
     public string ProxyUrl { get; set; } = "";
     public bool HistoryEnabled { get; set; } = true;

@@ -308,9 +308,11 @@ internal static class Program
         }
         if(args.Contains("--capture-hints")) { CheckCaptureHints(); return; }
         if(args.Contains("--delay-picker")) { CheckDelayPicker(); return; }
+        if(args.Contains("--services-page")) { PluginChecks.CheckServicesPage(); return; }
         if(args.Contains("--crop")) { CheckCrop(); return; }
         if(args.Contains("--delayed-capture")) { CheckDelayedCapture(); return; }
         if(args.Contains("--selection-escape")) { CheckSelectionEscape(); return; }
+        if(args.Contains("--ocr-plugins")) { PluginChecks.Run(args.SkipWhile(a=>a!="--paddle-package").Skip(1).FirstOrDefault()); return; }
         if(args.Contains("--auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(); return; }
         if(args.Contains("--fullscreen-auto-scroll")) { ScrollStitchChecks.CheckAutoScroll(fullscreen:true); return; }
         if(args.Contains("--delayed-auto-scroll")) { DelayedScrollCheck.Run(); return; }

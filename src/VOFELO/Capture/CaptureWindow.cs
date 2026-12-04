@@ -21,7 +21,7 @@ public sealed class CaptureWindow : Window
     public event Action<BitmapSource>? Captured;
     public event Action<BitmapSource>? Copied;
     public event Action<BitmapSource>? Recognized;
-    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false)
+    public CaptureWindow(System.Drawing.Rectangle virtualBounds, Forms.Screen dpiScreen, BitmapSource screenshot, System.Collections.Generic.IReadOnlyList<BitmapSource>? history=null,bool selectDesktop=false,bool selectForOcr=false)
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
@@ -48,7 +48,8 @@ public sealed class CaptureWindow : Window
         canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-virtualBounds.Left)/scaleX); Canvas.SetTop(cursorPreview,(cursorLayer.Y-virtualBounds.Top)/scaleY); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth/scaleX;cursorPreview.Height=cursorLayer.Image.PixelHeight/scaleY; }
         var tip=CaptureKeys.Tip(); canvas.Children.Add(tip); Panel.SetZIndex(tip,100);
         var modeHints=CaptureKeys.AddModeHints(tip);
-        var status=CaptureKeys.Description("请选定截图区域");
+        if(selectForOcr)modeHints.Visibility=Visibility.Collapsed;
+        var status=CaptureKeys.Description(selectForOcr?"请选择文字识别区域":"请选定截图区域");
         status.IsHitTestVisible=false;
         canvas.Children.Add(status);
         Panel.SetZIndex(status,100);
@@ -301,6 +302,7 @@ public sealed class CaptureWindow : Window
         {
             var image=CropDesktop();
             if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
+            if(selectForOcr) { Close(); Recognized?.Invoke(image); return; }
             var selected=CreatePage(image,HistoricalBounds(image),true);
             pages[liveIndex]=selected;
             ShowPage(selected);
@@ -404,12 +406,13 @@ public sealed class CaptureWindow : Window
         KeyDown+=(_,e)=>
         {
             if(CaptureKeys.Typing())return;
+            if(selectForOcr && e.Key==Key.Enter){e.Handled=true;ConfirmSelection();return;}
             if(page?.Editor.HandleCropKey(e)==true)return;
             if(e.Key is Key.L or Key.G && Keyboard.Modifiers==ModifierKeys.None && index==liveIndex)
             {
                 StartRegionMode(e.Key==Key.G);e.Handled=true;return;
             }
-            if(Keyboard.Modifiers==ModifierKeys.None && (e.Key==Key.OemComma || e.Key==Key.OemPeriod))
+            if(!selectForOcr && Keyboard.Modifiers==ModifierKeys.None && (e.Key==Key.OemComma || e.Key==Key.OemPeriod))
             {
                 Browse(e.Key==Key.OemComma?-1:1);
                 e.Handled=true;
