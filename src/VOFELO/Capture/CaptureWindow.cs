@@ -302,7 +302,12 @@ public sealed class CaptureWindow : Window
         {
             var image=CropDesktop();
             if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
-            if(selectForOcr) { Close(); Recognized?.Invoke(image); return; }
+            if(selectForOcr)
+            {
+                try { Recognized?.Invoke(image); }
+                finally { Close(); }
+                return;
+            }
             var selected=CreatePage(image,HistoricalBounds(image),true);
             pages[liveIndex]=selected;
             ShowPage(selected);

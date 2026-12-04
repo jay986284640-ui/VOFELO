@@ -21,9 +21,6 @@ public sealed class MainWindow : Window
     private Hotkeys? hotkeys;
     private readonly Dictionary<int,string> hotkeyErrors=new();
     private readonly Dictionary<int,Button> hotkeyIndicators=new();
-    private CancellationTokenSource? request;
-    private readonly TextBox input=new() { AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, MinHeight=120, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
-    private readonly TextBox output=new() { AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, MinHeight=150, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
     private readonly TextBlock status=new() { Margin=new Thickness(8), Text="就绪" };
     private readonly ListBox historyList=new();
     private readonly ListBox wordsList=new();
@@ -32,8 +29,6 @@ public sealed class MainWindow : Window
     private readonly TabControl tabs=new();
     private Window? settingsWindow;
     private TranslationWindow? translationWindow;
-    private readonly Image preview=new() { MaxHeight=260, Stretch=System.Windows.Media.Stretch.Uniform };
-    private readonly TextBox ocrText=new() { AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, MinHeight=90 };
     private bool capturing;
     private CancellationTokenSource? countdown;
     public MainWindow()
@@ -44,11 +39,11 @@ public sealed class MainWindow : Window
         AddButton(actions,"区域截图",()=>Capture()); AddButton(actions,"延时截图",DelayedCapture); AddButton(actions,"截图 OCR",()=>Capture(true));
         AddButton(actions,"全屏截图",()=>Capture(false,0,true)); AddButton(actions,"退出",()=>Application.Current.Shutdown());
         DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(tabs); Content=root;
-        BuildTranslate(); BuildHistory(); BuildWords();
+        BuildHistory(); BuildWords();
         var context=new ContextMenu(); var configure=new MenuItem { Header="配置外接服务与快捷键" }; configure.Click+=(_,_)=>OpenSettings(); context.Items.Add(configure); ContextMenu=context;
         SourceInitialized+=(_,_)=> { hotkeys=new Hotkeys(new WindowInteropHelper(this).Handle); RegisterKeys(); };
         Closing+=(_,e)=> { e.Cancel=true; Hide(); };
-        Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); request?.Cancel(); hotkeys?.Dispose(); history.Clear(); StopSpeech(); };
+        Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); hotkeys?.Dispose(); history.Clear(); };
     }
     public void Reveal() { Show(); WindowState=WindowState.Normal; Activate(); }
     private static void AddButton(Panel panel,string label,Action action,bool compact=false) { var button=Icons.Button(label,compact); button.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; panel.Children.Add(button); }
@@ -92,102 +87,6 @@ public sealed class MainWindow : Window
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetClipboardSequenceNumber();
-    private void BuildTranslate()
-    {
-        var panel=new StackPanel { Margin=new Thickness(10) }; panel.Children.Add(new TextBlock { Text="单词 / 原句" }); panel.Children.Add(input);
-        var bar=new WrapPanel(); panel.Children.Add(bar);
-        AddButton(bar,"翻译 / 重试",()=>_=Translate());
-        AddButton(bar,"Google 查询",()=> { if(string.IsNullOrWhiteSpace(input.Text))return; Process.Start(new ProcessStartInfo("https://www.google.com/search?q="+Uri.EscapeDataString("define "+input.Text.Trim())) { UseShellExecute=true }); });
-        AddButton(bar,"读取剪贴板",()=> { if(Clipboard.ContainsText())input.Text=Clipboard.GetText(); });
-        AddButton(bar,"取消请求",()=>request?.Cancel()); AddButton(bar,"朗读英文",()=>Speak(input.Text)); AddButton(bar,"停止朗读",StopSpeech);
-        panel.Children.Add(new TextBlock { Text="单词释义 / 句子翻译" }); panel.Children.Add(output); var bottom=new WrapPanel(); panel.Children.Add(bottom);
-        AddButton(bottom,"复制结果",()=>Clipboard.SetText(output.Text)); AddButton(bottom,"收藏到单词本",()=> { var word=new Word(input.Text.Trim(),output.Text.Trim(),""); if(word.Text.Length==0)return; if(words.Any(x=>string.Equals(x.Text,word.Text,StringComparison.OrdinalIgnoreCase))) { status.Text="单词已存在"; return; } var updated=words.Append(word).ToList(); Storage.SaveWords(updated); words.Add(word); RefreshWords(); status.Text="已收藏"; });
-        panel.Children.Add(new TextBlock { Text="Google 查询当前通过浏览器打开词典结果，尚未内嵌词典接口。翻译、文字识别与朗读由外接服务中的已启用插件提供。", TextWrapping=TextWrapping.Wrap, Margin=new Thickness(6) });
-        panel.Children.Add(new TextBlock { Text="图片" }); panel.Children.Add(preview);
-        var imageBar=new WrapPanel(); panel.Children.Add(imageBar);
-        AddButton(imageBar,"识别当前图片",()=> { if(preview.Source is BitmapSource image)Recognize(image); });
-        panel.Children.Add(new TextBlock { Text="OCR 内容（可编辑）" }); panel.Children.Add(ocrText);
-        var ocrBar=new WrapPanel(); panel.Children.Add(ocrBar);
-        AddButton(ocrBar,"将 OCR 内容用于翻译",()=> { input.Text=ocrText.Text; _=Translate(); });
-        AddButton(ocrBar,"复制 OCR 内容",()=> { if(ocrText.Text.Length>0)Clipboard.SetText(ocrText.Text); });
-        AddButton(ocrBar,"朗读 OCR 内容",()=>Speak(ocrText.Text));
-        tabs.Items.Add(new TabItem { Header="翻译与朗读",Content=new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Auto } });
-    }
-    private async Task Translate()
-    {
-        string text=input.Text;
-        if(string.IsNullOrWhiteSpace(text))return;
-        var enabled=plugins.Services.Where(s=>s.Enabled && s.Kind=="translate").ToList();
-        if(enabled.Count==0){status.Text="没有启用的翻译插件，请在外接服务中启用一个插件。";return;}
-        await Run(async token=>
-        {
-            var results=new List<string>();
-            foreach(var service in enabled)
-            {
-                token.ThrowIfCancellationRequested();
-                try{var value=await PotRuntime.InvokeAsync(service,text,"en","zh_cn",settings,token);results.Add($"【{service.Name}】\n{value}");}
-                catch(Exception ex) when(ex is not OperationCanceledException){results.Add($"【{service.Name}】\n请求失败：{ex.Message}");}
-            }
-            return string.Join(Environment.NewLine+Environment.NewLine,results);
-        });
-    }
-    private async Task Run(Func<CancellationToken,Task<string>> action, Action<string>? onSuccess=null)
-    {
-        if(request!=null) { status.Text="请先取消当前请求或等待完成"; return; }
-        using var cancellation=new CancellationTokenSource(); request=cancellation; status.Text="请求中…";
-        try { var result=await action(cancellation.Token); cancellation.Token.ThrowIfCancellationRequested(); if(onSuccess==null)output.Text=result; else onSuccess(result); status.Text="完成"; }
-        catch(OperationCanceledException) { status.Text=cancellation.IsCancellationRequested?"已取消":"请求超时，可重试"; }
-        catch(Exception ex) { status.Text="请求失败："+ex.Message; }
-        finally { request=null; }
-    }
-    private CancellationTokenSource? speech;
-    private System.Windows.Media.MediaPlayer? player;
-    private string? audioPath;
-    private async void Speak(string value)
-    {
-        if(string.IsNullOrWhiteSpace(value))return;
-        StopSpeech();
-        using var cancel=new CancellationTokenSource();speech=cancel;
-        try
-        {
-            var enabled=plugins.Services.Where(s=>s.Enabled && s.Kind=="tts").ToList();
-            if(enabled.Count==0)
-            {
-                status.Text="没有启用的语音合成插件，请在外接服务中启用插件。";return;
-            }
-            foreach(var service in enabled)
-            {
-                cancel.Token.ThrowIfCancellationRequested();
-                try
-                {
-                    string result=await PotRuntime.InvokeAsync(service,value,value.Any(c=>c>='\u4e00' && c<='\u9fff')?"zh_cn":"en","",settings,cancel.Token);
-                    cancel.Token.ThrowIfCancellationRequested();
-                    var bytes=Convert.FromBase64String(result);
-                    if(bytes.Length==0)throw new InvalidOperationException("插件返回了空音频");
-                    string ext=bytes.AsSpan().StartsWith("RIFF"u8)?".wav":".mp3";
-                    audioPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+ext);
-                    System.IO.File.WriteAllBytes(audioPath,bytes);
-                    var active=new System.Windows.Media.MediaPlayer();player=active;
-                    var ended=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                    active.MediaEnded+=(_,_)=>ended.TrySetResult(true);
-                    active.MediaFailed+=(_,e)=>ended.TrySetException(e.ErrorException);
-                    active.Open(new Uri(audioPath));active.Play();
-                    using(cancel.Token.Register(()=>{active.Stop();ended.TrySetCanceled(cancel.Token);}))await ended.Task;
-                    if(player==active)player=null;active.Close();
-                    if(audioPath!=null){try{System.IO.File.Delete(audioPath);}catch(System.IO.IOException){}audioPath=null;}
-                }
-                catch(Exception ex) when(ex is not OperationCanceledException){status.Text=$"{service.Name} 朗读失败：{ex.Message}";}
-            }
-        }
-        catch(OperationCanceledException){}
-        catch(Exception ex){status.Text="朗读失败："+ex.Message;}
-        finally{if(speech==cancel)speech=null;}
-    }
-    private void StopSpeech()
-    {
-        speech?.Cancel();player?.Close();player=null;
-        if(audioPath!=null){try{System.IO.File.Delete(audioPath);}catch(System.IO.IOException){}audioPath=null;}
-    }
     private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
     public async void Capture(bool ocr=false,int delay=0,bool full=false)
     {
@@ -224,12 +123,33 @@ public sealed class MainWindow : Window
             var virtualBounds=delay>0 ? screen.Bounds : Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
             void Open(BitmapSource bitmap)
             {
-                preview.Source=bitmap; Remember(bitmap);
+                Remember(bitmap);
                 if(ocr)Recognize(bitmap);
                 else new EditorWindow(bitmap,Remember,Recognize,history.ToArray()).Show();
             }
             if(full)Open(image);
-            else { var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0,selectForOcr:ocr); selection.Captured+=Open; selection.Copied+=Remember; selection.Recognized+=bitmap=> { Remember(bitmap); Dispatcher.BeginInvoke(()=>Recognize(bitmap)); }; selection.ShowDialog();
+            else
+            {
+                var selection=new CaptureWindow(virtualBounds,screen,image,history.ToArray(),selectDesktop:delay>0,selectForOcr:ocr);
+                BitmapSource? ocrImage=null;
+                selection.Captured+=Open;
+                selection.Copied+=Remember;
+                selection.Recognized+=bitmap=>
+                {
+                    Remember(bitmap);
+                    if(ocr)Recognize(bitmap);
+                    else ocrImage=bitmap;
+                };
+                if(ocr)
+                {
+                    // A modal selector reactivates another VOFELO window when it closes.
+                    var closed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    selection.Closed+=(_,_)=>closed.TrySetResult();
+                    selection.Show();
+                    await closed.Task;
+                }
+                else selection.ShowDialog();
+                if(ocrImage is not null)Recognize(ocrImage);
                 if (selection.LongRegion is System.Drawing.Rectangle region)
                 {
                     await Task.Delay(160);
@@ -254,21 +174,15 @@ public sealed class MainWindow : Window
     }
     private void Recognize(BitmapSource image)
     {
-        preview.Source=image;
-        var window=new OcrWindow(image,()=>settings,plugins,OpenOcrSettings,
-            result=>{Reveal();tabs.SelectedIndex=0;ocrText.Text=result;input.Text=result;_=Translate();});
+        var window=new OcrWindow(image,()=>settings,plugins,
+            ShowTranslation);
         window.Show();
     }
-    private void OpenOcrSettings()
+    private void ShowTranslation(string text)
     {
-        OpenSettings();
-        if(settingsWindow?.Content is DockPanel layout)
-            foreach(var navigation in layout.Children.OfType<TabControl>())
-            {
-                var tab=navigation.Items.OfType<TabItem>().First(t=>Equals(t.Tag,"外接服务"));
-                navigation.SelectedItem=tab;
-                ((PluginServicesPage)tab.Content).SelectCategory("recognize");
-            }
+        var anchor=new System.Drawing.Rectangle(Forms.Cursor.Position,new System.Drawing.Size(1,1));
+        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);
+        translationWindow.ShowForText(text,anchor);
     }
     private void Remember(BitmapSource bitmap)
     {
