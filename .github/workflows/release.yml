@@ -1,0 +1,54 @@
+name: Build and attach Windows release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing published release tag to build
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-win-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Resolve release tag
+        id: release
+        shell: pwsh
+        env:
+          RELEASE_EVENT_TAG: ${{ github.event.release.tag_name }}
+          DISPATCH_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = if ($env:RELEASE_EVENT_TAG) { $env:RELEASE_EVENT_TAG } else { $env:DISPATCH_TAG }
+          if ([string]::IsNullOrWhiteSpace($tag)) { throw 'A release tag is required.' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - name: Check out release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build portable Windows x64 package
+        shell: pwsh
+        run: |
+          ./scripts/publish.ps1 -Runtime win-x64
+          if ($LASTEXITCODE -ne 0) { throw 'Portable package build failed.' }
+
+      - name: Attach package to the published release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release upload $env:RELEASE_TAG 'dist/VOFELO-win-x64.zip' --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to upload the Windows x64 package.' }

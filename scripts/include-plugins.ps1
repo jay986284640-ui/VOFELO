@@ -19,7 +19,14 @@ function Get-VerifiedFile($asset) {
 $licenses=New-Item -Force -ItemType Directory (Join-Path $Destination 'licenses')
 foreach($asset in $manifest.runtimeLicenses){Copy-Item -LiteralPath (Get-VerifiedFile $asset) -Destination $licenses.FullName}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-foreach($plugin in (@($manifest.common) + @($manifest.$Runtime))){
+$plugins=@(@($manifest.common) + @($manifest.$Runtime))
+foreach($plugin in $plugins){
+    $uri=[Uri]$plugin.url
+    if($uri.Scheme -ne 'https' -or $uri.Host -ne 'github.com' -or $uri.AbsolutePath -notmatch '/releases/download/[^/]+/[^/]+$'){
+        throw "Plugin $($plugin.id) must use a versioned GitHub Release asset URL."
+    }
+}
+foreach($plugin in $plugins){
     $package=Get-VerifiedFile $plugin
     $target=Join-Path $Destination "plugins/bundled/$($plugin.id)"
     [IO.Compression.ZipFile]::ExtractToDirectory($package,$target)

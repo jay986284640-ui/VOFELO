@@ -251,7 +251,8 @@ internal sealed partial class PluginServicesPage : DockPanel
         fields = pluginFields;
         foreach(var field in package.Needs)
         {
-            string value=config.GetValueOrDefault(field.Key,"");
+            string value=config.TryGetValue(field.Key,out var configured)?configured:
+                field.Default is { } defaultValue?(defaultValue.ValueKind==JsonValueKind.String?defaultValue.GetString()??"":defaultValue.ToString()):"";
             string display=string.IsNullOrWhiteSpace(field.Display)?field.Key:field.Display;
             if(package.Kind=="collection" && field.Type=="dynamic-select")
             {

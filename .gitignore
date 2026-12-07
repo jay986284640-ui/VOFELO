@@ -27,6 +27,10 @@ obj/
 target/
 dist/
 artifacts/
+/_release-cache-*/
+/release-build-*/
+/release-build-*.zip
+/VOFELO-v*-win-x64.zip
 build/
 out/
 __pycache__/

@@ -1,21 +1,69 @@
 {
-  "common": [],
-  "win-x64": [{
-    "id": "plugin.com.pot-app.paddle",
-    "kind": "recognize",
-    "version": "2.0.0",
-    "file": "paddle-release.potext",
-    "url": "https://github.com/pot-app/pot-app-recognize-plugin-paddle/releases/download/2.0.0/plugin.com.pot-app.paddle.potext",
-    "sha256": "D6A862F8E8C0267492607A25657D264A3E6472953813513269C76EE0CA823A13",
-    "licenses": [
-      {"file":"Paddle-plugin-LICENSE.txt","url":"https://raw.githubusercontent.com/pot-app/pot-app-recognize-plugin-paddle/2.0.0/LICENSE","sha256":"3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"},
-      {"file":"PaddleOCR-json-LICENSE.txt","url":"https://raw.githubusercontent.com/hiroi-sora/PaddleOCR-json/v1.3.1/LICENSE","sha256":"0455D1B0BEAC6E5B9E89C02FFB5C1F531EB7DFF698A7DF21CD029E81EDBFC2A1"},
-      {"file":"PaddleOCR-LICENSE.txt","url":"https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/release/2.7/LICENSE","sha256":"FF6311C56C1B22C9209C96CC8AFC16DA91C24EE55A15E14EBC46FE1960DBD856"}
-    ]
-  }],
+  "common": [
+    {
+      "id": "plugin.pot-google-translate",
+      "kind": "translate",
+      "version": "1.0.0",
+      "file": "plugin.pot-google-translate.potext",
+      "url": "https://github.com/jay986284640-ui/pot-google_translate/releases/download/v1.0.0/plugin.pot-google-translate.potext",
+      "sha256": "CBD91FDA92B2D91219EFEBD4B088A21B8BD2A303682FCAF397665D94F4C7FF29",
+      "licenses": [
+        {
+          "file": "Google-translation-GPL-3.0.txt",
+          "url": "https://raw.githubusercontent.com/jay986284640-ui/pot-google_translate/v1.0.0/LICENSE",
+          "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
+        }
+      ]
+    },
+    {
+      "id": "plugin.com.strivy-zsy.localdeepseek-r1",
+      "kind": "translate",
+      "version": "0.0.4",
+      "file": "plugin.com.strivy-zsy.localdeepseek-r1.potext",
+      "url": "https://github.com/Strivy-ZSY/pot-app-translate-plugin-localdeepseek-r1/releases/download/v0.0.4/plugin.com.strivy-zsy.localdeepseek-r1.potext",
+      "sha256": "72263B641CBF69F6541C0A3D5E17C468B29B60750AC09ECDEFDF6A3E148434D1",
+      "licenses": [
+        {
+          "file": "DeepSeek-R1-plugin-GPL-3.0.txt",
+          "url": "https://raw.githubusercontent.com/Strivy-ZSY/pot-app-translate-plugin-localdeepseek-r1/v0.0.4/LICENSE",
+          "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
+        }
+      ]
+    },
+    {
+      "id": "plugin.com.TechDecryptor.volcengine_tts",
+      "kind": "tts",
+      "version": "2.0.0",
+      "file": "plugin.com.TechDecryptor.volcengine_tts.potext",
+      "url": "https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine/releases/download/2.0.0/plugin.com.TechDecryptor.volcengine_tts.potext",
+      "sha256": "58A483B1836A5C508FC20277E9820C7D2CE87AE078F9F39CA16CF33CDF243F20",
+      "licenses": [
+        {
+          "file": "Volcengine-TTS-plugin-GPL-3.0.txt",
+          "url": "https://raw.githubusercontent.com/TechDecryptor/pot-app-tts-plugin-volcengine/2.0.0/LICENSE",
+          "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
+        }
+      ]
+    }
+  ],
+  "win-x64": [
+    {
+      "id": "plugin.com.pot-app.paddle",
+      "kind": "recognize",
+      "version": "2.0.0",
+      "file": "paddle-release.potext",
+      "url": "https://github.com/pot-app/pot-app-recognize-plugin-paddle/releases/download/2.0.0/plugin.com.pot-app.paddle.potext",
+      "sha256": "D6A862F8E8C0267492607A25657D264A3E6472953813513269C76EE0CA823A13",
+      "licenses": [
+        { "file": "Paddle-plugin-LICENSE.txt", "url": "https://raw.githubusercontent.com/pot-app/pot-app-recognize-plugin-paddle/2.0.0/LICENSE", "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986" },
+        { "file": "PaddleOCR-json-LICENSE.txt", "url": "https://raw.githubusercontent.com/hiroi-sora/PaddleOCR-json/v1.3.1/LICENSE", "sha256": "0455D1B0BEAC6E5B9E89C02FFB5C1F531EB7DFF698A7DF21CD029E81EDBFC2A1" },
+        { "file": "PaddleOCR-LICENSE.txt", "url": "https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/release/2.7/LICENSE", "sha256": "FF6311C56C1B22C9209C96CC8AFC16DA91C24EE55A15E14EBC46FE1960DBD856" }
+      ]
+    }
+  ],
   "win-x86": [],
   "runtimeLicenses": [
-    {"file":"Jint-LICENSE.txt","url":"https://raw.githubusercontent.com/sebastienros/jint/v4.18.2/LICENSE.txt","sha256":"7FD0F56C1BC3AC00B50E44FC9B93EEEAEB6905B62A272EB310590B68D4A5C3FF"},
-    {"file":"Acornima-LICENSE.txt","url":"https://raw.githubusercontent.com/adams85/acornima/6261d94091f18d6ab31eebc149916b6ba070d427/LICENSE","sha256":"4182D3E7CE42F69B01F35C6ED27D075D26794A3C2F0B0182AA475BE6CA565BAB"}
+    { "file": "Jint-LICENSE.txt", "url": "https://raw.githubusercontent.com/sebastienros/jint/v4.18.2/LICENSE.txt", "sha256": "7FD0F56C1BC3AC00B50E44FC9B93EEEAEB6905B62A272EB310590B68D4A5C3FF" },
+    { "file": "Acornima-LICENSE.txt", "url": "https://raw.githubusercontent.com/adams85/acornima/6261d94091f18d6ab31eebc149916b6ba070d427/LICENSE", "sha256": "4182D3E7CE42F69B01F35C6ED27D075D26794A3C2F0B0182AA475BE6CA565BAB" }
   ]
 }

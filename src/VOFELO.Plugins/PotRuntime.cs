@@ -21,6 +21,9 @@ public static class PotRuntime
         var package=instance.Package();
         string Map(string lang)=>package.Language.GetValueOrDefault(lang,lang);
         var config=string.IsNullOrEmpty(instance.ProtectedConfig)?new():JsonSerializer.Deserialize<Dictionary<string,string>>(WindowsSecrets.Unprotect(instance.ProtectedConfig))!;
+        foreach(var field in package.Needs)
+            if(!config.ContainsKey(field.Key) && field.Default is { } defaultValue)
+                config[field.Key]=defaultValue.ValueKind==JsonValueKind.String?defaultValue.GetString()??"":defaultValue.ToString();
         string cache=System.IO.Directory.CreateTempSubdirectory("vofelo-plugin-").FullName;
         try
         {

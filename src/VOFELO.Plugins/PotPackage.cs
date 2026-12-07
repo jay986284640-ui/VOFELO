@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace VOFELO;
 
-public sealed record PluginField(string Key,string Display,string? Type,Dictionary<string,JsonElement>? Options);
+public sealed record PluginField(string Key,string Display,string? Type,Dictionary<string,JsonElement>? Options,JsonElement? Default);
 
 public sealed class PotPackage
 {

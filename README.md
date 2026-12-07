@@ -76,6 +76,8 @@ GIF 最长 60 秒，静音 MP4 最长 5 分钟，暂停时间不计入时限。�
 
 Anki 将使用独立发布的单词本插件。本阶段已接入宿主协议，待外部插件发布后纳入便携包。原内置 Anki 设置保存在本地，安装插件后请在插件设置中配置连接。如何开发 OCR、翻译、语音合成和单词本插件，见[插件开发指南](docs/plugin-development.md)；单词本字段约定另见[单词本插件指南](docs/collection-plugins.md)。
 
+首次运行会预置 Google 翻译、DeepSeek-R1 本地翻译和火山 TTS 插件；Windows x64 便携版另附 Paddle OCR。DeepSeek-R1 插件连接本机 Ollama（默认地址 `http://localhost:11434`），需要用户自行安装 Ollama 并下载所选模型；Google 翻译和火山 TTS 需要联网。各服务可在「外接服务」中启用、禁用和配置。
+
 ## 常规设置与便携迁移
 
 - **网络代理**：选择「不使用代理」「系统代理」或「网络代理」。手动配置时填写协议、主机、端口，以及需要的用户名和密码。连接本机 AnkiConnect 时直接访问回环地址。
@@ -98,6 +100,8 @@ dotnet run --project src/VOFELO/VOFELO.csproj -c Release
 ```
 
 脚本也接受 `win-x86`。输出位于 `dist/`，如同名输出目录已存在，先移走旧目录。各架构随附的插件和校验值见 [发布清单](scripts/plugin-release.json)。
+
+GitHub 首次发布和 Actions 自动构建步骤见[发布指南](docs/release.md)。
 
 | 目录 | 内容 |
 | --- | --- |
