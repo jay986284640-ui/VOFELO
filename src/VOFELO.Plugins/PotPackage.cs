@@ -23,7 +23,7 @@ public sealed class PotPackage
         var package=JsonSerializer.Deserialize<PotPackage>(File.ReadAllText(Path.Combine(directory,"info.json")),
             new JsonSerializerOptions { PropertyNameCaseInsensitive=true }) ?? throw new InvalidDataException("插件清单为空");
         if(!Regex.IsMatch(package.Id,@"\Aplugin\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z") ||
-            string.IsNullOrWhiteSpace(package.Display) || package.Kind is not ("recognize" or "translate" or "tts") ||
+            string.IsNullOrWhiteSpace(package.Display) || package.Kind is not ("recognize" or "translate" or "tts" or "collection") ||
             !File.Exists(Path.Combine(directory,"main.js")) || package.Needs==null || package.Language==null)
             throw new InvalidDataException("插件 ID、服务类型或 main.js 无效");
         package.DirectoryPath=directory;

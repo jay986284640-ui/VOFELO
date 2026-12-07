@@ -18,6 +18,7 @@ namespace VOFELO;
 internal sealed partial class PluginServicesPage : DockPanel
 {
     private readonly PluginCatalog catalog;
+    private readonly Func<Settings> currentSettings;
     private readonly StackPanel rows=new();
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap};
     private readonly Dictionary<string,Button> categories=new();
@@ -26,14 +27,14 @@ internal sealed partial class PluginServicesPage : DockPanel
     private Window Owner=>Window.GetWindow(this);
     private static SolidColorBrush Gray(byte value)=>new(Color.FromRgb(value,value,value));
 
-    internal PluginServicesPage(PluginCatalog catalog)
+    internal PluginServicesPage(PluginCatalog catalog, Func<Settings> currentSettings)
     {
-        this.catalog=catalog;Margin=new Thickness(8);
+        this.catalog=catalog;this.currentSettings=currentSettings;Margin=new Thickness(8);
         var tabs=new StackPanel {Orientation=Orientation.Horizontal};
         tabs.HorizontalAlignment=HorizontalAlignment.Center;
         tabs.Margin=new Thickness(0,0,0,12);
         SetDock(tabs,Dock.Top);Children.Add(tabs);
-        foreach(var (id,title) in new[]{("translate","翻译"),("recognize","文字识别"),("tts","语音合成")})
+        foreach(var (id,title) in new[]{("translate","翻译"),("recognize","文字识别"),("tts","语音合成"),("collection","单词本")})
         {
             var tab=new Button {Content=title,Padding=new Thickness(14,6,14,6),Margin=new Thickness(1)};
             AutomationProperties.SetName(tab,title);categories.Add(id,tab);tabs.Children.Add(tab);tab.Click+=(_,_)=>SelectCategory(id);
@@ -135,7 +136,7 @@ internal sealed partial class PluginServicesPage : DockPanel
         if(item!=null)ActionButton("删除 "+label,"delete",()=>{
             catalog.Services.Remove(item);catalog.Save();
         });
-        var glyph=new ContentControl {Content=Icons.Glyph(kind switch {"tts"=>"speaker_2","translate"=>"translate",_=>"scan_text"},19),
+        var glyph=new ContentControl {Content=Icons.Glyph(kind switch {"tts"=>"speaker_2","translate"=>"translate","collection"=>"grid",_=>"scan_text"},19),
             Foreground=Brushes.Turquoise,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,7,0)};
         row.Children.Add(glyph);
         row.Children.Add(new TextBlock {Text=label,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=label,VerticalAlignment=VerticalAlignment.Center,
@@ -252,7 +253,20 @@ internal sealed partial class PluginServicesPage : DockPanel
         {
             string value=config.GetValueOrDefault(field.Key,"");
             string display=string.IsNullOrWhiteSpace(field.Display)?field.Key:field.Display;
-            if(string.Equals(field.Type,"select",StringComparison.OrdinalIgnoreCase) && field.Options!=null)
+            if(package.Kind=="collection" && field.Type=="dynamic-select")
+            {
+                var picker=DynamicChoice(item,field.Key,display,value,()=>
+                {
+                    var draft=new Dictionary<string,string>(config);
+                    foreach(var pair in values)draft[pair.Key]=pair.Value();
+                    return (draft, local.IsChecked==true);
+                });
+                var row=new DockPanel {Margin=new Thickness(0,2,0,2)};
+                row.Children.Add(new TextBlock {Text=display,Width=148,VerticalAlignment=VerticalAlignment.Center});
+                row.Children.Add(picker);fields.Children.Add(row);
+                values[field.Key]=()=>(string)picker.Tag;
+            }
+            else if(string.Equals(field.Type,"select",StringComparison.OrdinalIgnoreCase) && field.Options!=null)
             {
                 var choices=field.Options.Select(option=>new KeyValuePair<string,string>(option.Key,
                     option.Value.ValueKind==JsonValueKind.String?option.Value.GetString()??option.Key:option.Value.ToString())).ToList();

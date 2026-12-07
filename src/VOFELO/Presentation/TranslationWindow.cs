@@ -77,6 +77,10 @@ internal sealed class TranslationWindow : Window
     private CancellationTokenSource? speech;
     private System.Windows.Media.MediaPlayer? player;
     private string? audioPath;
+    private bool collecting;
+    private readonly TextBlock collectionStatus = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+    private string translatedSource = "";
+    private VocabularyTranslation? firstTranslation;
 
     internal TranslationWindow(PluginCatalog plugins,Func<Settings> settings)
     {
@@ -146,8 +150,11 @@ internal sealed class TranslationWindow : Window
         var sourceActions=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(8,3,8,8),Background=Brush("#303030")};
         var speak=IconButton("朗读原文","speaker_2");speak.Click+=(_,_)=>Speak(source.Text);
         var copy=IconButton("复制原文","copy");copy.Click+=(_,_)=>{if(source.Text.Length>0)Clipboard.SetText(source.Text);};
-        var anki=IconButton("添加到 Anki（后续实现）","grid");anki.IsEnabled=false;
-        sourceActions.Children.Add(speak);sourceActions.Children.Add(copy);sourceActions.Children.Add(anki);
+        var collect=IconButton("添加到单词本","grid");
+        collect.IsEnabled = false;
+        source.TextChanged += (_, _) => collect.IsEnabled = !string.IsNullOrWhiteSpace(source.Text);
+        collect.Click += async (_, _) => await AddToCollection(source.Text, source.SelectedText, source.Text == translatedSource ? firstTranslation : null);
+        sourceActions.Children.Add(speak);sourceActions.Children.Add(copy);sourceActions.Children.Add(collect);
         original.Children.Add(sourceActions);
         var languages = new Grid { Background = Brush("#303030"), Margin = new Thickness(0,0,0,8), MinHeight = 42 };
         languages.ColumnDefinitions.Add(new ColumnDefinition());
@@ -173,6 +180,7 @@ internal sealed class TranslationWindow : Window
         Grid.SetColumn(to,2);languages.Children.Add(to);
         top.Children.Add(new Border {Background=Brush("#303030"),BorderBrush=Brush("#4A4A4A"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(5),Margin=new Thickness(0,0,0,8),Child=languages});
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
+        DockPanel.SetDock(collectionStatus,Dock.Bottom);root.Children.Add(collectionStatus);
         root.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         Closed+=(_,_)=>{request?.Cancel();StopSpeech();};
     }
@@ -202,6 +210,36 @@ internal sealed class TranslationWindow : Window
         if(string.IsNullOrWhiteSpace(text)){source.Focus();source.CaretIndex=source.Text.Length;}
         else _=Translate();
     }
+    private async Task AddToCollection(string input, string selected, VocabularyTranslation? translation, string? selectedMeaning = null)
+    {
+        if (collecting || string.IsNullOrWhiteSpace(input)) return;
+        collectionStatus.Visibility = Visibility.Visible;
+        var service = plugins.Services.FirstOrDefault(plugin => plugin.Kind == "collection" && plugin.Enabled);
+        if (service is null)
+        {
+            collectionStatus.Text = "请在「外接服务 → 单词本」添加并启用一个插件。";
+            return;
+        }
+        translation ??= new VocabularyTranslation("");
+        var term = string.IsNullOrWhiteSpace(selected) ? input.Trim() : selected.Trim();
+        bool fromSentence = term != input.Trim();
+        if (fromSentence) translation = new VocabularyTranslation(translation.Meaning);
+        var entry = new CollectionEntry(term, translation.Phonetic,
+            string.IsNullOrWhiteSpace(selectedMeaning) ? translation.Meaning : selectedMeaning,
+            fromSentence ? input : translation.Example);
+        collecting = true;
+        collectionStatus.Text = $"正在添加到 {service.Name}…";
+        try
+        {
+            var result = await PotRuntime.InvokeAsync(service, entry.Word, from.SelectedValue as string ?? "auto", "",
+                settings(), CancellationToken.None, entry, translation.Target(entry));
+            collectionStatus.Text = result == "confirmed" ? $"已添加到 {service.Name}"
+                : $"{service.Name} 未确认写入，请先核对单词本再重试。";
+        }
+        catch (OperationCanceledException) { collectionStatus.Text = $"提交超时，请先核对 {service.Name} 再重试。"; }
+        catch (Exception ex) { collectionStatus.Text = $"{service.Name} 添加失败：{ex.Message}"; }
+        finally { collecting = false; }
+    }
     private async Task Translate()
     {
         if(request!=null || string.IsNullOrWhiteSpace(source.Text))return;
@@ -209,6 +247,8 @@ internal sealed class TranslationWindow : Window
         cards.Children.Clear();
         if(enabled.Count==0){status.Text="没有启用的翻译插件，请先到外接服务中启用插件。";return;}
         using var cancel=new CancellationTokenSource();request=cancel;
+        string input = translatedSource = source.Text;
+        firstTranslation = null;
         var calls=new List<(PluginInstance Plugin,TextBox Result)>();
         foreach(var plugin in enabled)
         {
@@ -243,17 +283,22 @@ internal sealed class TranslationWindow : Window
             body.Children.Add(content);panel.Children.Add(body);
             var say=IconButton("朗读译文","speaker_2");say.Click+=(_,_)=>Speak(result.Text);actions.Children.Add(say);
             var copy=IconButton("复制译文","copy");copy.Click+=(_,_)=>{if(!string.IsNullOrWhiteSpace(result.Text))Clipboard.SetText(result.Text);};actions.Children.Add(copy);
-            var save=IconButton("添加到 Anki（后续实现）","grid");save.IsEnabled=false;actions.Children.Add(save);
             cards.Children.Add(card);calls.Add((plugin,result));
         }
         status.Text="正在调用已启用的翻译插件…";
         try
         {
-            string input=source.Text;string sourceLanguage=from.SelectedValue as string??"auto";string targetLanguage=to.SelectedValue as string??"zh_cn";
+            string sourceLanguage=from.SelectedValue as string??"auto";string targetLanguage=to.SelectedValue as string??"zh_cn";
             foreach(var (plugin,result) in calls)
             {
                 cancel.Token.ThrowIfCancellationRequested();
-                try{result.Text=await PotRuntime.InvokeAsync(plugin,input,sourceLanguage,targetLanguage,settings(),cancel.Token);}
+                try
+                {
+                    var json = await PotRuntime.InvokeAsync(plugin,input,sourceLanguage,targetLanguage,settings(),cancel.Token,jsonTranslation:true);
+                    var translation = VocabularyTranslation.Read(json);
+                    result.Text = translation.Meaning;
+                    if (!string.IsNullOrWhiteSpace(result.Text)) firstTranslation ??= translation;
+                }
                 catch(Exception ex) when(ex is not OperationCanceledException){result.Text="翻译失败："+ex.Message;}
             }
             status.Text="翻译完成";

@@ -1,4 +1,5 @@
 {
+  "common": [],
   "win-x64": [{
     "id": "plugin.com.pot-app.paddle",
     "kind": "recognize",

@@ -23,9 +23,7 @@ public sealed class MainWindow : Window
     private readonly Dictionary<int,Button> hotkeyIndicators=new();
     private readonly TextBlock status=new() { Margin=new Thickness(8), Text="就绪" };
     private readonly ListBox historyList=new();
-    private readonly ListBox wordsList=new();
     private readonly List<BitmapSource> history=new();
-    private readonly List<Word> words;
     private readonly TabControl tabs=new();
     private Window? settingsWindow;
     private TranslationWindow? translationWindow;
@@ -35,11 +33,11 @@ public sealed class MainWindow : Window
     {
         Style=(Style)Application.Current.FindResource(typeof(Window));
         Title="VOFELO · 翻译与 OCR"; Width=940; Height=720; MinWidth=700; MinHeight=500;
-        words=Storage.LoadWords(); var root=new DockPanel(); var actions=new WrapPanel(); DockPanel.SetDock(actions,Dock.Top); root.Children.Add(actions);
+        var root=new DockPanel(); var actions=new WrapPanel(); DockPanel.SetDock(actions,Dock.Top); root.Children.Add(actions);
         AddButton(actions,"区域截图",()=>Capture()); AddButton(actions,"延时截图",DelayedCapture); AddButton(actions,"截图 OCR",()=>Capture(true));
         AddButton(actions,"全屏截图",()=>Capture(false,0,true)); AddButton(actions,"退出",()=>Application.Current.Shutdown());
         DockPanel.SetDock(status,Dock.Bottom); root.Children.Add(status); root.Children.Add(tabs); Content=root;
-        BuildHistory(); BuildWords();
+        BuildHistory();
         var context=new ContextMenu(); var configure=new MenuItem { Header="配置外接服务与快捷键" }; configure.Click+=(_,_)=>OpenSettings(); context.Items.Add(configure); ContextMenu=context;
         SourceInitialized+=(_,_)=> { hotkeys=new Hotkeys(new WindowInteropHelper(this).Handle); RegisterKeys(); };
         Closing+=(_,e)=> { e.Cancel=true; Hide(); };
@@ -197,25 +195,6 @@ public sealed class MainWindow : Window
         AddButton(bar,"打开",()=> { int i=historyList.SelectedIndex; if(i>=0)new EditorWindow(history[i],Remember,Recognize,history.ToArray()).Show(); });
         AddButton(bar,"清空",()=> { history.Clear(); historyList.ItemsSource=null; }); panel.Children.Add(historyList); tabs.Items.Add(new TabItem { Header="截图历史（本次运行）",Content=panel });
     }
-    private void BuildWords()
-    {
-        var panel=new DockPanel(); var bar=new WrapPanel(); DockPanel.SetDock(bar,Dock.Top); panel.Children.Add(bar);
-        AddButton(bar,"删除选中",()=> { if(wordsList.SelectedItem is not Word selected)return; var updated=words.Where(x=>x!=selected).ToList(); Storage.SaveWords(updated); words.Remove(selected); RefreshWords(); });
-        AddButton(bar,"打开存储目录",()=>Process.Start(new ProcessStartInfo(Storage.Root) { UseShellExecute=true }));
-        AddButton(bar,"导出 TXT / CSV",()=> {
-            var dialog=new Microsoft.Win32.SaveFileDialog { Filter="TXT 单词本|*.txt|CSV 表格|*.csv",FileName="words",OverwritePrompt=true };
-            if(dialog.ShowDialog()==true)Storage.WriteAtomic(dialog.FileName,WordExchange.Export(words,dialog.FilterIndex==2));
-        });
-        AddButton(bar,"导入 TXT / CSV",()=> {
-            var dialog=new Microsoft.Win32.OpenFileDialog { Filter="单词本|*.txt;*.csv" }; if(dialog.ShowDialog()!=true)return;
-            var imported=WordExchange.Import(System.IO.File.ReadAllText(dialog.FileName),System.IO.Path.GetExtension(dialog.FileName).Equals(".csv",StringComparison.OrdinalIgnoreCase));
-            var updated=words.Concat(imported).Where(x=>!string.IsNullOrWhiteSpace(x.Text)).DistinctBy(x=>x.Text.Trim(),StringComparer.OrdinalIgnoreCase).ToList();
-            Storage.SaveWords(updated); words.Clear();words.AddRange(updated);RefreshWords();status.Text="导入完成，重复单词保留原记录";
-        });
-        var search=new TextBox { Width=150 }; bar.Children.Add(search); search.TextChanged+=(_,_)=> {wordsList.ItemsSource=words.Where(x=>x.Text.Contains(search.Text,StringComparison.OrdinalIgnoreCase)||x.Meaning.Contains(search.Text,StringComparison.OrdinalIgnoreCase)).ToList();};
-        panel.Children.Add(wordsList); tabs.Items.Add(new TabItem { Header="单词本",Content=panel }); RefreshWords();
-    }
-    private void RefreshWords() { wordsList.ItemsSource=null; wordsList.ItemsSource=words.ToList(); }
     public void OpenSettings()
     {
         if(settingsWindow!=null) { settingsWindow.Show(); settingsWindow.WindowState=WindowState.Normal; settingsWindow.Activate(); return; }
@@ -240,7 +219,7 @@ public sealed class MainWindow : Window
             page.Children.Add(new Border { Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(42,42,42)), CornerRadius=new CornerRadius(14), Padding=new Thickness(10), Margin=new Thickness(0,0,0,10), Child=content });
             return content;
         }
-        var servicesPage=new PluginServicesPage(plugins);
+        var servicesPage=new PluginServicesPage(plugins, () => settings);
         var servicesTab=new TabItem {Header=Icons.Label("外接服务"),Tag="外接服务",Content=servicesPage};
         System.Windows.Automation.AutomationProperties.SetName(servicesTab,"外接服务");
         navigation.Items.Add(servicesTab);
@@ -363,6 +342,7 @@ public sealed class MainWindow : Window
         {
             var updated=new Settings { CaptureHotkey=captureKey.Text.Trim(),TranslateHotkey=translateKey.Text.Trim(),OcrHotkey=ocrHotkey.Text.Trim(),HistoryEnabled=historyToggle.IsChecked==true };
             proxyEditor.Apply(updated, settings);
+            updated.LegacyAnki = settings.LegacyAnki;
             updated.ShortcutEnabled=shortcutToggles.ToDictionary(pair=>pair.Key,pair=>pair.Value.IsChecked==true);
             updated.DelayedCaptureSeconds=delayChoices[delayPicker.SelectedIndex];
             updated.ExtraHotkeys=shortcutBoxes.ToDictionary(pair=>pair.Key,pair=>pair.Value.Text.Trim());
