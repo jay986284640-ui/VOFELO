@@ -14,5 +14,6 @@ Copy-Item "$root/docs/collection-plugins.md" $docs.FullName
 Copy-Item "$root/docs/plugin-development.md" $docs.FullName
 Copy-Item "$root/THIRD-PARTY-NOTICES.txt" $destination -Force
 & "$PSScriptRoot/include-plugins.ps1" -Destination $destination -Runtime $Runtime -Cache $cache
+Get-ChildItem -LiteralPath $destination -Filter '*.pdb' -File -Recurse | Remove-Item -Force
 Compress-Archive -Path "$destination/*" -DestinationPath "$destination.zip"
 Get-Item "$destination.zip" | Select-Object FullName,Length

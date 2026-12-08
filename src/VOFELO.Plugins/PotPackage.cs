@@ -103,7 +103,25 @@ public sealed class PluginCatalog
         if(Directory.Exists(bundle))
         {
             bool changed=false;
-            foreach(string dir in Directory.GetDirectories(bundle))
+            var bundleDirectories=Directory.GetDirectories(bundle);
+            var bundleOrderPath=Path.Combine(Storage.Root,"plugins","bundled-order.json");
+            if(File.Exists(bundleOrderPath))
+            {
+                try
+                {
+                    var order=JsonSerializer.Deserialize<string[]>(File.ReadAllText(bundleOrderPath)) ?? Array.Empty<string>();
+                    Array.Sort(bundleDirectories,(left,right)=>
+                    {
+                        int leftOrder=Array.IndexOf(order,Path.GetFileName(left));
+                        int rightOrder=Array.IndexOf(order,Path.GetFileName(right));
+                        if(leftOrder<0)leftOrder=int.MaxValue;
+                        if(rightOrder<0)rightOrder=int.MaxValue;
+                        return leftOrder.CompareTo(rightOrder);
+                    });
+                }
+                catch(JsonException) { }
+            }
+            foreach(string dir in bundleDirectories)
             {
                 string id=Path.GetFileName(dir);
                 if(catalog.SeenBundles.Contains(id))continue;

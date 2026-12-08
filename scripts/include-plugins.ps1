@@ -20,6 +20,10 @@ $licenses=New-Item -Force -ItemType Directory (Join-Path $Destination 'licenses'
 foreach($asset in $manifest.runtimeLicenses){Copy-Item -LiteralPath (Get-VerifiedFile $asset) -Destination $licenses.FullName}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $plugins=@(@($manifest.common) + @($manifest.$Runtime))
+$pluginIds=@($plugins | ForEach-Object { $_.id })
+$pluginRoot=New-Item -ItemType Directory -Force (Join-Path $Destination 'plugins')
+$orderPath=Join-Path $pluginRoot.FullName 'bundled-order.json'
+Set-Content -LiteralPath $orderPath -Value (ConvertTo-Json -InputObject $pluginIds) -Encoding UTF8
 foreach($plugin in $plugins){
     $uri=[Uri]$plugin.url
     $releaseAsset=$uri.Host -eq 'github.com' -and $uri.AbsolutePath -match '^/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$'
