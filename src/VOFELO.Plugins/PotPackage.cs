@@ -18,6 +18,7 @@ public sealed class PotPackage
     public Dictionary<string,string> Language { get; set; }=new();
     [JsonIgnore] public string DirectoryPath { get; private set; }="";
     public const string PaddleId="plugin.com.pot-app.paddle";
+    public const string AnkiCollectionId="plugin.pot-anki-google";
     public static PotPackage Read(string directory)
     {
         var package=JsonSerializer.Deserialize<PotPackage>(File.ReadAllText(Path.Combine(directory,"info.json")),
@@ -110,8 +111,7 @@ public sealed class PluginCatalog
                 {
                     var package=PotPackage.Read(dir);
                     if(package.Id!=id)throw new InvalidDataException("目录和插件 ID 不匹配");
-                    var item=catalog.Add(package);
-                    item.Enabled=true;
+                    catalog.Add(package);
                     catalog.SeenBundles.Add(id);
                     changed=true;
                 }
@@ -124,7 +124,7 @@ public sealed class PluginCatalog
     }
     public PluginInstance Add(PotPackage package)
     {
-        var instance=new PluginInstance { Name=package.Display,Kind=package.Kind,LocalOnly=package.Id==PotPackage.PaddleId,
+        var instance=new PluginInstance { Name=package.Display,Kind=package.Kind,Enabled=package.Id!=PotPackage.AnkiCollectionId,LocalOnly=package.Id==PotPackage.PaddleId,
             Directory=Path.GetRelativePath(Path.Combine(Storage.Root,"plugins"),package.DirectoryPath) };
         Services.Add(instance);
         return instance;

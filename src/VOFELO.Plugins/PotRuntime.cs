@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -134,7 +135,11 @@ public static class PotRuntime
                 $"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(parameter.Value.ToString())}"));
             documentUrl.Query = string.Join("&", parameters);
         }
-        using var req=new HttpRequestMessage(new HttpMethod(opt.TryGetProperty("method",out var m)?m.GetString()!:"GET"),documentUrl.Uri);
+        using var req=new HttpRequestMessage(new HttpMethod(opt.TryGetProperty("method",out var m)?m.GetString()!:"GET"),documentUrl.Uri)
+        {
+            Version=HttpVersion.Version20,
+            VersionPolicy=HttpVersionPolicy.RequestVersionOrLower
+        };
         if(req.RequestUri is not {IsAbsoluteUri:true} uri || (uri.Scheme!="https" && !(uri.IsLoopback && uri.Scheme=="http")))
             throw new InvalidOperationException("需要 HTTPS 或本机 HTTP 地址");
         if(opt.TryGetProperty("body",out var body))
@@ -149,9 +154,10 @@ public static class PotRuntime
         }
         if(opt.TryGetProperty("headers",out var headers)||opt.TryGetProperty("header",out headers))
             foreach(var h in headers.EnumerateObject())req.Headers.TryAddWithoutValidation(h.Name,h.Value.ToString());
+        if(!req.Headers.UserAgent.Any())req.Headers.UserAgent.ParseAdd("Tauri Client Fetch");
         using var local = uri.IsLoopback ? new HttpClient(new HttpClientHandler {UseProxy=false,AllowAutoRedirect=false}) {Timeout=client.Timeout} : null;
         HttpResponseMessage response;
-        try { response=(local ?? client).Send(req); }
+        try { response=(local ?? client).SendAsync(req,HttpCompletionOption.ResponseContentRead).GetAwaiter().GetResult(); }
         catch(HttpRequestException ex)
         {
             var detail=ex.GetBaseException().Message;
