@@ -22,8 +22,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $plugins=@(@($manifest.common) + @($manifest.$Runtime))
 foreach($plugin in $plugins){
     $uri=[Uri]$plugin.url
-    if($uri.Scheme -ne 'https' -or $uri.Host -ne 'github.com' -or $uri.AbsolutePath -notmatch '/releases/download/[^/]+/[^/]+$'){
-        throw "Plugin $($plugin.id) must use a versioned GitHub Release asset URL."
+    $releaseAsset=$uri.Host -eq 'github.com' -and $uri.AbsolutePath -match '^/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$'
+    $pinnedRepoAsset=$uri.Host -eq 'raw.githubusercontent.com' -and $uri.AbsolutePath -match '^/[^/]+/[^/]+/[0-9a-f]{40}/[^/]+$'
+    if($uri.Scheme -ne 'https' -or (!$releaseAsset -and !$pinnedRepoAsset)){
+        throw "Plugin $($plugin.id) must use a versioned GitHub Release asset or a commit-pinned raw GitHub asset URL."
     }
 }
 foreach($plugin in $plugins){

@@ -5,27 +5,42 @@
       "kind": "translate",
       "version": "1.0.0",
       "file": "plugin.pot-google-translate.potext",
-      "url": "https://github.com/jay986284640-ui/pot-google_translate/releases/download/v1.0.0/plugin.pot-google-translate.potext",
+      "url": "https://github.com/vofelo-plugin/pot-google_translate/releases/download/v1.0.0/plugin.pot-google-translate.potext",
       "sha256": "CBD91FDA92B2D91219EFEBD4B088A21B8BD2A303682FCAF397665D94F4C7FF29",
       "licenses": [
         {
           "file": "Google-translation-GPL-3.0.txt",
-          "url": "https://raw.githubusercontent.com/jay986284640-ui/pot-google_translate/v1.0.0/LICENSE",
+          "url": "https://raw.githubusercontent.com/vofelo-plugin/pot-google_translate/v1.0.0/LICENSE",
           "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
         }
       ]
     },
     {
-      "id": "plugin.com.strivy-zsy.localdeepseek-r1",
+      "id": "plugin.pot-deepseek-custom",
       "kind": "translate",
-      "version": "0.0.4",
-      "file": "plugin.com.strivy-zsy.localdeepseek-r1.potext",
-      "url": "https://github.com/Strivy-ZSY/pot-app-translate-plugin-localdeepseek-r1/releases/download/v0.0.4/plugin.com.strivy-zsy.localdeepseek-r1.potext",
-      "sha256": "72263B641CBF69F6541C0A3D5E17C468B29B60750AC09ECDEFDF6A3E148434D1",
+      "version": "773291f6a2698d3e4fc3464b2a9a31fb7d0ddc9c",
+      "file": "plugin.pot-deepseek-custom.potext",
+      "url": "https://raw.githubusercontent.com/vofelo-plugin/pot-app-translate-plugin-deepseek/773291f6a2698d3e4fc3464b2a9a31fb7d0ddc9c/plugin.pot-deepseek-custom.potext",
+      "sha256": "5AA85B01BECE11A81B55C98E6DB1C52561A452A203EB7D3472B0F86D6A50BE11",
       "licenses": [
         {
           "file": "DeepSeek-R1-plugin-GPL-3.0.txt",
-          "url": "https://raw.githubusercontent.com/Strivy-ZSY/pot-app-translate-plugin-localdeepseek-r1/v0.0.4/LICENSE",
+          "url": "https://raw.githubusercontent.com/vofelo-plugin/pot-app-translate-plugin-deepseek/773291f6a2698d3e4fc3464b2a9a31fb7d0ddc9c/LICENSE",
+          "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
+        }
+      ]
+    },
+    {
+      "id": "plugin.pot-anki-google",
+      "kind": "collection",
+      "version": "v0.1.1",
+      "file": "plugin.pot-anki-google.potext",
+      "url": "https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/releases/download/v0.1.1/plugin.pot-anki-google.potext",
+      "sha256": "4F7CCDA51E42450A9FF65562FE3B4400F872DE19C70D81AA029A8B6A25FAA90A",
+      "licenses": [
+        {
+          "file": "Anki-Google-plugin-GPL-3.0.txt",
+          "url": "https://raw.githubusercontent.com/vofelo-plugin/pot-app-collection-plugin-anki-google/v0.1.1/LICENSE",
           "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
         }
       ]
