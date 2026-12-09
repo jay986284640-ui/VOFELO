@@ -16,6 +16,14 @@ permissions:
 jobs:
   build-win-x64:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - edition: standard
+            asset: VOFELO-win-x64.zip
+          - edition: offline
+            asset: VOFELO-win-x64-ecdict.zip
     steps:
       - name: Resolve release tag
         id: release
@@ -40,8 +48,10 @@ jobs:
 
       - name: Build portable Windows x64 package
         shell: pwsh
+        env:
+          EDITION: ${{ matrix.edition }}
         run: |
-          ./scripts/publish.ps1 -Runtime win-x64
+          ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline')
           if ($LASTEXITCODE -ne 0) { throw 'Portable package build failed.' }
 
       - name: Attach package to the published release
@@ -49,6 +59,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_ASSET: ${{ matrix.asset }}
         run: |
-          gh release upload $env:RELEASE_TAG 'dist/VOFELO-win-x64.zip' --clobber
+          gh release upload $env:RELEASE_TAG "dist/$env:RELEASE_ASSET" --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Unable to upload the Windows x64 package.' }

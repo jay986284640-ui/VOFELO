@@ -84,6 +84,18 @@ public static class PotRuntime
                     form:payload=>({type:"Form",payload}),text:payload=>({type:"Text",payload})}}}};
             globalThis.Body = options.utils.http.Body;
             """);
+        if(package.Id==PotPackage.EcdictId && package.Kind=="translate")
+        {
+            engine.SetValue("lookupEcdict",(string path,string query,string word)=>EcdictDatabase.Select(package.DirectoryPath,path,query,word));
+            engine.Execute("""
+                options.utils.Database = {
+                    load: async path => ({
+                        select: async (query, [word]) => JSON.parse(lookupEcdict(path, query, word)),
+                        close: async () => {}
+                    })
+                };
+                """);
+        }
         engine.Execute(File.ReadAllText(Path.Combine(call.Directory,"main.js")));
         engine.SetValue("inputValue",call.Input).SetValue("sourceLang",call.From).SetValue("targetLang",call.To);
         var result=engine.Evaluate(call.Kind switch {

@@ -176,7 +176,7 @@ VOFELO 传入的 `options.entry` 是宿主扩展，包含 `word`、`phonetic`、
 - `CryptoJS.enc.Base64.parse` 的有限实现。
 - 全局 `URL` 类，以及 collection 插件所需的 `options.entry` 扩展。
 
-**目前未实现** Pot 模板中列出的 `Database`、`readTextFile`、`readBinaryFile` 和 `setResult`；`CryptoJS` 也不是完整实现。依赖这些接口的 Pot 插件目前不能直接兼容。例如官方 ECDict 插件通过 `Database.load(...)` 查询本地 SQLite 词典，无法在当前 VOFELO 运行时工作。执行限制也意味着调用非包内 `.exe`、脚本解释器或非 Windows 原生程序的插件可能失败。
+VOFELO 为官方 ECDICT 插件提供 `Database` 兼容接口，只支持在插件自带的 `stardict.db` 中按单词做只读查询。通用 `Database`、`readTextFile`、`readBinaryFile` 和 `setResult` 尚未实现，`CryptoJS` 也仅实现了部分功能。调用非包内 `.exe`、脚本解释器或非 Windows 原生程序的插件可能失败。
 
 如果插件必须使用这些缺失能力，请先确认 VOFELO 对应版本已补齐并验证接口，或调整插件实现避免依赖它们。不要在 `main.js` 中直接使用 Node.js、浏览器 DOM、`window.__TAURI__` 等全局对象；当前执行环境是受限的 Jint JavaScript 引擎。
 

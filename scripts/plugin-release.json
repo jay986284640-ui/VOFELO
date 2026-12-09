@@ -1,6 +1,5 @@
 {
-  "common": [
-    {
+  "standardTranslation": {
       "id": "plugin.pot-google-translate",
       "kind": "translate",
       "version": "1.0.0",
@@ -14,7 +13,20 @@
           "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986"
         }
       ]
-    },
+  },
+  "offlineTranslation": {
+    "id": "plugin.com.pot-app.ecdict",
+    "kind": "translate",
+    "version": "2.0.1",
+    "file": "plugin.com.pot-app.ecdict.potext",
+    "url": "https://github.com/pot-app/pot-app-translate-plugin-ecdict/releases/download/2.0.1/plugin.com.pot-app.ecdict.potext",
+    "sha256": "5DF6807B39B2A6CC1B55333F6DA7CA128682613E6D847E92F1085FEA5CFE80BE",
+    "licenses": [
+      { "file": "ECDICT-plugin-GPL-3.0.txt", "url": "https://raw.githubusercontent.com/pot-app/pot-app-translate-plugin-ecdict/2.0.1/LICENSE", "sha256": "3972DC9744F6499F0F9B2DBF76696F2AE7AD8AF9B23DDE66D6AF86C9DFB36986" },
+      { "file": "ECDICT-MIT.txt", "url": "https://raw.githubusercontent.com/skywind3000/ECDICT/29864687312c0294e5cb12636933b57b5921cb8c/LICENSE", "sha256": "F8552DD246F61A4E064569EAE6194A01C6B3D63B03BF27C6CA863593C549ED0F" }
+    ]
+  },
+  "common": [
     {
       "id": "plugin.pot-deepseek-custom",
       "kind": "translate",

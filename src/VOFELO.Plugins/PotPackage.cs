@@ -18,6 +18,7 @@ public sealed class PotPackage
     public Dictionary<string,string> Language { get; set; }=new();
     [JsonIgnore] public string DirectoryPath { get; private set; }="";
     public const string PaddleId="plugin.com.pot-app.paddle";
+    public const string EcdictId="plugin.com.pot-app.ecdict";
     public const string AnkiCollectionId="plugin.pot-anki-google";
     public static PotPackage Read(string directory)
     {
@@ -142,7 +143,7 @@ public sealed class PluginCatalog
     }
     public PluginInstance Add(PotPackage package)
     {
-        var instance=new PluginInstance { Name=package.Display,Kind=package.Kind,Enabled=package.Id!=PotPackage.AnkiCollectionId,LocalOnly=package.Id==PotPackage.PaddleId,
+        var instance=new PluginInstance { Name=package.Display,Kind=package.Kind,Enabled=package.Id!=PotPackage.AnkiCollectionId,LocalOnly=package.Id is PotPackage.PaddleId or PotPackage.EcdictId,
             Directory=Path.GetRelativePath(Path.Combine(Storage.Root,"plugins"),package.DirectoryPath) };
         Services.Add(instance);
         return instance;
