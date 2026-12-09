@@ -74,6 +74,7 @@ internal sealed class TranslationWindow : Window
     private readonly StackPanel cards=new();
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,4,8,4)};
     private CancellationTokenSource? request;
+    private long requestVersion;
     private CancellationTokenSource? speech;
     private System.Windows.Media.MediaPlayer? player;
     private string? audioPath;
@@ -182,7 +183,7 @@ internal sealed class TranslationWindow : Window
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
         DockPanel.SetDock(collectionStatus,Dock.Bottom);root.Children.Add(collectionStatus);
         root.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        Closed+=(_,_)=>{request?.Cancel();StopSpeech();};
+        Closed+=(_,_)=>{requestVersion++;request?.Cancel();StopSpeech();};
     }
     private static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
     private static Button IconButton(string title,string icon)
@@ -204,6 +205,7 @@ internal sealed class TranslationWindow : Window
     }
     internal void ShowForText(string text, System.Drawing.Rectangle anchor)
     {
+        requestVersion++;
         request?.Cancel();source.Text=text;WindowState=WindowState.Normal;
         TranslationPlacement.Move(this, anchor);
         Show();Activate();
@@ -242,7 +244,9 @@ internal sealed class TranslationWindow : Window
     }
     private async Task Translate()
     {
-        if(request!=null || string.IsNullOrWhiteSpace(source.Text))return;
+        if(string.IsNullOrWhiteSpace(source.Text))return;
+        long version=++requestVersion;
+        request?.Cancel();
         var enabled=plugins.Services.Where(p=>p.Enabled && p.Kind=="translate").ToList();
         cards.Children.Clear();
         if(enabled.Count==0){status.Text="没有启用的翻译插件，请先到外接服务中启用插件。";return;}
@@ -295,16 +299,21 @@ internal sealed class TranslationWindow : Window
                 try
                 {
                     var json = await PotRuntime.InvokeAsync(plugin,input,sourceLanguage,targetLanguage,settings(),cancel.Token,jsonTranslation:true);
+                    if(version!=requestVersion || cancel.IsCancellationRequested)return;
                     var translation = VocabularyTranslation.Read(json);
                     result.Text = translation.Meaning;
                     if (!string.IsNullOrWhiteSpace(result.Text)) firstTranslation ??= translation;
                 }
-                catch(Exception ex) when(ex is not OperationCanceledException){result.Text="翻译失败："+ex.Message;}
+                catch(Exception ex) when(ex is not OperationCanceledException)
+                {
+                    if(version!=requestVersion || cancel.IsCancellationRequested)return;
+                    result.Text="翻译失败："+ex.Message;
+                }
             }
-            status.Text="翻译完成";
+            if(version==requestVersion)status.Text="翻译完成";
         }
-        catch(OperationCanceledException){status.Text="已取消";}
-        finally{request=null;}
+        catch(OperationCanceledException){if(version==requestVersion)status.Text="已取消";}
+        finally{if(ReferenceEquals(request,cancel))request=null;}
     }
     private async void Speak(string text)
     {
