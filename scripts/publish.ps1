@@ -12,7 +12,7 @@ dotnet publish "$root/src/VOFELO/VOFELO.csproj" -c Release -r $Runtime --self-co
 if ($LASTEXITCODE -ne 0) { throw '发布失败' }
 Copy-Item "$root/README.md" $destination
 $docs=New-Item -ItemType Directory -Force (Join-Path $destination 'docs')
-Copy-Item "$root/docs/collection-plugins.md" $docs.FullName
+Copy-Item "$root/docs/anki-setup.md" $docs.FullName
 Copy-Item "$root/docs/plugin-development.md" $docs.FullName
 Copy-Item "$root/THIRD-PARTY-NOTICES.txt" $destination -Force
 & "$PSScriptRoot/include-plugins.ps1" -Destination $destination -Runtime $Runtime -Cache $cache -Offline:$Offline

@@ -125,7 +125,7 @@ async function tts(text, lang, options = {}) {
 
 ### 单词本
 
-单词本插件的完整字段和写入确认约定见[单词本插件指南](collection-plugins.md)。最小入口形状如下：
+在 `main.js` 中定义全局函数 `async function collection(source, target, options)`。用户点击「添加到单词本」时，宿主调用列表中第一个已启用的单词本插件一次。最小入口形状如下：
 
 ```js
 async function collection(source, target, options = {}) {
@@ -142,7 +142,18 @@ async function collection(source, target, options = {}) {
 }
 ```
 
-VOFELO 传入的 `options.entry` 是宿主扩展，包含 `word`、`phonetic`、`meaning`、`example` 四个字符串。`target` 可能是普通译文字符串，也可能是词典结果对象。插件应验证服务端响应后返回 `true`；失败时抛出可读错误或返回 `false`。不要仅凭 HTTP 状态码判断写入成功。
+| 参数 | 内容 |
+| --- | --- |
+| `source` | 选中的词条或整个原文。 |
+| `target` | 普通译文为字符串。词典结果为 Pot 对象，可包含 `explanations[].trait`、`explanations[].explains`、`pronunciations[].symbol`、`sentence[].source`。 |
+| `options.entry` | VOFELO 扩展，包含 `word`、`phonetic`、`meaning`、`example` 四个字符串，缺失值为空字符串。 |
+| `options.config` | 插件实例的配置值，类型均为字符串。 |
+
+清单中的 `needs` 可为空。普通输入用 `input`，固定列表用 `select`。单词本插件还可以声明 `dynamic-select`。用户展开列表时，宿主调用 `async function listOptions(field, options)`，传入配置项的 key，插件返回字符串数组。该调用只用于读取候选项。插件可根据 `options.config.model` 中尚未保存的选择查询字段，写入前应再次核对牌组、笔记类型和字段映射。
+
+确认写入后返回布尔值 `true`。失败时抛出可读错误或返回 `false`。旧插件未返回值时，宿主提示写入未经确认。调用 AnkiConnect 时，应检查响应中的 `error` 和 `addNote` 返回的笔记 ID。遇到重复、超时或无法确认写入结果时，不应自动重发。
+
+随应用发布的 Anki 插件在[发布清单](../scripts/plugin-release.json)的 `common` 数组中固定版本。构建时校验插件包和许可证的哈希，再将插件放入 `plugins/bundled/<id>`。首次发现时默认关闭。用户侧操作见 [Anki 配置指南](anki-setup.md)。
 
 ## 4. HTTP 请求、代理和本地服务
 
