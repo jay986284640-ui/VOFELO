@@ -27,6 +27,7 @@ public sealed class MainWindow : Window
     private readonly TabControl tabs=new();
     private Window? settingsWindow;
     private TranslationWindow? translationWindow;
+    private bool readingTranslationSelection;
     private bool capturing;
     private CancellationTokenSource? countdown;
     public MainWindow()
@@ -65,26 +66,19 @@ public sealed class MainWindow : Window
     }
     private async Task TranslateSelection()
     {
+        if (readingTranslationSelection) return;
+        readingTranslationSelection = true;
         var anchor = new System.Drawing.Rectangle(Forms.Cursor.Position, new System.Drawing.Size(1, 1));
+        string text = "";
         try
         {
-            var fallback = anchor;
-            var selectionBounds = Task.Run(() => TranslationPlacement.ReadSelection(fallback));
-            // Wait until the global shortcut modifiers are released before sending Copy.
-            for(int i=0;i<40 && Keyboard.Modifiers!=ModifierKeys.None;i++)await Task.Delay(25);
-            uint clipboardVersion=GetClipboardSequenceNumber();
-            Forms.SendKeys.SendWait("^c");
-            await Task.Delay(180);
-            string selected=GetClipboardSequenceNumber()!=clipboardVersion && Clipboard.ContainsText()?Clipboard.GetText():"";
-            if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);
-            if (selected.Length > 0 && await Task.WhenAny(selectionBounds, Task.Delay(100)) == selectionBounds)
-                anchor = await selectionBounds;
-            translationWindow.ShowForText(selected, anchor);
+            (text, anchor) = await TranslationSelection.ReadAsync(new WindowInteropHelper(this).Handle, anchor);
         }
-        catch(Exception ex) { status.Text="读取选中文字失败："+ex.Message;if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);translationWindow.ShowForText("", anchor); }
+        catch(Exception ex) { status.Text="读取选中文字失败："+ex.Message; }
+        finally { readingTranslationSelection = false; }
+        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);
+        translationWindow.ShowForText(text, anchor);
     }
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetClipboardSequenceNumber();
     private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
     public async void Capture(bool ocr=false,int delay=0,bool full=false)
     {
