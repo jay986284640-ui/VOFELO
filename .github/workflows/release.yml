@@ -1,21 +1,48 @@
-name: Build and attach Windows release
+name: Validate and publish Windows release
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing published release tag to build
+        description: New version tag, for example v1.2.3
         required: true
         type: string
+      desktop:
+        description: Windows desktop test environment
+        type: choice
+        default: hosted
+        options: [hosted, isolated]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
 
 jobs:
-  build-win-x64:
-    runs-on: windows-latest
+  candidate:
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Validate release input
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Run this workflow from main.' }
+          if ($env:RELEASE_TAG -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+(?:-?[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)?\z') {
+            throw 'Use a version such as v1.2.3 or v1.2.3-rc.1.'
+          }
+          "Candidate: $env:GITHUB_SHA"
+
+  checks:
+    needs: candidate
+    uses: ./.github/workflows/checks.yml
+
+  package:
+    needs: checks
+    runs-on: windows-2025
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -25,41 +52,61 @@ jobs:
           - edition: offline
             asset: VOFELO-win-x64-ecdict.zip
     steps:
-      - name: Resolve release tag
-        id: release
-        shell: pwsh
-        env:
-          RELEASE_EVENT_TAG: ${{ github.event.release.tag_name }}
-          DISPATCH_TAG: ${{ inputs.tag }}
-        run: |
-          $tag = if ($env:RELEASE_EVENT_TAG) { $env:RELEASE_EVENT_TAG } else { $env:DISPATCH_TAG }
-          if ([string]::IsNullOrWhiteSpace($tag)) { throw 'A release tag is required.' }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-
-      - name: Check out release source
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.release.outputs.tag }}
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-
-      - name: Build portable Windows x64 package
-        shell: pwsh
+      - name: Build candidate
         env:
           EDITION: ${{ matrix.edition }}
-        run: |
-          ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline')
-          if ($LASTEXITCODE -ne 0) { throw 'Portable package build failed.' }
+        run: ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.edition }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
-      - name: Attach package to the published release
-        shell: pwsh
+  desktop:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-*
+          path: dist
+          merge-multiple: true
+      - name: Test candidate packages and desktop scenarios
+        run: ./scripts/test.ps1 -Suite Desktop -CandidateDirectory dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-diagnostics
+          path: artifacts/test-results/
+          retention-days: 7
+
+  publish:
+    needs: [checks, package, desktop]
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: candidate-*
+          path: dist
+          merge-multiple: true
+      - name: Verify tag and publish tested packages
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_ASSET: ${{ matrix.asset }}
-        run: |
-          gh release upload $env:RELEASE_TAG "dist/$env:RELEASE_ASSET" --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Unable to upload the Windows x64 package.' }
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: ./scripts/publish-tested-release.ps1 -Tag $env:RELEASE_TAG -Commit $env:GITHUB_SHA -CandidateDirectory dist

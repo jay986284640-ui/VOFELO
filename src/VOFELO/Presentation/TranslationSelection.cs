@@ -34,9 +34,7 @@ internal static class TranslationSelection
         if (GetForegroundWindow() == origin && selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
             return selection.Result;
 
-        var timer = Stopwatch.StartNew();
-        while (ShortcutPressed(shortcutKey) && timer.ElapsedMilliseconds < 2500 && GetForegroundWindow() == origin)
-            await Task.Delay(25);
+        await WaitForShortcutRelease(() => ShortcutPressed(shortcutKey), () => GetForegroundWindow() == origin);
         if (GetForegroundWindow() != origin)
             return ("", fallback);
         if (selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
@@ -70,36 +68,14 @@ internal static class TranslationSelection
             if (!SendCopy(0x43))
                 return ("", fallback);
 
-            bool fallbackSent = false;
-            timer.Restart();
-            while (timer.ElapsedMilliseconds < CopyTimeoutMilliseconds && GetForegroundWindow() == origin)
-            {
-                if (selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
-                    return selection.Result;
-                // Delayed rendering can leave the sequence number unchanged until the data is requested.
-                if (clipboardUpdated || GetClipboardSequenceNumber() != beforeCopy || GetClipboardOwner() != previousOwner)
-                {
-                    try
-                    {
-                        string text = Clipboard.GetText();
-                        if (GetForegroundWindow() == origin && !string.IsNullOrWhiteSpace(text))
-                            return (text, selection.IsCompletedSuccessfully ? selection.Result.Bounds : fallback);
-                    }
-                    catch (COMException)
-                    {
-                        // The application handling Copy may still have the clipboard open.
-                    }
-                }
-                if (!fallbackSent && !ShortcutPressed(shortcutKey) && timer.ElapsedMilliseconds >= CopyRetryMilliseconds)
-                {
-                    fallbackSent = true;
-                    // Qt and Windows text controls also recognize Ctrl+Insert as Copy.
-                    if (GetForegroundWindow() == origin)
-                        SendCopy(0x2D, extended: true);
-                }
-                await Task.Delay(25);
-            }
-            return ("", fallback);
+            return await ReadCopyResultAsync(
+                () => selection.IsCompletedSuccessfully ? selection.Result : ("", fallback),
+                () => GetForegroundWindow() == origin,
+                () => !ShortcutPressed(shortcutKey),
+                () => clipboardUpdated || GetClipboardSequenceNumber() != beforeCopy || GetClipboardOwner() != previousOwner,
+                Clipboard.GetText,
+                () => SendCopy(0x2D, extended: true),
+                fallback);
         }
         finally
         {
@@ -110,6 +86,55 @@ internal static class TranslationSelection
                     listener.RemoveHook(OnMessage);
             }
         }
+    }
+
+    internal static async Task<(string Text, Rectangle Bounds)> ReadCopyResultAsync(
+        Func<(string Text, Rectangle Bounds)> readSelection, Func<bool> sameWindow, Func<bool> keysReleased,
+        Func<bool> clipboardChanged, Func<string> readClipboard, Action retryCopy, Rectangle fallback,
+        Func<int, Task>? delay = null, Func<long>? elapsedMilliseconds = null)
+    {
+        var timer = Stopwatch.StartNew();
+        delay ??= milliseconds => Task.Delay(milliseconds);
+        elapsedMilliseconds ??= () => timer.ElapsedMilliseconds;
+        bool fallbackSent = false;
+        while (elapsedMilliseconds() < CopyTimeoutMilliseconds && sameWindow())
+        {
+            var selection = readSelection();
+            if (selection.Text.Length > 0)
+                return selection;
+            // Delayed rendering may only signal through the listener or a new clipboard owner.
+            if (clipboardChanged())
+            {
+                try
+                {
+                    string text = readClipboard();
+                    if (sameWindow() && !string.IsNullOrWhiteSpace(text))
+                        return (text, readSelection().Bounds);
+                }
+                catch (COMException)
+                {
+                    // The application handling Copy may still have the clipboard open.
+                }
+            }
+            if (!fallbackSent && keysReleased() && elapsedMilliseconds() >= CopyRetryMilliseconds)
+            {
+                fallbackSent = true;
+                if (sameWindow())
+                    retryCopy();
+            }
+            await delay(25);
+        }
+        return ("", fallback);
+    }
+
+    internal static async Task WaitForShortcutRelease(Func<bool> shortcutPressed, Func<bool> sameWindow,
+        Func<int, Task>? delay = null, Func<long>? elapsedMilliseconds = null)
+    {
+        var timer = Stopwatch.StartNew();
+        delay ??= milliseconds => Task.Delay(milliseconds);
+        elapsedMilliseconds ??= () => timer.ElapsedMilliseconds;
+        while (shortcutPressed() && elapsedMilliseconds() < 2500 && sameWindow())
+            await delay(25);
     }
 
     private static bool KeyDown(int key) => key != 0 && GetAsyncKeyState(key) < 0;

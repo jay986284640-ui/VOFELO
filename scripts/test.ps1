@@ -1,0 +1,139 @@
+
+param(
+    [ValidateSet('Regression','Desktop')][string]$Suite = 'Regression',
+    [string]$Case,
+    [string]$CandidateDirectory = 'dist',
+    [switch]$NoBuild
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$root = Split-Path -Parent $PSScriptRoot
+$report = Join-Path $root "artifacts/test-results/$Suite"
+New-Item -ItemType Directory -Force $report | Out-Null
+$results = [System.Collections.Generic.List[object]]::new()
+$icons = 'tests/IconChecks'
+$cases = [ordered]@{}
+if ($Suite -eq 'Regression') {
+    $cases['storage'] = @('tests/StorageChecks')
+    $cases['capture-pixels'] = @('tests/CaptureChecks')
+    $cases['scroll-stitch'] = @($icons, '--long-capture')
+    $cases['developer'] = @($icons, '--developer')
+} else {
+    $cases['capture-editor'] = @($icons)
+    $cases['capture-hints'] = @($icons, '--capture-hints')
+    $cases['selection-escape'] = @($icons, '--selection-escape')
+    $cases['delay-picker'] = @($icons, '--delay-picker')
+    $cases['delayed-capture'] = @($icons, '--delayed-capture')
+    $cases['delayed-scroll'] = @($icons, '--delayed-auto-scroll')
+    $cases['delayed-l-scroll'] = @($icons, '--delayed-l-scroll')
+    $cases['crop'] = @($icons, '--crop')
+    $cases['long-outline'] = @($icons, '--long-outline')
+    $cases['auto-scroll'] = @($icons, '--auto-scroll')
+    $cases['fullscreen-auto-scroll'] = @($icons, '--fullscreen-auto-scroll')
+    $cases['pin-scale'] = @($icons, '--pin-scale')
+    $cases['tooltip'] = @($icons, '--tooltip')
+    $cases['plugin-drag'] = @($icons, '--plugin-drag')
+    $cases['services-page'] = @($icons, '--services-page')
+    $cases['ocr-plugins'] = @($icons, '--ocr-plugins')
+    $cases['recording'] = @($icons, '--recording')
+    $cases['recording-limits'] = @($icons, '--recording-limits')
+    $cases['candidate-standard'] = @($icons, '--candidate', 'standard', 'VOFELO-win-x64.zip')
+    $cases['candidate-offline'] = @($icons, '--candidate', 'offline', 'VOFELO-win-x64-ecdict.zip')
+}
+if ($Case -and -not $cases.Contains($Case)) { throw "Unknown case '$Case'. Available: $($cases.Keys -join ', ')" }
+
+function Run-Logged([string]$Log, [string[]]$Arguments) {
+    & dotnet @Arguments 2>&1 | Tee-Object -FilePath $Log | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "dotnet exited with $LASTEXITCODE. See $Log." }
+}
+
+function Test-Desktop {
+    if (-not [Environment]::UserInteractive) { throw 'Desktop unavailable: a signed-in, unlocked Windows session is required.' }
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class VofeloInputDesktop {
+    [DllImport("user32.dll")] public static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr desktop);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    public static extern bool GetUserObjectInformation(IntPtr handle, int index, System.Text.StringBuilder value, int length, out int needed);
+}
+'@
+    $handle = [VofeloInputDesktop]::OpenInputDesktop(0, $false, 1)
+    if ($handle -eq [IntPtr]::Zero) { throw 'Desktop unavailable: Windows denied access to the input desktop.' }
+    try {
+        $name = [Text.StringBuilder]::new(256)
+        $needed = 0
+        $read = [VofeloInputDesktop]::GetUserObjectInformation($handle, 2, $name, 512, [ref]$needed)
+        if (-not $read -or $name.ToString() -ne 'Default') { throw 'Desktop unavailable: the default desktop must be unlocked.' }
+    } finally { [void][VofeloInputDesktop]::CloseDesktop($handle) }
+    if (Get-Process -Name VOFELO -ErrorAction SilentlyContinue) { throw 'Desktop unavailable: exit the running VOFELO instance first.' }
+}
+
+function Save-FailureScreenshot([string]$Path) {
+    if (Test-Path -LiteralPath $Path) { return }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        $bounds = [Windows.Forms.Screen]::FromPoint([Windows.Forms.Cursor]::Position).Bounds
+        $image = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+        try {
+            $graphics = [Drawing.Graphics]::FromImage($image)
+            try {
+                $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size)
+                $image.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
+            } finally { $graphics.Dispose() }
+        } finally { $image.Dispose() }
+    } catch { Write-Warning "Could not capture the failure desktop: $($_.Exception.Message)" }
+}
+
+Push-Location $root
+try {
+    if ($Suite -eq 'Desktop') {
+        try { Test-Desktop }
+        catch {
+            $_.Exception.Message | Set-Content (Join-Path $report 'environment.txt')
+            throw
+        }
+    }
+    if (-not $NoBuild) { Run-Logged (Join-Path $report 'build.log') @('build','VOFELO.slnx','-c','Release') }
+    foreach ($id in $cases.Keys) {
+        if ($Case -and $Case -ne $id) { continue }
+        Write-Host "=== $id ==="
+        $repro = "./scripts/test.ps1 -Suite $Suite -Case $id"
+        if ($id -like 'candidate-*') { $repro += " -CandidateDirectory '$CandidateDirectory'" }
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        $status = 'passed'
+        $message = $null
+        $unpacked = $null
+        try {
+            foreach ($old in @("$id.png", "$id-steps.log")) {
+                $oldPath = Join-Path $report $old
+                if (Test-Path -LiteralPath $oldPath) { Remove-Item -LiteralPath $oldPath }
+            }
+            $project, $arguments = $cases[$id]
+            $run = @('run','--project',$project,'-c','Release','--no-build','--')
+            if ($id -like 'candidate-*') {
+                $archive = Join-Path $CandidateDirectory $arguments[2]
+                $unpacked = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "vofelo-candidate-$([guid]::NewGuid())")
+                Expand-Archive -LiteralPath $archive -DestinationPath $unpacked.FullName
+                $env:VOFELO_TEST_SCREENSHOT = Join-Path $report "$id.png"
+                $env:VOFELO_TEST_STEP_LOG = Join-Path $report "$id-steps.log"
+                $run += @('--candidate',$unpacked.FullName,$arguments[1])
+            } elseif ($arguments) {
+                $run += @($arguments)
+            }
+            Run-Logged (Join-Path $report "$id.log") $run
+        } catch {
+            $status = 'failed'
+            $message = $_.Exception.Message
+            Write-Host "FAIL $id - $message"
+            Write-Host "Reproduce with $repro"
+            if ($Suite -eq 'Desktop') { Save-FailureScreenshot (Join-Path $report "$id.png") }
+        } finally {
+            if ($unpacked) { $unpacked.Delete($true) }
+            $results.Add([ordered]@{case=$id;status=$status;durationMs=$watch.ElapsedMilliseconds;error=$message;reproduce=$repro})
+            ConvertTo-Json -InputObject @($results.ToArray()) -Depth 4 | Set-Content (Join-Path $report 'summary.json')
+        }
+    }
+} finally { Pop-Location }
+if ($results | Where-Object status -eq 'failed') { throw "$Suite has failing cases. See $report." }

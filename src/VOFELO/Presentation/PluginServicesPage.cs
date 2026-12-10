@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Windows;
@@ -156,31 +155,12 @@ internal sealed partial class PluginServicesPage : DockPanel
     {
         var file=new OpenFileDialog {Filter="Pot 插件 (*.potext)|*.potext"};
         if(file.ShowDialog(Owner)!=true)return;
-        var package=PotPackage.Install(file.FileName);
-        var directory=System.IO.Path.GetRelativePath(System.IO.Path.Combine(Storage.Root,"plugins"),package.DirectoryPath);
-        var matches=catalog.Services.Where(service=>
-        {
-            try{return service.Package().Id==package.Id;}
-            catch(Exception ex) when(ex is IOException or InvalidDataException or System.Text.Json.JsonException){return false;}
-        }).ToList();
-        if(matches.Any(service=>service.Kind!=package.Kind))throw new InvalidOperationException("同一插件 ID 的服务类型不一致");
-        var oldDirectories=matches.ToDictionary(service=>service,service=>service.Directory);
-        PluginInstance? added=null;
-        if(matches.Count==0)added=catalog.Add(package);
-        else foreach(var service in matches)service.Directory=directory;
-        try{catalog.Save();}
-        catch
-        {
-            if(added!=null)catalog.Services.Remove(added);
-            else foreach(var pair in oldDirectories)pair.Key.Directory=pair.Value;
-            throw;
-        }
-        PotPackage.PruneInstalledVersions(package.Id,package.DirectoryPath);
-        SelectCategory(package.Kind);
+        SelectCategory(catalog.Install(file.FileName).Kind);
     }
     private void Edit(PluginInstance item)
     {
-        var dialog=new Window {Title=item==null?"编辑服务":"配置插件 · "+item.Name,Owner=Owner,
+        string heading="配置插件 · "+item.Name;
+        var dialog=new Window {Title=heading,Owner=Owner,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=620,Height=600,MinWidth=540,MinHeight=440,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false};
         var shell=new Border {Background=new SolidColorBrush(Color.FromRgb(32,32,32)),BorderBrush=new SolidColorBrush(Color.FromRgb(73,73,73)),
@@ -189,7 +169,6 @@ internal sealed partial class PluginServicesPage : DockPanel
         var layout=new Grid();layout.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
         layout.RowDefinitions.Add(new RowDefinition {Height=new GridLength(1,GridUnitType.Star)});
         layout.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});shell.Child=layout;
-        string heading=item==null?"服务配置":"配置插件 · "+item.Name;
         var titleBar=new DockPanel {Margin=new Thickness(6,2,2,6),LastChildFill=true};
         var close=Icons.Button("关闭",true);close.Content=Icons.Glyph("dismiss",18);close.Padding=new Thickness(7);close.Click+=(_,_)=>dialog.Close();
         SetDock(close,Dock.Right);titleBar.Children.Add(close);

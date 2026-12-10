@@ -111,6 +111,7 @@ internal sealed class TranslationWindow : Window
             var hover=new Trigger {Property=IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,Brush(close?"#C42B1C":"#383838"),"Frame"));template.Triggers.Add(hover);
             var style=new Style(typeof(Button));style.Setters.Add(new Setter(Control.TemplateProperty,template));
             var button=new Button {Content=shape,ToolTip=title,Width=46,Height=36,Padding=new Thickness(0),Margin=new Thickness(0),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Focusable=false,Style=style};
+            System.Windows.Automation.AutomationProperties.SetName(button,title);
             button.Click+=(_,_)=>action();WindowChrome.SetIsHitTestVisibleInChrome(button,true);parent.Children.Add(button);return button;
         }
         var pin=CaptionButton(leftButton,"置顶窗口","M5 1 L5 6 L2 9 L8 9 L5 6 M5 9 L5 13",()=>{});

@@ -25,8 +25,8 @@ try
     Storage.Save(new Settings {DelayedCaptureSeconds=10});
     Check(Storage.Load().DelayedCaptureSeconds==10,"capture delay persists");
     var defaultKeys=new[] {defaults.CaptureHotkey,defaults.TranslateHotkey,defaults.OcrHotkey}.Concat(defaults.ExtraHotkeys.Values).ToList();
-    Check(defaultKeys.All(key=>key.StartsWith("Ctrl+Alt+") && key.Split('+').Length==3) && defaultKeys.Distinct(StringComparer.OrdinalIgnoreCase).Count()==defaultKeys.Count,"default shortcut prefix and uniqueness");
-    Check(defaults.ShortcutEnabled.Count==4 && defaults.ShortcutEnabled.Count(pair=>pair.Value)==3 && !defaults.ShortcutEnabled["延时截图"],"three enabled shortcuts and optional delayed capture");
+    Check(defaultKeys.SequenceEqual(new[]{"Ctrl+D1","Ctrl+D2","Ctrl+D3","Ctrl+D4"}),"default shortcuts are Ctrl+1 through Ctrl+4");
+    Check(defaults.ShortcutEnabled.Count==4 && defaults.ShortcutEnabled.Values.All(enabled=>enabled),"all four default shortcuts are enabled");
     Check(!defaults.ExtraHotkeys.ContainsKey("长截图") && !defaults.ShortcutEnabled.ContainsKey("长截图"),"long capture is a local capture action");
     Check(!defaults.ExtraHotkeys.ContainsKey("窗口截图") && !defaults.ShortcutEnabled.ContainsKey("窗口截图"),"window selection has no dedicated global shortcut");
     Storage.Save(new Settings {CaptureHotkey="Ctrl+Alt+K",ExtraHotkeys=new() { ["剪贴板翻译"]="Ctrl+Alt+B", ["GIF 录制"]="Ctrl+Alt+G" },ShortcutEnabled=new() { ["区域截图"]=false, ["剪贴板翻译"]=true, ["GIF 录制"]=true }});
@@ -36,5 +36,14 @@ try
     var proxySettings=Storage.Load(); Check(proxySettings.ProxyMode=="Custom" && proxySettings.ProxyUrl=="socks5://127.0.0.1:1080","proxy settings roundtrip");
     var shortcutSettings=new Settings(); shortcutSettings.ExtraHotkeys["延时截图"]="Ctrl+Shift+G"; Storage.Save(shortcutSettings); Check(Storage.Load().ExtraHotkeys["延时截图"]=="Ctrl+Shift+G","additional shortcuts roundtrip");
 
+    foreach(var mode in new[]{"Direct","System","Custom"})
+        Services.ValidateProxy(new Settings {ProxyMode=mode,ProxyUrl="socks5://127.0.0.1:1080"});
+    foreach(var address in new[]{"https://localhost:0","http://guest@localhost:80","http://localhost/path"})
+    {
+        bool rejected=false;
+        try { Services.ValidateProxy(new Settings {ProxyMode="Custom",ProxyUrl=address}); }
+        catch(InvalidOperationException) { rejected=true; }
+        Check(rejected,"invalid proxy address: "+address);
+    }
 }
 finally { Directory.Delete(directory,true); }

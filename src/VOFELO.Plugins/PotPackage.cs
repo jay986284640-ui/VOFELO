@@ -148,5 +148,31 @@ public sealed class PluginCatalog
         Services.Add(instance);
         return instance;
     }
+
+    public PotPackage Install(string file)
+    {
+        var package=PotPackage.Install(file);
+        var directory=Path.GetRelativePath(Path.Combine(Storage.Root,"plugins"),package.DirectoryPath);
+        var matches=Services.Where(service=>
+        {
+            try{return service.Package().Id==package.Id;}
+            catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException){return false;}
+        }).ToList();
+        if(matches.Any(service=>service.Kind!=package.Kind))throw new InvalidOperationException("同一插件 ID 的服务类型不一致");
+        var oldDirectories=matches.ToDictionary(service=>service,service=>service.Directory);
+        PluginInstance? added=null;
+        if(matches.Count==0)added=Add(package);
+        else foreach(var service in matches)service.Directory=directory;
+        try{Save();}
+        catch
+        {
+            if(added!=null)Services.Remove(added);
+            else foreach(var pair in oldDirectories)pair.Key.Directory=pair.Value;
+            throw;
+        }
+        PotPackage.PruneInstalledVersions(package.Id,package.DirectoryPath);
+        return package;
+    }
+
     public void Save()=>Storage.WriteAtomic(CatalogPath,JsonSerializer.Serialize(this));
 }

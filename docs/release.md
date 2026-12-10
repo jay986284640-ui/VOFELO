@@ -1,21 +1,24 @@
-# GitHub 首版与后续发布
+# Windows 发布流程
 
-项目的 Windows x64 便携包由 GitHub Actions 构建，工作流位于 [`.github/workflows/release.yml`](../.github/workflows/release.yml)。发布使用 Windows runner，从 GitHub 下载已固定版本的 `.potext` 和许可文件，校验 SHA-256、插件 ID、类型后构建自包含的 `VOFELO-win-x64.zip`，最后上传到当前 GitHub Release。插件产物优先使用插件仓库的 Release；当仓库尚未发布 Release 但已提交打包产物时，可使用固定 commit 的 raw GitHub 链接。
+`main` 的 PR 必须通过 `vofelo-quality` 和 `vofelo-regression`。在 GitHub 的 **Settings → Rules → Rulesets** 为 `main` 要求 PR、这两个检查以及分支与目标分支同步，绕过名单留空。先让两项检查在 GitHub 上运行一次，再从 GitHub Actions 的检查结果中选取它们。
 
-Windows x64 工作流同时发布标准包 `VOFELO-win-x64.zip` 和离线词典包 `VOFELO-win-x64-ecdict.zip`。离线词典包在相同位置使用 ECDICT 英汉词典替换 Google 翻译。其余插件沿用标准包的版本、顺序和默认启用状态。ECDICT 支持离线查词，其他联网服务仍需要网络。
+## 发布候选包
 
-在项目根目录运行 `./scripts/publish.ps1 -Runtime win-x64` 可构建标准包，附加 `-Offline` 可构建离线词典包。两种包使用不同的输出目录和文件名。
+1. 在 **Actions → Validate and publish Windows release → Run workflow** 选择 `main`，填写新版本号，例如 `v1.2.3`。桌面环境先选 `hosted`。
+2. 工作流重新跑代码质量和开发者测试，生成 `VOFELO-win-x64.zip` 和 `VOFELO-win-x64-ecdict.zip`。插件与许可来自 `scripts/plugin-release.json` 固定的上游制品，经 SHA-256 校验。
+3. 桌面任务验证同一批压缩包并运行交互测试。`isolated` 需要组织级 runner 组 `vofelo-release-desktop`，并在组策略中只允许本仓库的 `.github/workflows/release.yml@refs/heads/main`。测试机以独立用户在解锁桌面中运行。个人公开仓库可用 `hosted`。托管环境无法交互且缺少受限 runner 组时，发布会停在桌面测试。
+4. 全量通过后，工作流创建或校验指向候选提交的版本标签，将两个候选 ZIP 上传到 Draft Release，然后公开发布。遇到失败在 Actions 运行详情查看 **Artifacts**。如果上传中断留下了同一版本的草稿，检查草稿状态后删除草稿并重跑。已发布版本请使用新版本号。
 
-## 首次发布 v1.0.0
+标准包包含 Google 翻译，离线词典包在同样的首位使用 ECDICT，两包其他插件一致。Anki 默认禁用。真实不同 DPI 的双屏、Anki 复习卡片和第三方服务连接在发布前做专项验证。
 
-默认插件来自 [`vofelo-plugin`](https://github.com/vofelo-plugin)：Google 翻译、DeepSeek 自定义翻译、Anki 单词本、火山 TTS 和 Paddle OCR。Google 翻译与 Anki 使用各自仓库的 Release 制品；DeepSeek 仓库当前尚无 Release，清单固定到一个 commit 并下载仓库中提交的 `.potext`；火山 TTS 和 Paddle OCR 继续使用其上游 Release。
+## 本地重跑
 
-1. 将包含此工作流和发布清单的代码推送到 `main`。
-2. 在 GitHub 创建 `v1.0.0` 的 Draft Release。
-3. 发布该 Release。`release.published` 事件会启动工作流。工作流从各插件 GitHub 仓库获取清单固定的制品，并上传标准包和离线词典包。
+```powershell
+./scripts/test.ps1 -Suite Regression
+./scripts/publish.ps1 -Runtime win-x64
+./scripts/publish.ps1 -Runtime win-x64 -Offline
+./scripts/test.ps1 -Suite Desktop -CandidateDirectory dist
+./scripts/test.ps1 -Suite Desktop -Case candidate-standard -CandidateDirectory dist
+```
 
-工作流不会自行创建 Release。若构建失败，修正原因后可在 Actions 页面使用 `workflow_dispatch`，输入已存在的 Release tag 重新构建。
-
-## 后续版本
-
-创建并发布新 tag 的 Release 会触发同一工作流。插件、许可和应用版本按清单固定。升级任何插件时，先确保插件仓库已发布对应 `.potext` 和许可文件，再更新 VOFELO 清单中的版本、下载地址和 SHA-256。Paddle OCR 当前只随 Windows x64 包发布。
+桌面测试使用临时解包目录，需要退出当前 VOFELO，并在解锁的测试用户桌面串行运行。测试报告位于 `artifacts/test-results`。单个用例失败时，报告给出用例 ID、重跑命令、日志，以及桌面用例能够取得的截图和操作时间线。

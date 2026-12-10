@@ -19,7 +19,9 @@ internal static class PluginChecks
         try
         {
             var catalog=new PluginCatalog();
+            catalog.Services.Add(new PluginInstance {Name="测试翻译插件",Kind="translate",Enabled=true});
             catalog.Services.Add(new PluginInstance {Name="测试识别插件",Kind="recognize",Enabled=true});
+            catalog.Services.Add(new PluginInstance {Name="测试语音插件",Kind="tts",Enabled=true});
             catalog.Save();
             var main=new MainWindow();main.OpenSettings();
             var window=app.Windows.OfType<Window>().Single(w=>w.IsVisible);
@@ -35,13 +37,13 @@ internal static class PluginChecks
             Button Find(string name)=>Children(page).OfType<Button>().Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)==name);
             void Click(string name){var b=Find(name);b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent,b));window.UpdateLayout();}
             bool Shows(string name)=>Children(page).OfType<TextBlock>().Any(t=>t.Text==name);
-            if(!Shows("LLM 翻译"))throw new Exception("Missing translation list");
+            if(!Shows("测试翻译插件") || Shows("LLM 翻译"))throw new Exception("Wrong translation list");
             Click("文字识别");
-            if(!Shows("测试识别插件") || Shows("LLM 翻译"))throw new Exception("Wrong category contents");
+            if(!Shows("测试识别插件") || Shows("测试翻译插件"))throw new Exception("Wrong category contents");
             Click("禁用 测试识别插件");
-            if(PluginCatalog.Load().Services.Single().Enabled)throw new Exception("Row action did not persist");
+            if(PluginCatalog.Load().Services.Single(service=>service.Kind=="recognize").Enabled)throw new Exception("Row action did not persist");
             Click("语音合成");
-            if(!Shows("Windows 系统语音") || !Find("添加外部插件").IsVisible)throw new Exception("Missing speech list or import action");
+            if(!Shows("测试语音插件") || Shows("Windows 系统语音") || !Find("添加插件").IsVisible)throw new Exception("Wrong speech list or missing import action");
             window.Close();
             Console.WriteLine("PASS embedded service categories, row toggle persistence and add button");
         }

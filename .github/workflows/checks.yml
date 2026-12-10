@@ -1,0 +1,39 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: vofelo-quality
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build VOFELO.slnx -c Release -p:VofeloQualityGate=true
+  regression:
+    name: vofelo-regression
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: ./scripts/test.ps1 -Suite Regression
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: regression-diagnostics
+          path: artifacts/test-results/
+          retention-days: 7
