@@ -6,10 +6,11 @@
 
 ## 功能一览
 
-| 截图、标注与贴图 | 延时截图 | 长截图 |
-| --- | --- | --- |
-| 自动推荐范围，也可跨屏框选。支持箭头、文字、马赛克和置顶贴图。<br><a href="docs/demos/capture.gif"><img src="docs/demos/capture.gif" width="220" alt="框选区域、画箭头并拖动置顶贴图"></a> | 按 `Ctrl+4` 倒计时后截图，可选 3、5 或 10 秒，适合截取临时弹出的菜单。<br><a href="docs/demos/delay.gif"><img src="docs/demos/delay.gif" width="220" alt="按 Ctrl+4 倒计时，打开菜单并进入截图编辑"></a> | 纵向或横向滚动拼接，可查看预览并继续编辑长图。<br><a href="docs/demos/scroll.gif"><img src="docs/demos/scroll.gif" width="220" alt="滚动表格时预览拼接并打开长图编辑"></a> |
-| **GIF 与区域录制**<br>选定区域后按 `G`，可录制最长 60 秒的 GIF 或最长 5 分钟的静音 MP4。<br><a href="docs/demos/record.gif"><img src="docs/demos/record.gif" width="220" alt="选定区域，开始录制并保存 GIF"></a> | **划词翻译与朗读**<br>选中文字后按 `Ctrl+2` 打开翻译。启用语音插件后支持朗读。<br><a href="docs/demos/translate.gif"><img src="docs/demos/translate.gif" width="220" alt="按 Ctrl+2 翻译选中的单词"></a> | **OCR 与 Anki**<br>框选图片文字，识别后可翻译。配置 AnkiConnect 后可添加词条。<br><a href="docs/demos/ocr.gif"><img src="docs/demos/ocr.gif" width="220" alt="框选图片中的单词并识别翻译"></a> |
+| 截图、标注与贴图 | 延时截图 |
+| --- | --- |
+| 自动推荐范围，也可跨屏框选。支持箭头、文字、马赛克和置顶贴图。<br><a href="docs/demos/capture.gif"><img src="docs/demos/capture.gif" width="400" alt="框选区域、画箭头并拖动置顶贴图"></a> | 按 `Ctrl+4` 倒计时后截图，可选 3、5 或 10 秒，适合截取临时弹出的菜单。<br><a href="docs/demos/delay.gif"><img src="docs/demos/delay.gif" width="400" alt="按 Ctrl+4 倒计时，打开菜单并进入截图编辑"></a> |
+| **长截图**<br>纵向或横向滚动拼接，可查看预览并继续编辑长图。<br><a href="docs/demos/scroll.gif"><img src="docs/demos/scroll.gif" width="400" alt="滚动表格时预览拼接并打开长图编辑"></a> | **GIF 与区域录制**<br>选定区域后按 `G`，可录制最长 60 秒的 GIF 或最长 5 分钟的静音 MP4。<br><a href="docs/demos/record.gif"><img src="docs/demos/record.gif" width="400" alt="选定区域，开始录制并保存 GIF"></a> |
+| **划词翻译与朗读**<br>选中文字后按 `Ctrl+2` 打开翻译。启用语音插件后支持朗读。<br><a href="docs/demos/translate.gif"><img src="docs/demos/translate.gif" width="400" alt="按 Ctrl+2 翻译选中的单词"></a> | **OCR 与 Anki**<br>框选图片文字，识别后可翻译。配置 AnkiConnect 后可添加词条。<br><a href="docs/demos/ocr.gif"><img src="docs/demos/ocr.gif" width="400" alt="框选图片中的单词并识别翻译"></a> |
 
 ## 选择下载版本
 
