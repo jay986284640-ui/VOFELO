@@ -72,7 +72,7 @@ public sealed class MainWindow : Window
         string text = "";
         try
         {
-            (text, anchor) = await TranslationSelection.ReadAsync(new WindowInteropHelper(this).Handle, anchor);
+            (text, anchor) = await TranslationSelection.ReadAsync(new WindowInteropHelper(this).Handle, anchor, settings.TranslateHotkey);
         }
         catch(Exception ex) { status.Text="读取选中文字失败："+ex.Message; }
         finally { readingTranslationSelection = false; }

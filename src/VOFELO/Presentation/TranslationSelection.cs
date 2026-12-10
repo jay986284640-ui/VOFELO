@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using System.Windows.Input;
 using System.Windows.Interop;
 using Clipboard = System.Windows.Clipboard;
 
@@ -11,27 +12,44 @@ namespace VOFELO;
 internal static class TranslationSelection
 {
     private const int ClipboardUpdate = 0x031D;
-    private const int CopyTimeoutMilliseconds = 1500;
+    private const int CopyTimeoutMilliseconds = 1800;
+    private const int CopyRetryMilliseconds = 500;
+    private const ushort AltMenuMaskKey = 0xE8;
 
-    internal static async Task<(string Text, Rectangle Bounds)> ReadAsync(nint listenerWindow, Rectangle fallback)
+    internal static async Task<(string Text, Rectangle Bounds)> ReadAsync(nint listenerWindow, Rectangle fallback, string shortcut)
     {
         nint origin = GetForegroundWindow();
         if (origin == 0)
             return ("", fallback);
+
+        // RegisterHotKey consumes the letter. Without another key event, the
+        // source window can interpret the Alt release as a standalone menu key.
+        if (KeyDown(0x12) && !KeyDown(0x11) && !KeyDown(0x10))
+            SendKeys(Key(AltMenuMaskKey), Key(AltMenuMaskKey, up: true));
+
+        int shortcutKey = Enum.TryParse<System.Windows.Input.Key>(shortcut[(shortcut.LastIndexOf('+') + 1)..].Trim(), true, out var key)
+            ? KeyInterop.VirtualKeyFromKey(key) : 0;
         var selection = Task.Run(() => TranslationPlacement.ReadSelection(origin, fallback));
         await Task.WhenAny(selection, Task.Delay(120));
         if (GetForegroundWindow() == origin && selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
             return selection.Result;
 
         var timer = Stopwatch.StartNew();
-        while (ModifiersPressed() && timer.ElapsedMilliseconds < 2500 && GetForegroundWindow() == origin)
+        while (ShortcutPressed(shortcutKey) && timer.ElapsedMilliseconds < 2500 && GetForegroundWindow() == origin)
             await Task.Delay(25);
         if (GetForegroundWindow() != origin)
             return ("", fallback);
         if (selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
             return selection.Result;
-        if (ModifiersPressed())
+        if (ShortcutPressed(shortcutKey))
             return ("", fallback);
+
+        // The source application can still be processing the shortcut's key-up events.
+        await Task.Delay(70);
+        if (GetForegroundWindow() != origin || ShortcutPressed(shortcutKey))
+            return ("", fallback);
+        if (selection.IsCompletedSuccessfully && selection.Result.Text.Length > 0)
+            return selection.Result;
 
         var listener = HwndSource.FromHwnd(listenerWindow);
         bool clipboardUpdated = false;
@@ -49,10 +67,10 @@ internal static class TranslationSelection
         {
             uint beforeCopy = GetClipboardSequenceNumber();
             nint previousOwner = GetClipboardOwner();
-            var copy = new[] { Key(0x11), Key(0x43), Key(0x43, up: true), Key(0x11, up: true) };
-            if (SendInput((uint)copy.Length, copy, Marshal.SizeOf<Input>()) != (uint)copy.Length)
+            if (!SendCopy(0x43))
                 return ("", fallback);
 
+            bool fallbackSent = false;
             timer.Restart();
             while (timer.ElapsedMilliseconds < CopyTimeoutMilliseconds && GetForegroundWindow() == origin)
             {
@@ -72,6 +90,13 @@ internal static class TranslationSelection
                         // The application handling Copy may still have the clipboard open.
                     }
                 }
+                if (!fallbackSent && !ShortcutPressed(shortcutKey) && timer.ElapsedMilliseconds >= CopyRetryMilliseconds)
+                {
+                    fallbackSent = true;
+                    // Qt and Windows text controls also recognize Ctrl+Insert as Copy.
+                    if (GetForegroundWindow() == origin)
+                        SendCopy(0x2D, extended: true);
+                }
                 await Task.Delay(25);
             }
             return ("", fallback);
@@ -87,14 +112,21 @@ internal static class TranslationSelection
         }
     }
 
-    private static bool ModifiersPressed() =>
-        GetAsyncKeyState(0x10) < 0 || GetAsyncKeyState(0x11) < 0 ||
-        GetAsyncKeyState(0x12) < 0 || GetAsyncKeyState(0x5B) < 0 || GetAsyncKeyState(0x5C) < 0;
+    private static bool KeyDown(int key) => key != 0 && GetAsyncKeyState(key) < 0;
 
-    private static Input Key(ushort key, bool up = false) => new()
+    private static bool ShortcutPressed(int key) =>
+        KeyDown(key) || KeyDown(0x10) || KeyDown(0x11) || KeyDown(0x12) || KeyDown(0x5B) || KeyDown(0x5C);
+
+    private static bool SendCopy(ushort key, bool extended = false) =>
+        SendKeys(Key(0x11), Key(key, extended: extended), Key(key, up: true, extended: extended), Key(0x11, up: true));
+
+    private static bool SendKeys(params Input[] keys) =>
+        SendInput((uint)keys.Length, keys, Marshal.SizeOf<Input>()) == (uint)keys.Length;
+
+    private static Input Key(ushort key, bool up = false, bool extended = false) => new()
     {
         Type = 1,
-        Data = new InputData { Keyboard = new KeyboardInput { Key = key, Flags = up ? 2u : 0u } }
+        Data = new InputData { Keyboard = new KeyboardInput { Key = key, Flags = (up ? 2u : 0u) | (extended ? 1u : 0u) } }
     };
 
     [StructLayout(LayoutKind.Sequential)]
