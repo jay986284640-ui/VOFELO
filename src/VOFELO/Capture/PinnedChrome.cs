@@ -52,22 +52,8 @@ internal sealed class PinnedChrome : Grid
                 root.Children.Remove(wrapping);root.Children.Insert(index,row);
             }
         }
-        toolbar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));double naturalWidth=toolbar.DesiredSize.Width;
-        if(naturalWidth<240 && toolbar is Panel panel && panel.Children.OfType<StackPanel>().FirstOrDefault(candidate=>candidate.Orientation==Orientation.Horizontal) is StackPanel fallbackRow)
-        {
-            naturalWidth=0;
-            foreach(UIElement child in fallbackRow.Children)
-            {
-                child.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));double width=child.DesiredSize.Width;
-                if(child is FrameworkElement element)width=Math.Max(width,double.IsNaN(element.Width)?0:element.Width)+4;
-                naturalWidth+=width;
-            }
-        }
-        naturalWidth=Math.Max(480,naturalWidth);toolbar.Width=naturalWidth;
-        if(toolbar is Panel host && host.Children.OfType<StackPanel>().FirstOrDefault() is StackPanel contents)contents.Width=naturalWidth;
-        double viewport=Math.Max(240,Math.Min(naturalWidth,availableWidth-10));
-        var scroll=new ScrollViewer { Content=toolbar,Width=viewport,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false };
-        return new Border { Width=viewport+2,Background=new SolidColorBrush(Color.FromRgb(35,35,35)),BorderBrush=Brushes.DodgerBlue,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Child=scroll };
+        var scroll=new ScrollViewer { Content=toolbar,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false };
+        return new Border { MaxWidth=Math.Max(2,availableWidth-8),HorizontalAlignment=HorizontalAlignment.Left,Background=new SolidColorBrush(Color.FromRgb(35,35,35)),BorderBrush=Brushes.DodgerBlue,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Child=scroll };
     }
     internal void ShowEditor(FrameworkElement surface,Func<MouseButtonEventArgs,bool> dragPinned,KeyEventHandler handleEditKey)
     {

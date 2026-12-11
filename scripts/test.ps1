@@ -35,6 +35,7 @@ if ($Suite -eq 'Regression') {
     $cases['plugin-drag'] = @($icons, '--plugin-drag')
     $cases['services-page'] = @($icons, '--services-page')
     $cases['ocr-plugins'] = @($icons, '--ocr-plugins')
+    $cases['speech-window'] = @($icons, '--speech-window')
     $cases['recording'] = @($icons, '--recording')
     $cases['recording-limits'] = @($icons, '--recording-limits')
     $cases['candidate-standard'] = @($icons, '--candidate', 'standard', 'VOFELO-win-x64.zip')

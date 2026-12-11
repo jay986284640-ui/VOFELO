@@ -75,17 +75,16 @@ internal sealed class TranslationWindow : Window
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,4,8,4)};
     private CancellationTokenSource? request;
     private long requestVersion;
-    private CancellationTokenSource? speech;
-    private System.Windows.Media.MediaPlayer? player;
-    private string? audioPath;
+    private readonly SpeechPlayback speech;
+    private bool dismissedOnDeactivation;
     private bool collecting;
     private readonly TextBlock collectionStatus = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private string translatedSource = "";
     private VocabularyTranslation? firstTranslation;
 
-    internal TranslationWindow(PluginCatalog plugins,Func<Settings> settings)
+    internal TranslationWindow(PluginCatalog plugins,Func<Settings> settings,SpeechPlayback speech)
     {
-        this.plugins=plugins;this.settings=settings;
+        this.plugins=plugins;this.settings=settings;this.speech=speech;
         source.FontFamily = new FontFamily("Times New Roman, Microsoft YaHei UI");
         source.FontSize = 20;
         TextOptions.SetTextFormattingMode(source, TextFormattingMode.Ideal);
@@ -127,10 +126,7 @@ internal sealed class TranslationWindow : Window
         Deactivated += (_, _) =>
         {
             if (!Topmost)
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (IsLoaded && !IsActive && !Topmost) Close();
-                }));
+                Dispatcher.BeginInvoke(new Action(DismissIfInactive));
         };
         CaptionButton(windowButtons,"关闭","M1 1 L11 11 M11 1 L1 11",Close,true);
         var titleContent=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
@@ -184,8 +180,16 @@ internal sealed class TranslationWindow : Window
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
         DockPanel.SetDock(collectionStatus,Dock.Bottom);root.Children.Add(collectionStatus);
         root.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        Closed+=(_,_)=>{requestVersion++;request?.Cancel();StopSpeech();};
+        Closed+=(_,_)=>{requestVersion++;request?.Cancel();if(!dismissedOnDeactivation)speech.Stop();};
     }
+
+    private void DismissIfInactive()
+    {
+        if(!IsLoaded || IsActive || Topmost)return;
+        dismissedOnDeactivation=true;
+        Close();
+    }
+
     private static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
     private static Button IconButton(string title,string icon)
     {
@@ -319,29 +323,21 @@ internal sealed class TranslationWindow : Window
     private async void Speak(string text)
     {
         if(string.IsNullOrWhiteSpace(text))return;
-        StopSpeech();using var cancel=new CancellationTokenSource();speech=cancel;
         var services=plugins.Services.Where(p=>p.Enabled && p.Kind=="tts").ToList();
-        if(services.Count==0){status.Text="没有启用的语音合成插件。";speech=null;return;}
+        if(services.Count==0){speech.Stop();status.Text="没有启用的语音合成插件。";return;}
         try
         {
-            foreach(var service in services)
+            await speech.RunAsync(async token=>
             {
-                string encoded=await PotRuntime.InvokeAsync(service,text,text.Any(c=>c>='\u4e00' && c<='\u9fff')?"zh_cn":"en","",settings(),cancel.Token);
-                var bytes=Convert.FromBase64String(encoded);string ext=bytes.AsSpan().StartsWith("RIFF"u8)?".wav":".mp3";
-                audioPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),Guid.NewGuid()+ext);System.IO.File.WriteAllBytes(audioPath,bytes);
-                var active=new System.Windows.Media.MediaPlayer();player=active;var ended=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                active.MediaEnded+=(_,_)=>ended.TrySetResult(true);active.MediaFailed+=(_,e)=>ended.TrySetException(e.ErrorException);
-                active.Open(new Uri(audioPath));active.Play();using(cancel.Token.Register(()=>{active.Stop();ended.TrySetCanceled(cancel.Token);}))await ended.Task;
-                active.Close();player=null;System.IO.File.Delete(audioPath);audioPath=null;
-            }
+                string language=text.Any(c=>c>='\u4e00' && c<='\u9fff')?"zh_cn":"en";
+                foreach(var service in services)
+                {
+                    string encoded=await PotRuntime.InvokeAsync(service,text,language,"",settings(),token);
+                    await SpeechPlayback.PlayAudioAsync(Convert.FromBase64String(encoded),token);
+                }
+            });
         }
         catch(OperationCanceledException){}
-        catch(Exception ex){status.Text="朗读失败："+ex.Message;}
-        finally{if(speech==cancel)speech=null;}
-    }
-    private void StopSpeech()
-    {
-        speech?.Cancel();player?.Close();player=null;
-        if(audioPath!=null){try{System.IO.File.Delete(audioPath);}catch(System.IO.IOException){}audioPath=null;}
+        catch(Exception ex){if(IsLoaded)status.Text="朗读失败："+ex.Message;}
     }
 }

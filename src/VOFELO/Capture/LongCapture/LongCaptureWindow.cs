@@ -137,7 +137,6 @@ internal sealed class LongCaptureWindow : Window
             editor.InlineClose = Close;
             editingSurface.Children.Remove(editor.InlineBar);
             var toolbar = PinnedChrome.CreateEditorToolbar(editor.InlineBar,work.Width/scale-24);
-            toolbar.HorizontalAlignment=HorizontalAlignment.Left;
             toolbar.Margin=new Thickness(0,8,0,0);
             DockPanel.SetDock(toolbar,Dock.Bottom);
             editingSurface.Children.Insert(0,toolbar);
@@ -145,7 +144,8 @@ internal sealed class LongCaptureWindow : Window
             PreviewKeyDown += editor.ExitLongAnnotation;
             KeyDown += editor.InlineKeys;
             Closed += (_,_) => { editor.HideToolSettings(); editor.Close(); };
-            int editWidth = Math.Min(work.Width,Math.Max(region.Width,(int)Math.Ceiling((toolbar.Width+12)*scale)));
+            toolbar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            int editWidth = Math.Min(work.Width,Math.Max(region.Width,(int)Math.Ceiling((toolbar.DesiredSize.Width+12)*scale)));
             int editHeight = Math.Min(work.Height,Math.Max(region.Height,(int)(420*scale)));
             SetWindowPos(new WindowInteropHelper(this).Handle,new IntPtr(-1),
                 Math.Clamp(region.Left,work.Left,work.Right-editWidth),

@@ -16,6 +16,19 @@
 - 在**外接服务**中导入、启停和排序 Pot 兼容插件，分别管理翻译、OCR、语音合成和单词本。
 - 从托盘打开**常规设置**，可修改快捷键、设置开机启动，并为外接服务选择直连、系统代理或手动代理。
 
+## 选择下载版本
+
+| 版本 | 适合的场景 |
+| --- | --- |
+| 标准版（`VOFELO-win-x64.zip`） | 使用 Google 翻译，且网络可以访问该服务。 |
+| ECDICT 版（`VOFELO-win-x64-ecdict.zip`） | 离线查英语单词的中文释义。随包提供的 Anki 插件仍需联网。 |
+
+## 便携免安装
+
+发布包自带 .NET 运行时。把 ZIP 解压到你有写入权限的文件夹，双击 `VOFELO.exe` 即可使用。程序会出现在 Windows 任务栏的通知区域，右键图标即可进入配置。
+
+快捷键、应用设置和插件保存在运行目录。想换位置时，先从托盘退出 VOFELO，再移动整个文件夹。换电脑或 Windows 用户后，已保存的插件密钥、代理密码可能需要重新填写。
+
 ## 功能详解
 
 ### 区域截图
@@ -78,17 +91,21 @@ GIF 最长 60 秒，MP4 最长 5 分钟，暂停时间不计入时限。点击�
 
 「关于应用」显示当前版本，并提供第三方许可入口。新版便携包在 GitHub Releases 下载。[查看发布版本](https://github.com/jay986284640-ui/VOFELO/releases)
 
-## 选择下载版本
+## 插件仓库
 
-| 版本 | 适合的场景 |
-| --- | --- |
-| 标准版（`VOFELO-win-x64.zip`） | 使用 Google 翻译，且网络可以访问该服务。 |
-| ECDICT 版（`VOFELO-win-x64-ecdict.zip`） | 离线查英语单词的中文释义。随包提供的 Anki 插件仍需联网。 |
+VOFELO 的插件项目集中在 [vofelo-plugin](https://github.com/vofelo-plugin)。
 
-## 便携免安装
+| 插件 | 用途 | 代码仓库 |
+| --- | --- | --- |
+| Google 翻译 | 标准版随包提供的在线翻译 | [pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate) |
+| DeepSeek 翻译 | 通过自定义接入配置进行翻译 | [pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek) |
+| Anki · Google 翻译 | 将生词写入本机 Anki 牌组 | [pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google) |
+| ECDICT | ECDICT 版随包提供的离线英汉词典 | [上游仓库](https://github.com/pot-app/pot-app-translate-plugin-ecdict) |
+| Paddle OCR | 本地图片文字识别 | [上游仓库](https://github.com/pot-app/pot-app-recognize-plugin-paddle) |
+| 火山 TTS | 在线朗读原文或译文 | [上游仓库](https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine) |
 
-发布包自带 .NET 运行时。把 ZIP 解压到你有写入权限的文件夹，双击 `VOFELO.exe` 即可使用。程序会出现在 Windows 任务栏的通知区域，右键图标即可进入配置。
+## 联系方式
 
-快捷键、应用设置和插件保存在运行目录。想换位置时，先从托盘退出 VOFELO，再移动整个文件夹。换电脑或 Windows 用户后，已保存的插件密钥、代理密码可能需要重新填写。
+联系邮箱 [jay986284640@gmail.com](mailto:jay986284640@gmail.com)。
 
 [从源码构建](docs/development.md) · [插件开发标准](docs/plugin-development.md) · [第三方许可](THIRD-PARTY-NOTICES.txt)
