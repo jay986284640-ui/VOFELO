@@ -92,7 +92,7 @@ public sealed class MainWindow : Window
         bool acquired=false;
         try
         {
-            var capturePointer=Forms.Cursor.Position;
+            var capturePointer=CaptureWindow.PhysicalCursorPosition;
             var screen=Forms.Screen.FromPoint(capturePointer);
             ToolTipLifetime.DismissCurrent();
             if(delay>0)
@@ -111,7 +111,7 @@ public sealed class MainWindow : Window
             if(delay==0)
             {
                 await Task.Delay(180);
-                screen=Forms.Screen.FromPoint(Forms.Cursor.Position);
+                screen=Forms.Screen.FromPoint(CaptureWindow.PhysicalCursorPosition);
             }
             var virtualBounds=delay>0 ? screen.Bounds : Forms.SystemInformation.VirtualScreen; var image=CaptureWindow.Grab(virtualBounds);
             void Open(BitmapSource bitmap)

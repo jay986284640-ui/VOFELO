@@ -84,7 +84,7 @@ internal static class PluginChecks
             var capture=new CaptureWindow(region,screen,image,selectForOcr:true);
             BitmapSource? result=null;capture.Recognized+=bitmap=>result=bitmap;
             capture.Show();app.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var canvas=(Canvas)capture.Content;
+            var canvas=capture.SelectionCanvas;
             canvas.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Left){RoutedEvent=UIElement.PreviewMouseLeftButtonDownEvent});
             if(!canvas.IsMouseCaptured)throw new Exception("OCR selection did not capture the mouse");
             canvas.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Left){RoutedEvent=Mouse.MouseUpEvent});

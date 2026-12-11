@@ -96,7 +96,7 @@ internal static class Program
             if(capture!=null)
             {
                 var bounds=target.Bounds;
-                var canvas=(Canvas)capture.Content;
+                var canvas=capture.SelectionCanvas;
                 var selected=canvas.Children.OfType<System.Windows.Shapes.Rectangle>().First();
                 var toolbar=canvas.Children.OfType<Border>().Single(b=>b.IsVisible);
                 Button? FindButton(DependencyObject node,string name)
@@ -150,7 +150,7 @@ internal static class Program
             var capture=new CaptureWindow(screen.Bounds,screen,image);
             capture.Show();
             app.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            var canvas=(Canvas)capture.Content;
+            var canvas=capture.SelectionCanvas;
             if(!canvas.IsKeyboardFocused)throw new Exception("Selection did not take keyboard focus");
             if(drag)
             {
@@ -311,6 +311,7 @@ internal static class Program
             return;
         }
         if(args.Contains("--capture-hints")) { CheckCaptureHints(); return; }
+        if(args.Contains("--extended-capture")) { ExtendedCaptureCheck.Run(); return; }
         if(args.Contains("--delay-picker")) { CheckDelayPicker(); return; }
         if(args.Contains("--services-page")) { PluginChecks.CheckServicesPage(); return; }
         if(args.Contains("--plugin-drag")) { PluginDragCheck.Run(); return; }
@@ -863,7 +864,7 @@ internal static class Program
         try
         {
             overlay.Show();
-            var host=(Canvas)overlay.Content;
+            var host=overlay.SelectionCanvas;
             void Page(Key key)
             {
                 overlay.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(overlay)!,0,key)
