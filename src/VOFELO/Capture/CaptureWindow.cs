@@ -15,7 +15,7 @@ public sealed class CaptureWindow : Window
     private readonly Rectangle selection = new() { Stroke = Brushes.DodgerBlue, StrokeThickness = 2, Fill = Brushes.Transparent, IsHitTestVisible=false, SnapsToDevicePixels=true };
     private Point start;
     private readonly BitmapSource desktop;
-    private readonly double scaleX, scaleY;
+    internal Canvas SelectionCanvas => canvas;
     internal System.Drawing.Rectangle? LongRegion { get; private set; }
     internal System.Drawing.Rectangle? RecordingRegion { get; private set; }
     public event Action<BitmapSource>? Captured;
@@ -25,11 +25,19 @@ public sealed class CaptureWindow : Window
     {
         var cursorLayer=CaptureCursor.Take(); bool showCursor=false;
         var cursorPreview=new Image { Source=cursorLayer.Image,IsHitTestVisible=false,Visibility=Visibility.Collapsed };
-        desktop = screenshot; var dpi = GetDpi(dpiScreen); scaleX = dpi / 96d; scaleY = scaleX;
-        Left = virtualBounds.Left / scaleX; Top = virtualBounds.Top / scaleY; Width = virtualBounds.Width / scaleX; Height = virtualBounds.Height / scaleY;
+        desktop = screenshot;
+        // Keep selection geometry in physical pixels even when WPF changes the window DPI.
+        double initialScale = GetDpi(Forms.Screen.FromRectangle(virtualBounds)) / 96d;
+        Left = virtualBounds.Left / initialScale; Top = virtualBounds.Top / initialScale;
+        Width = virtualBounds.Width / initialScale; Height = virtualBounds.Height / initialScale;
+        canvas.Width = virtualBounds.Width; canvas.Height = virtualBounds.Height;
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; Topmost = true; ShowInTaskbar = false; Cursor = Cursors.Cross;
-        SourceInitialized+=(_,_)=>SetWindowPos(new System.Windows.Interop.WindowInteropHelper(this).Handle,new IntPtr(-1),virtualBounds.Left,virtualBounds.Top,virtualBounds.Width,virtualBounds.Height,0x0040);
-        canvas.Background = new ImageBrush(desktop) { Stretch = Stretch.Fill }; Content = canvas; canvas.Children.Add(selection);
+        var windowInterop = new System.Windows.Interop.WindowInteropHelper(this);
+        void FitToDesktop() => SetWindowPos(windowInterop.Handle,new IntPtr(-1),virtualBounds.Left,virtualBounds.Top,virtualBounds.Width,virtualBounds.Height,0x0010);
+        SourceInitialized+=(_,_)=>FitToDesktop();
+        DpiChanged+=(_,_)=>Dispatcher.BeginInvoke(new Action(() => { if(IsLoaded)FitToDesktop(); }));
+        canvas.Background = new ImageBrush(desktop) { Stretch = Stretch.Fill };
+        Content = new Viewbox { Child=canvas,Stretch=Stretch.Fill }; canvas.Children.Add(selection);
         Panel.SetZIndex(selection,10);
         var outsideMask=new System.Windows.Shapes.Path { Fill=new SolidColorBrush(Color.FromArgb(105,0,0,0)),IsHitTestVisible=false };
         Panel.SetZIndex(outsideMask,1);canvas.Children.Add(outsideMask);
@@ -43,9 +51,9 @@ public sealed class CaptureWindow : Window
             var bounds=new Rect(left,top,selection.Width,selection.Height);
             if(bounds==lastSelection)return;lastSelection=bounds;
             var centers=SelectionGeometry.Handles(bounds);for(int i=0;i<8;i++) {Canvas.SetLeft(resizeHandles[i],centers[i].X-4);Canvas.SetTop(resizeHandles[i],centers[i].Y-4);resizeHandles[i].Visibility=showResizeHandles?Visibility.Visible:Visibility.Collapsed;}
-            outsideMask.Data=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(0,0,Width,Height)),new RectangleGeometry(bounds));
+            outsideMask.Data=new CombinedGeometry(GeometryCombineMode.Exclude,new RectangleGeometry(new Rect(0,0,canvas.Width,canvas.Height)),new RectangleGeometry(bounds));
         }
-        canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-virtualBounds.Left)/scaleX); Canvas.SetTop(cursorPreview,(cursorLayer.Y-virtualBounds.Top)/scaleY); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth/scaleX;cursorPreview.Height=cursorLayer.Image.PixelHeight/scaleY; }
+        canvas.LayoutUpdated+=(_,_)=>UpdateSelectionFrame();        canvas.Children.Add(cursorPreview); Canvas.SetLeft(cursorPreview,(cursorLayer.X-virtualBounds.Left)); Canvas.SetTop(cursorPreview,(cursorLayer.Y-virtualBounds.Top)); if(cursorLayer.Image!=null) { cursorPreview.Width=cursorLayer.Image.PixelWidth;cursorPreview.Height=cursorLayer.Image.PixelHeight; }
         var tip=CaptureKeys.Tip(); canvas.Children.Add(tip); Panel.SetZIndex(tip,100);
         var modeHints=CaptureKeys.AddModeHints(tip);
         if(selectForOcr)modeHints.Visibility=Visibility.Collapsed;
@@ -56,16 +64,16 @@ public sealed class CaptureWindow : Window
         void PlaceTip()
         {
             var working=dpiScreen.WorkingArea;
-            double left=Math.Max(0,(working.Left-virtualBounds.Left)/scaleX);
-            double top=Math.Max(0,(working.Top-virtualBounds.Top)/scaleY);
-            double right=Math.Min(Width,(working.Right-virtualBounds.Left)/scaleX);
-            double bottom=Math.Min(Height,(working.Bottom-virtualBounds.Top)/scaleY);
+            double left=Math.Max(0,(working.Left-virtualBounds.Left));
+            double top=Math.Max(0,(working.Top-virtualBounds.Top));
+            double right=Math.Min(canvas.Width,(working.Right-virtualBounds.Left));
+            double bottom=Math.Min(canvas.Height,(working.Bottom-virtualBounds.Top));
             tip.MaxWidth=Math.Max(1,right-left-16);
             tip.Measure(new Size(tip.MaxWidth,double.PositiveInfinity));
             Canvas.SetLeft(tip,left+8);
             Canvas.SetTop(tip,Math.Max(top,bottom-tip.DesiredSize.Height-8));
-            Canvas.SetRight(status,Width-right+18);
-            Canvas.SetBottom(status,Height-bottom+18);
+            Canvas.SetRight(status,canvas.Width-right+18);
+            Canvas.SetBottom(status,canvas.Height-bottom+18);
         }
         tip.SizeChanged+=(_,_)=>PlaceTip();
         SizeChanged+=(_,_)=>PlaceTip();
@@ -77,10 +85,9 @@ public sealed class CaptureWindow : Window
         EditPage? page=null;
         System.Drawing.Rectangle PhysicalRegion(Rect bounds)
         {
-            var first = canvas.PointToScreen(bounds.TopLeft);
-            var last = canvas.PointToScreen(bounds.BottomRight);
-            return System.Drawing.Rectangle.FromLTRB((int)Math.Round(first.X),(int)Math.Round(first.Y),
-                (int)Math.Round(last.X),(int)Math.Round(last.Y));
+            return System.Drawing.Rectangle.FromLTRB(
+                virtualBounds.Left+(int)Math.Round(bounds.Left),virtualBounds.Top+(int)Math.Round(bounds.Top),
+                virtualBounds.Left+(int)Math.Round(bounds.Right),virtualBounds.Top+(int)Math.Round(bounds.Bottom));
         }
         void StartRegionMode(bool recording)
         {
@@ -120,9 +127,9 @@ public sealed class CaptureWindow : Window
             status.Text=index!=liveIndex ? "正在查看历史截图" : single ? "已选定截图区域" : "截长图和录制需要单屏选区";
             var bar=page.Toolbar;
             bar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-            double screenLeft=0,screenTop=0,screenRight=Width,screenBottom=Height,bestArea=-1;
-            double selectionLeft=virtualBounds.Left+bounds.Left*scaleX,selectionTop=virtualBounds.Top+bounds.Top*scaleY;
-            double selectionRight=selectionLeft+bounds.Width*scaleX,selectionBottom=selectionTop+bounds.Height*scaleY;
+            double screenLeft=0,screenTop=0,screenRight=canvas.Width,screenBottom=canvas.Height,bestArea=-1;
+            double selectionLeft=virtualBounds.Left+bounds.Left,selectionTop=virtualBounds.Top+bounds.Top;
+            double selectionRight=selectionLeft+bounds.Width,selectionBottom=selectionTop+bounds.Height;
             foreach(var monitor in Forms.Screen.AllScreens)
             {
                 var work=monitor.WorkingArea;
@@ -130,8 +137,8 @@ public sealed class CaptureWindow : Window
                 double area=Math.Max(0,right-left)*Math.Max(0,bottom-top);
                 if(area<=bestArea)continue;
                 bestArea=area;
-                screenLeft=(work.Left-virtualBounds.Left)/scaleX;screenTop=(work.Top-virtualBounds.Top)/scaleY;
-                screenRight=(work.Right-virtualBounds.Left)/scaleX;screenBottom=(work.Bottom-virtualBounds.Top)/scaleY;
+                screenLeft=(work.Left-virtualBounds.Left);screenTop=(work.Top-virtualBounds.Top);
+                screenRight=(work.Right-virtualBounds.Left);screenBottom=(work.Bottom-virtualBounds.Top);
             }
             double x=Math.Clamp(bounds.Left,screenLeft,Math.Max(screenLeft,screenRight-bar.DesiredSize.Width));
             double y=bounds.Bottom+8;
@@ -144,34 +151,38 @@ public sealed class CaptureWindow : Window
             Canvas.SetTop(bar,barTop);
             page.Editor.RefreshToolSettingsPosition();
         }
-        void Recommend(Point point)
+        Point CursorPixel()
         {
-            var screenPoint=canvas.PointToScreen(point);
-            var cursor=new System.Drawing.Point((int)Math.Round(screenPoint.X),(int)Math.Round(screenPoint.Y));
+            var cursor=PhysicalCursorPosition;
+            return new Point(cursor.X-virtualBounds.Left,cursor.Y-virtualBounds.Top);
+        }
+        void Recommend()
+        {
+            var cursor=PhysicalCursorPosition;
             var screen=Forms.Screen.FromPoint(cursor).Bounds;
             var monitor=new Rect(screen.Left-virtualBounds.Left,screen.Top-virtualBounds.Top,screen.Width,screen.Height);
             var pixel=new Point(cursor.X-virtualBounds.Left,cursor.Y-virtualBounds.Top);
             var region=WindowRegions.Recommend(windows,pixel,monitor);
-            Place(new Rect(region.X/scaleX,region.Y/scaleY,region.Width/scaleX,region.Height/scaleY));
+            Place(new Rect(region.X,region.Y,region.Width,region.Height));
         }
         Rect HistoricalBounds(BitmapSource image)
         {
-            double width=image.PixelWidth/scaleX,height=image.PixelHeight/scaleY;
+            double width=image.PixelWidth,height=image.PixelHeight;
             if(CaptureData.Items.TryGetValue(image,out var data))
             {
-            var recorded=new Rect((data.ScreenX+data.X-virtualBounds.Left)/scaleX,
-                    (data.ScreenY+data.Y-virtualBounds.Top)/scaleY,width,height);
-                if(recorded.IntersectsWith(new Rect(0,0,Width,Height)))return recorded;
+            var recorded=new Rect((data.ScreenX+data.X-virtualBounds.Left),
+                    (data.ScreenY+data.Y-virtualBounds.Top),width,height);
+                if(recorded.IntersectsWith(new Rect(0,0,canvas.Width,canvas.Height)))return recorded;
             }
-            return new Rect((Width-width)/2,(Height-height)/2,width,height);
+            return new Rect((canvas.Width-width)/2,(canvas.Height-height)/2,width,height);
         }
         BitmapSource? CropDesktop()
         {
             var bounds=Frame();
-            int x=Math.Clamp((int)Math.Round(bounds.X*scaleX),0,desktop.PixelWidth-1);
-            int y=Math.Clamp((int)Math.Round(bounds.Y*scaleY),0,desktop.PixelHeight-1);
-            int w=Math.Min((int)Math.Round(bounds.Right*scaleX),desktop.PixelWidth)-x;
-            int h=Math.Min((int)Math.Round(bounds.Bottom*scaleY),desktop.PixelHeight)-y;
+            int x=Math.Clamp((int)Math.Round(bounds.X),0,desktop.PixelWidth-1);
+            int y=Math.Clamp((int)Math.Round(bounds.Y),0,desktop.PixelHeight-1);
+            int w=Math.Min((int)Math.Round(bounds.Right),desktop.PixelWidth)-x;
+            int h=Math.Min((int)Math.Round(bounds.Bottom),desktop.PixelHeight)-y;
             if(w<2 || h<2)return null;
             var data=new CaptureData { Desktop=desktop,Cursor=cursorLayer,X=x,Y=y,ScreenX=virtualBounds.Left,ScreenY=virtualBounds.Top,Width=w,Height=h,Show=showCursor };
             var image=data.Render();
@@ -183,8 +194,8 @@ public sealed class CaptureWindow : Window
             var editor=new EditorWindow(image,bitmap=>Copied?.Invoke(bitmap),bitmap=> { Recognized?.Invoke(bitmap);Close(); });
             if(selectDesktop && live)editor.CropWindows=windows;
             var surface=new Viewbox { Child=editor.DetachSurface(),Stretch=Stretch.Fill,ClipToBounds=!live };
-            double availableWidth=Width-24;
-            foreach(var monitor in Forms.Screen.AllScreens)availableWidth=Math.Min(availableWidth,monitor.WorkingArea.Width/scaleX-16);
+            double availableWidth=canvas.Width-24;
+            foreach(var monitor in Forms.Screen.AllScreens)availableWidth=Math.Min(availableWidth,monitor.WorkingArea.Width-16);
             editor.InlineLongScreenshotButton.Visibility=live?Visibility.Visible:Visibility.Collapsed;
             editor.InlineRecordButton.Visibility=editor.InlineLongScreenshotButton.Visibility;
             var dots=new System.Windows.Controls.Primitives.UniformGrid { Rows=3,Columns=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
@@ -196,12 +207,12 @@ public sealed class CaptureWindow : Window
             var result=new EditPage(editor,surface,toolbar,bounds);
             Point lastPointer=default;
             grip.MouseLeftButtonDown+=(_,e)=>{
-                lastPointer=e.GetPosition(canvas);
+                lastPointer=CursorPixel();
                 e.Handled=grip.CaptureMouse();
             };
             grip.MouseMove+=(_,e)=>{
                 if(!grip.IsMouseCaptured)return;
-                var pointer=e.GetPosition(canvas);
+                var pointer=CursorPixel();
                 result.ToolbarOffset+=pointer-lastPointer;
                 lastPointer=pointer;
                 Place(result.Bounds);
@@ -221,11 +232,11 @@ public sealed class CaptureWindow : Window
             editor.InlinePinBounds=()=>new Rect(surface.PointToScreen(new Point()),surface.PointToScreen(new Point(surface.ActualWidth,surface.ActualHeight)));
             if(live)
             {
-                editor.InlineBoundsChanged=crop=>Place(new Rect(crop.X/scaleX,crop.Y/scaleY,crop.Width/scaleX,crop.Height/scaleY));
+                editor.InlineBoundsChanged=crop=>Place(new Rect(crop.X,crop.Y,crop.Width,crop.Height));
             }
             else
             {
-                editor.InlineCropChanged=(dx,dy,w,h)=>Place(new Rect(result.Bounds.X+dx/scaleX,result.Bounds.Y+dy/scaleY,w/scaleX,h/scaleY));
+                editor.InlineCropChanged=(dx,dy,w,h)=>Place(new Rect(result.Bounds.X+dx,result.Bounds.Y+dy,w,h));
                 var toggle=new MenuItem { Header="显示编辑操作栏",IsCheckable=true,IsChecked=true,Icon=Icons.Glyph("edit",16) };
                 toggle.Click+=(_,_)=> {
                     toolbar.Visibility=toggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
@@ -274,7 +285,7 @@ public sealed class CaptureWindow : Window
                     status.Text="请选定截图区域";
                     lastSelection=Rect.Empty;
                     Cursor=Cursors.Cross;
-                    Recommend(Mouse.GetPosition(canvas));
+                    Recommend();
                     Focus();
                     return;
                 }
@@ -294,14 +305,14 @@ public sealed class CaptureWindow : Window
         void MoveHistory(double x,double y)
         {
             var bounds=Frame();
-            bounds.X=Math.Clamp(x,Math.Min(0,Width-bounds.Width),Math.Max(0,Width-bounds.Width));
-            bounds.Y=Math.Clamp(y,Math.Min(0,Height-bounds.Height),Math.Max(0,Height-bounds.Height));
+            bounds.X=Math.Clamp(x,Math.Min(0,canvas.Width-bounds.Width),Math.Max(0,canvas.Width-bounds.Width));
+            bounds.Y=Math.Clamp(y,Math.Min(0,canvas.Height-bounds.Height),Math.Max(0,canvas.Height-bounds.Height));
             Place(bounds);
         }
         void ConfirmSelection()
         {
             var image=CropDesktop();
-            if(image==null) { Recommend(Mouse.GetPosition(canvas));return; }
+            if(image==null) { Recommend();return; }
             if(selectForOcr)
             {
                 try { Recognized?.Invoke(image); }
@@ -313,23 +324,24 @@ public sealed class CaptureWindow : Window
             ShowPage(selected);
         }
         Loaded+=(_,_)=>{
+            FitToDesktop();
             Activate();
             canvas.Focus();
             if(selectDesktop)
             {
                 var screen=dpiScreen.Bounds;
-                Place(new Rect((screen.Left-virtualBounds.Left)/scaleX,(screen.Top-virtualBounds.Top)/scaleY,
-                    screen.Width/scaleX,screen.Height/scaleY));
+                Place(new Rect((screen.Left-virtualBounds.Left),(screen.Top-virtualBounds.Top),
+                    screen.Width,screen.Height));
                 ConfirmSelection();
             }
-            else Recommend(Mouse.GetPosition(canvas));
+            else Recommend();
         };
         Closed+=(_,_)=> {
             foreach(var entry in pages.Values) { entry.Editor.HideToolSettings();entry.Editor.Close(); }
         };
         canvas.PreviewMouseLeftButtonDown+=(_,e)=>
         {
-            var pointer=e.GetPosition(canvas);
+            var pointer=CursorPixel();
             if(page!=null)
             {
                 if(page.Toolbar.IsMouseOver)return;
@@ -349,8 +361,8 @@ public sealed class CaptureWindow : Window
                     if(!moving)return;
                 }
                 originalBounds=Frame();
-                originalCrop=new Int32Rect((int)Math.Round(originalBounds.X*scaleX),(int)Math.Round(originalBounds.Y*scaleY),
-                    (int)Math.Round(originalBounds.Width*scaleX),(int)Math.Round(originalBounds.Height*scaleY));
+                originalCrop=new Int32Rect((int)Math.Round(originalBounds.X),(int)Math.Round(originalBounds.Y),
+                    (int)Math.Round(originalBounds.Width),(int)Math.Round(originalBounds.Height));
             }
             else
             {
@@ -363,31 +375,31 @@ public sealed class CaptureWindow : Window
             canvas.CaptureMouse();
             e.Handled=true;
         };
-        canvas.MouseMove+=(_,e)=>
+        canvas.MouseMove+=(_,_)=>
         {
-            var p=e.GetPosition(canvas);
+            var p=CursorPixel();
             var delta=p-pointerStart;
             if(moving && page!=null)
             {
                 double x=originalBounds.X+delta.X,y=originalBounds.Y+delta.Y;
-                if(index==liveIndex)page.Editor.MoveRegionTo((int)Math.Round(x*scaleX),(int)Math.Round(y*scaleY));
+                if(index==liveIndex)page.Editor.MoveRegionTo((int)Math.Round(x),(int)Math.Round(y));
                 else MoveHistory(x,y);
                 return;
             }
             if(resizeHandle>=0 && page!=null)
             {
-                page.Editor.UpdateCaptureBounds(SelectionGeometry.Resize(originalCrop,resizeHandle,(int)Math.Round(delta.X*scaleX),(int)Math.Round(delta.Y*scaleY),desktop.PixelWidth,desktop.PixelHeight));
+                page.Editor.UpdateCaptureBounds(SelectionGeometry.Resize(originalCrop,resizeHandle,(int)Math.Round(delta.X),(int)Math.Round(delta.Y),desktop.PixelWidth,desktop.PixelHeight));
                 return;
             }
             if(!selecting)
             {
-                if(page==null)Recommend(p);
+                if(page==null)Recommend();
                 else Cursor=HitResize(p) switch {0 or 4=>Cursors.SizeNWSE,2 or 6=>Cursors.SizeNESW,1 or 5=>Cursors.SizeNS,3 or 7=>Cursors.SizeWE,_=>Cursors.Arrow};
                 return;
             }
             if(!dragged && Math.Abs(delta.X)<SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y)<SystemParameters.MinimumVerticalDragDistance)return;
             dragged=true;
-            Place(new Rect(start,new Point(Math.Clamp(p.X,0,Width),Math.Clamp(p.Y,0,Height))));
+            Place(new Rect(start,new Point(Math.Clamp(p.X,0,canvas.Width),Math.Clamp(p.Y,0,canvas.Height))));
         };
         canvas.MouseLeftButtonUp+=(_,_)=> {
             if(!canvas.IsMouseCaptured)return;
@@ -396,7 +408,7 @@ public sealed class CaptureWindow : Window
             resizeHandle=-1;
             if(!selecting)return;
             selecting=false;
-            if(!dragged)Recommend(Mouse.GetPosition(canvas));
+            if(!dragged)Recommend();
             ConfirmSelection();
         };
         MouseRightButtonUp+=(_,_)=> { if(index==liveIndex)Close(); };
@@ -426,8 +438,8 @@ public sealed class CaptureWindow : Window
             if(index!=liveIndex && Keyboard.Modifiers==ModifierKeys.None && e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
             {
                 var bounds=Frame();
-                MoveHistory(bounds.X+(e.Key==Key.Left?-1:e.Key==Key.Right?1:0)/scaleX,
-                    bounds.Y+(e.Key==Key.Up?-1:e.Key==Key.Down?1:0)/scaleY);
+                MoveHistory(bounds.X+(e.Key==Key.Left?-1:e.Key==Key.Right?1:0),
+                    bounds.Y+(e.Key==Key.Up?-1:e.Key==Key.Down?1:0));
                 e.Handled=true;
                 return;
             }
@@ -462,6 +474,9 @@ public sealed class CaptureWindow : Window
     }
     [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetPhysicalCursorPos(out System.Drawing.Point point);
+    internal static System.Drawing.Point PhysicalCursorPosition =>
+        GetPhysicalCursorPos(out var point)?point:Forms.Cursor.Position;
     internal static uint GetDpi(Forms.Screen screen) { GetDpiForMonitor(MonitorFromPoint(new System.Drawing.Point(screen.Bounds.Left+1,screen.Bounds.Top+1),2),0,out uint x,out _); return x == 0 ? 96 : x; }
     public static BitmapSource Grab(System.Drawing.Rectangle bounds)
     {
