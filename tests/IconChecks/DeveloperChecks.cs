@@ -8,6 +8,8 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
 using VOFELO;
 
 internal static class DeveloperChecks
@@ -15,6 +17,8 @@ internal static class DeveloperChecks
     internal static void Run()
     {
         CheckSelectionTiming().GetAwaiter().GetResult();
+        CheckSpeechOwnership().GetAwaiter().GetResult();
+        CheckToolbarFit();
         CheckRecordingLimits();
         CheckPlugins();
     }
@@ -73,6 +77,43 @@ internal static class DeveloperChecks
             throw new InvalidOperationException("Recording accepted 61 FPS");
         }
         catch (ArgumentOutOfRangeException) { Console.WriteLine("PASS recorder rejects 61 FPS"); }
+    }
+
+    private static void CheckToolbarFit()
+    {
+        var toolbar=new StackPanel();
+        var buttons=new WrapPanel();
+        buttons.Children.Add(new Button {Width=40,Height=32,Margin=new Thickness(2)});
+        buttons.Children.Add(new Button {Width=36,Height=32,Visibility=Visibility.Collapsed});
+        toolbar.Children.Add(buttons);
+        var frame=PinnedChrome.CreateEditorToolbar(toolbar,800);
+        var unconstrained=new Size(double.PositiveInfinity,double.PositiveInfinity);
+        frame.Measure(unconstrained);
+        Equal(46d,frame.DesiredSize.Width,"a wide screen leaves only the visible button, its margin, and the toolbar border");
+
+        var narrow=PinnedChrome.CreateEditorToolbar(new Border {Width=600,Height=32},320);
+        narrow.Measure(unconstrained);
+        Equal(312d,narrow.DesiredSize.Width,"a toolbar that cannot fit is constrained to the available width");
+    }
+
+    private static async Task CheckSpeechOwnership()
+    {
+        var playback=new SpeechPlayback();
+        var first=playback.RunAsync(token=>Task.Delay(System.Threading.Timeout.InfiniteTimeSpan,token));
+        var second=playback.RunAsync(token=>Task.Delay(System.Threading.Timeout.InfiniteTimeSpan,token));
+        await ExpectCanceled(first,"starting another read cancels the previous speech");
+        Equal(false,second.IsCompleted,"the previous speech cannot clear or stop the current read");
+        playback.Stop();
+        await ExpectCanceled(second,"explicit stop cancels the current read");
+        await playback.RunAsync(_=>Task.CompletedTask);
+        playback.Stop();
+
+        static async Task ExpectCanceled(Task speech,string step)
+        {
+            try { await speech.WaitAsync(TimeSpan.FromSeconds(2)); }
+            catch(OperationCanceledException) { Console.WriteLine("PASS "+step);return; }
+            throw new InvalidOperationException(step);
+        }
     }
 
     private static void CheckPlugins()

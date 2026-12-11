@@ -18,6 +18,7 @@ public sealed class MainWindow : Window
     private const string DelayedShortcut="延时截图";
     private Settings settings=Storage.Load();
     private readonly PluginCatalog plugins=PluginCatalog.Load();
+    private readonly SpeechPlayback speech=new();
     private Hotkeys? hotkeys;
     private readonly Dictionary<int,string> hotkeyErrors=new();
     private readonly Dictionary<int,Button> hotkeyIndicators=new();
@@ -42,7 +43,7 @@ public sealed class MainWindow : Window
         var context=new ContextMenu(); var configure=new MenuItem { Header="配置外接服务与快捷键" }; configure.Click+=(_,_)=>OpenSettings(); context.Items.Add(configure); ContextMenu=context;
         SourceInitialized+=(_,_)=> { hotkeys=new Hotkeys(new WindowInteropHelper(this).Handle); RegisterKeys(); };
         Closing+=(_,e)=> { e.Cancel=true; Hide(); };
-        Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); hotkeys?.Dispose(); history.Clear(); };
+        Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); speech.Stop(); hotkeys?.Dispose(); history.Clear(); };
     }
     public void Reveal() { Show(); WindowState=WindowState.Normal; Activate(); }
     private static void AddButton(Panel panel,string label,Action action,bool compact=false) { var button=Icons.Button(label,compact); button.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; panel.Children.Add(button); }
@@ -76,7 +77,7 @@ public sealed class MainWindow : Window
         }
         catch(Exception ex) { status.Text="读取选中文字失败："+ex.Message; }
         finally { readingTranslationSelection = false; }
-        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);
+        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings,speech);
         translationWindow.ShowForText(text, anchor);
     }
     private void DelayedCapture()=>Capture(delay:settings.DelayedCaptureSeconds);
@@ -173,7 +174,7 @@ public sealed class MainWindow : Window
     private void ShowTranslation(string text)
     {
         var anchor=new System.Drawing.Rectangle(Forms.Cursor.Position,new System.Drawing.Size(1,1));
-        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings);
+        if(translationWindow is null || !translationWindow.IsLoaded)translationWindow=new TranslationWindow(plugins,()=>settings,speech);
         translationWindow.ShowForText(text,anchor);
     }
     private void Remember(BitmapSource bitmap)

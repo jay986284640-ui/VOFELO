@@ -277,6 +277,7 @@ internal static class Program
     [STAThread] static void Main(string[] args)
     {
         if(args.Contains("--developer")) { DeveloperChecks.Run(); return; }
+        if(args.Contains("--speech-window")) { SpeechWindowCheck.Run(); return; }
         if(args.Length==3 && args[0]=="--candidate-bundle") { CandidateChecks.CheckBundle(args[1],args[2]); return; }
         if(args.Length==3 && args[0]=="--candidate") { CandidateChecks.Run(args[1],args[2]); return; }
         if(args.Contains("--recording")) { RecordingChecks.Run(); return; }
@@ -647,7 +648,7 @@ internal static class Program
         var pinnedToolbar=new Border {Width=600,Height=24,Background=Brushes.DimGray};
         chromeType.GetMethod("MeasureEditorToolbar",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(chrome,new object[] {pinnedToolbar,320d});
         var toolbarHost=(FrameworkElement)chromeType.GetField("editorToolbar",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(chrome)!;
-        if(toolbarHost is not Border toolbarFrame || toolbarFrame.Background is not SolidColorBrush toolbarBackground || toolbarBackground.Color!=Color.FromRgb(35,35,35) || toolbarFrame.BorderBrush!=Brushes.DodgerBlue || toolbarFrame.CornerRadius.TopLeft!=6 || toolbarFrame.Child is not ScrollViewer toolbarScroll || toolbarScroll.HorizontalScrollBarVisibility!=ScrollBarVisibility.Auto || toolbarScroll.Width<240)throw new Exception("pinned toolbar needs the capture bar style and a usable single-row horizontal viewport");
+        if(toolbarHost is not Border toolbarFrame || toolbarFrame.Background is not SolidColorBrush toolbarBackground || toolbarBackground.Color!=Color.FromRgb(35,35,35) || toolbarFrame.BorderBrush!=Brushes.DodgerBlue || toolbarFrame.CornerRadius.TopLeft!=6 || toolbarFrame.Child is not ScrollViewer toolbarScroll || toolbarScroll.HorizontalScrollBarVisibility!=ScrollBarVisibility.Auto || toolbarFrame.DesiredSize.Width!=312)throw new Exception("pinned toolbar needs the capture bar style and a single-row horizontal viewport constrained by the screen");
         Console.WriteLine("PASS pinned toolbar has a dark frame and keeps one row in a wide horizontal viewport");
         var captureType=typeof(App).Assembly.GetType("VOFELO.CaptureData")!;
         var data=Activator.CreateInstance(captureType,true)!;
@@ -731,8 +732,9 @@ internal static class Program
         var toolbarPopup=(System.Windows.Controls.Primitives.Popup?)popupField.GetValue(pinnedRoot);if(toolbarPopup?.Child is not Border editorBarFrame)throw new Exception("pinned popup toolbar host was not attached");var editorBarScroll=(ScrollViewer)editorBarFrame.Child;var editorBarContent=(FrameworkElement)editorBarScroll.Content;
         if(Panel.GetZIndex(pinnedRoot.Children[1])<=5)throw new Exception("pinned screenshot outline must stay above its edit surface");
         var pinToolbarRow=(StackPanel)((StackPanel)editorBarContent).Children[0];double controlWidth=pinToolbarRow.Children.Cast<UIElement>().Sum(child=>child.DesiredSize.Width);
-        if(editorBarContent.Width<controlWidth || (controlWidth<=SystemParameters.WorkArea.Width-24 && editorBarScroll.Width<controlWidth))throw new Exception($"all pinned toolbar buttons should fit the one-row width (content={editorBarContent.Width:0.##}, controls={controlWidth:0.##}, viewport={editorBarScroll.Width:0.##})");
-        if(!toolbarPopup.IsOpen || editorBarScroll.Width<240 || editorBarContent.Width<480 || editorBarContent.Height>80)throw new Exception($"pinned toolbar popup must show a useful single row (open={toolbarPopup.IsOpen}, viewport={editorBarScroll.Width:0.##}, rowWidth={editorBarContent.Width:0.##}, rowHeight={editorBarContent.Height:0.##})");
+        double expectedWidth=Math.Min(controlWidth+editorBarFrame.BorderThickness.Left+editorBarFrame.BorderThickness.Right,editorBarFrame.MaxWidth);
+        if(!toolbarPopup.IsOpen || controlWidth<=0 || Math.Abs(editorBarFrame.DesiredSize.Width-expectedWidth)>1 || editorBarContent.DesiredSize.Height>80)
+            throw new Exception($"pinned toolbar popup must fit the controls in a single row (frame={editorBarFrame.DesiredSize.Width:0.##}, expected={expectedWidth:0.##}, controls={controlWidth:0.##})");
         if(editorBarContent is not StackPanel toolbarRoot || toolbarRoot.Children.Count!=1 || toolbarRoot.Children[0] is not StackPanel toolRow || toolRow.Orientation!=Orientation.Horizontal)throw new Exception("pinned toolbar controls must use a nonwrapping horizontal row");
         var firstPlacement=toolbarPopup.CustomPopupPlacementCallback!(new Size(400,40),new Size(100,100),new Point())[0];if(firstPlacement.Point.X!=0 || firstPlacement.Point.Y<=100)throw new Exception("pinned toolbar should align to the screenshot's lower-left corner");
         System.Windows.Media.Imaging.BitmapSource? replacedImage=null;typeof(EditorWindow).GetField("InlinePinImage",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(pinEditor,(Action<System.Windows.Media.Imaging.BitmapSource>)(updated=>replacedImage=updated));var replacementBitmap=BitmapSourceForTest();typeof(EditorWindow).GetMethod("PresentPin",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinEditor,new object[] {replacementBitmap,null!,null!});if(!ReferenceEquals(replacedImage,replacementBitmap))throw new Exception("editing pin should replace and retain its latest image instead of reopening the original");

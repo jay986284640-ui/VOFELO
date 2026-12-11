@@ -91,4 +91,21 @@ GIF 最长 60 秒，MP4 最长 5 分钟，暂停时间不计入时限。点击�
 
 快捷键、应用设置和插件保存在运行目录。想换位置时，先从托盘退出 VOFELO，再移动整个文件夹。换电脑或 Windows 用户后，已保存的插件密钥、代理密码可能需要重新填写。
 
+## 插件仓库
+
+VOFELO 的插件项目集中在 [vofelo-plugin](https://github.com/vofelo-plugin)。
+
+| 插件 | 用途 | 代码仓库 |
+| --- | --- | --- |
+| Google 翻译 | 标准版随包提供的在线翻译 | [pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate) |
+| DeepSeek 翻译 | 通过自定义接入配置进行翻译 | [pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek) |
+| Anki · Google 翻译 | 将生词写入本机 Anki 牌组 | [pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google) |
+| ECDICT | ECDICT 版随包提供的离线英汉词典 | [上游仓库](https://github.com/pot-app/pot-app-translate-plugin-ecdict) |
+| Paddle OCR | 本地图片文字识别 | [上游仓库](https://github.com/pot-app/pot-app-recognize-plugin-paddle) |
+| 火山 TTS | 在线朗读原文或译文 | [上游仓库](https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine) |
+
+## 联系方式
+
+联系邮箱 [jay986284640@gmail.com](mailto:jay986284640@gmail.com)。
+
 [从源码构建](docs/development.md) · [插件开发标准](docs/plugin-development.md) · [第三方许可](THIRD-PARTY-NOTICES.txt)

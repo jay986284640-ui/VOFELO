@@ -107,7 +107,6 @@ public sealed partial class EditorWindow : Window
         void Button(string name, Action action) { var b=Icons.Button(name,true); b.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; bar.Children.Add(b); }
         Button("撤回",Undo); Button("重做",Redo);
         AddCropTool(bar);
-        Button("复制",()=> { var result=Render(); Clipboard.SetImage(result); completed(result); Dismiss(); });
         Button("保存",()=> { var dialog=new SaveFileDialog { Filter="PNG 图片|*.png|JPEG 图片|*.jpg", FileName="截图_"+DateTime.Now.ToString("yyyyMMdd_HHmmss"), OverwritePrompt=true }; if(dialog.ShowDialog()!=true)return; var result=Render(); BitmapEncoder encoder=dialog.FilterIndex==2?new JpegBitmapEncoder():new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(result)); using var stream=File.Create(dialog.FileName); encoder.Save(stream); completed(result); Dismiss(); });
         InlineLongScreenshotButton=Icons.Button("截长图模式",true) as Button ?? throw new InvalidOperationException("截长图按钮创建失败");
         InlineLongScreenshotButton.Visibility=Visibility.Collapsed;
@@ -123,6 +122,7 @@ public sealed partial class EditorWindow : Window
                 bounds=new Rect(host.PointToScreen(new Point()),new Size(original.PixelWidth,original.PixelHeight));
             PinCurrent(completed,bitmap=>PresentPin(bitmap,bounds,ocr));
         }); Button("OCR",()=>ocr(Render())); Button("取消",Dismiss);
+        Button("复制",()=> { var result=Render(); Clipboard.SetImage(result); completed(result); Dismiss(); });
         canvas=CreateDrawingCanvas(image,new ImageBrush(image));
         AttachCropInput();
         var viewport = new ScrollViewer { Content=canvas, HorizontalScrollBarVisibility=ScrollBarVisibility.Auto, VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
