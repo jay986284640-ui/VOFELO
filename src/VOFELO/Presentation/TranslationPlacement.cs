@@ -11,7 +11,7 @@ using Forms = System.Windows.Forms;
 
 namespace VOFELO;
 
-internal static class TranslationPlacement
+internal sealed class TranslationPlacement
 {
     internal static (string Text, Rectangle Bounds) ReadSelection(nint origin, Rectangle fallback)
     {
@@ -90,13 +90,125 @@ internal static class TranslationPlacement
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
 
-    internal static void Move(Window window, Rectangle anchor)
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    private readonly Window window;
+    private readonly FrameworkElement[] sections;
+    private Rectangle? anchor;
+    private Rectangle workArea;
+    private uint dpi;
+    private bool manual, dragging, pending, fitting;
+
+    internal TranslationPlacement(Window window, params FrameworkElement[] sections)
     {
-        var screen = Forms.Screen.FromRectangle(anchor);
+        this.window = window;
+        this.sections = sections;
+        window.SourceInitialized += (_, _) =>
+        {
+            HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(OnMessage);
+            Schedule();
+        };
+        window.DpiChanged += (_, _) => Schedule();
+        window.LocationChanged += (_, _) => { if (!fitting) Schedule(); };
+        foreach (var section in sections) section.SizeChanged += (_, _) => Schedule();
+    }
+
+    private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        switch (message)
+        {
+            case 0x0231: // WM_ENTERSIZEMOVE
+                dragging = true;
+                anchor = null;
+                break;
+            case 0x0214: // WM_SIZING, only sent for an interactive resize
+                manual = true;
+                break;
+            case 0x0232: // WM_EXITSIZEMOVE
+                dragging = false;
+                Schedule();
+                break;
+            case 0x007E: // WM_DISPLAYCHANGE
+            case 0x001A: // WM_SETTINGCHANGE (including taskbar changes)
+                Schedule();
+                break;
+        }
+        return IntPtr.Zero;
+    }
+
+    // Let WPF finish processing the native DPI change before reading the destination monitor.
+    private void Schedule()
+    {
+        if (pending) return;
+        pending = true;
+        window.Dispatcher.InvokeAsync(() =>
+        {
+            pending = false;
+            var handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero || window.WindowState != WindowState.Normal) return;
+            var screen = Forms.Screen.FromHandle(handle);
+            if (screen.WorkingArea != workArea) anchor = null;
+            Fit(handle, screen);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    internal static System.Windows.Size AutoSize(System.Windows.Size available, double contentHeight) =>
+        new(Math.Min(410, Math.Floor(available.Width * 0.35)),
+            Math.Min(Math.Min(790, Math.Floor(available.Height * 0.70)), Math.Max(400, Math.Ceiling(contentHeight))));
+
+    internal void Move(Rectangle selection)
+    {
+        anchor = selection;
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        var destination = Forms.Screen.FromRectangle(selection);
+        if (Forms.Screen.FromHandle(handle).DeviceName != destination.DeviceName)
+        {
+            // The old monitor's minimum size can keep most of the HWND on that monitor
+            // when the selection is near the seam. Change DPI before placing at the edge.
+            window.MinWidth = window.MinHeight = 0;
+            var area = destination.WorkingArea;
+            SetWindowPos(handle, IntPtr.Zero, area.Left + area.Width / 4, area.Top + area.Height / 4,
+                area.Width / 2, area.Height / 2, 0x0014);
+        }
+        Fit(handle, destination);
+        Schedule();
+    }
+
+    private void Fit(IntPtr handle, Forms.Screen screen)
+    {
         var area = screen.WorkingArea;
-        double scale = CaptureWindow.GetDpi(screen) / 96d;
-        int width = Math.Min(area.Width, (int)Math.Ceiling(window.Width * scale));
-        int height = Math.Min(area.Height, (int)Math.Ceiling(window.Height * scale));
+        uint newDpi = CaptureWindow.GetDpi(screen);
+        bool changed = area != workArea || dpi != newDpi;
+        if (changed) manual = false;
+        if (dragging && !changed) return;
+        workArea = area;
+        dpi = newDpi;
+        var available = WindowLayout.Available(area.Width, area.Height, dpi);
+        var size = AutoSize(available, 16 + sections.Sum(section => section.DesiredSize.Height));
+        window.MinWidth = Math.Min(360, size.Width);
+        window.MinHeight = Math.Min(360, size.Height);
+        window.MaxWidth = available.Width;
+        window.MaxHeight = available.Height;
+        double scale = dpi / 96d;
+        if (!GetWindowRect(handle, out var rect)) return;
+        int width = manual ? Math.Min(area.Width, rect.Right - rect.Left) : (int)Math.Round(size.Width * scale);
+        int height = manual ? Math.Min(area.Height, rect.Bottom - rect.Top) : (int)Math.Round(size.Height * scale);
+        var target = anchor is Rectangle selection
+            ? Place(area, selection, width, height, scale)
+            : new Rectangle(dragging ? rect.Left : Math.Clamp(rect.Left, area.Left, area.Right - width),
+                dragging ? rect.Top : Math.Clamp(rect.Top, area.Top, area.Bottom - height), width, height);
+        if (target == Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)) return;
+        fitting = true;
+        try { SetWindowPos(handle, IntPtr.Zero, target.X, target.Y, width, height, 0x0004 | 0x0010); }
+        finally { fitting = false; }
+    }
+
+    internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale)
+    {
         int gap = (int)Math.Ceiling(8 * scale);
         var protectedArea = Rectangle.Inflate(anchor, gap, gap);
         Rectangle Candidate(int x, int y) => new(
@@ -116,8 +228,6 @@ internal static class TranslationPlacement
         }
         var best = candidates.OrderBy(candidate => Overlap(candidate, anchor))
             .ThenBy(candidate => Overlap(candidate, protectedArea)).First();
-        SetWindowPos(new WindowInteropHelper(window).EnsureHandle(), IntPtr.Zero,
-            best.Left, best.Top,
-            width, height, 0x0004 | 0x0010);
+        return best;
     }
 }

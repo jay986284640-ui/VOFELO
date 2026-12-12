@@ -10,6 +10,10 @@ try
     var legacyJson="""{"BaseUrl":"https://legacy.invalid","OcrUrl":"https://legacy.invalid/ocr","ProxyMode":"Direct","HistoryEnabled":false}""";
     File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
     Check(Storage.Load().ProxyMode=="Direct","read settings from the executable directory and ignore retired service settings");
+    Check(Storage.Load().ThemeMode=="System","profiles without a theme follow Windows");
+    File.WriteAllText(Path.Combine(directory,"settings.json"), """{"ThemeMode":"unknown","ProxyMode":"Direct"}""");
+    Check(Storage.Load().ThemeMode=="System","unrecognized theme falls back to Windows");
+    File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
     var otherBuild=Path.Combine(directory,"next-build");
     Directory.CreateDirectory(otherBuild);
     Storage.Root=otherBuild;

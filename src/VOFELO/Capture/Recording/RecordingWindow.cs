@@ -35,6 +35,7 @@ internal sealed class RecordingWindow : Window
     internal RecordingWindow(Rectangle region)
     {
         this.region=region;
+        if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
         Title="区域录制";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight;Topmost=true;ShowInTaskbar=false;
         var row=new StackPanel { Orientation=Orientation.Horizontal,Margin=new Thickness(5) };
@@ -43,7 +44,7 @@ internal sealed class RecordingWindow : Window
         var work=monitor.WorkingArea;
         double dpi=CaptureWindow.GetDpi(monitor)/96d;
         var viewport=new ScrollViewer { Content=row,MaxWidth=work.Width/dpi-2,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled };
-        Content=new Border { Child=viewport,Background=new SolidColorBrush(Color.FromRgb(35,35,35)),CornerRadius=new CornerRadius(6),BorderBrush=Brushes.DodgerBlue,BorderThickness=new Thickness(1) };
+        Content=new Border { Child=viewport,Background=Palette.Card,CornerRadius=new CornerRadius(6),BorderBrush=Palette.Accent,BorderThickness=new Thickness(1) };
         void SizeButton(Button button,bool text=false)
         {
             button.MinWidth=text?52:36;

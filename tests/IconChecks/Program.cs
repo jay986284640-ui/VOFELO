@@ -215,8 +215,8 @@ internal static class Program
                 cropButton.ApplyTemplate();
                 var frame=(Border)cropButton.Template.FindName("Frame",cropButton);
                 if(System.Windows.Controls.Primitives.Selector.GetIsSelected(cropButton)!=active ||
-                    (((SolidColorBrush)frame.Background).Color==Color.FromRgb(35,81,88))!=active ||
-                    (((SolidColorBrush)cropButton.Foreground).Color==Color.FromRgb(67,200,223))!=active)
+                    (((SolidColorBrush)frame.Background).Color==Palette.Selected.Color)!=active ||
+                    (((SolidColorBrush)cropButton.Foreground).Color==Palette.AccentText.Color)!=active)
                     throw new Exception("Crop button highlight does not follow crop mode");
             }
             type.GetProperty("CropWindows",flags)!.SetValue(editor,new[]{new Rect(24,20,48,55),new Rect(-10,0,100,88)});
@@ -278,6 +278,10 @@ internal static class Program
     {
         if(args.Contains("--developer")) { DeveloperChecks.Run(); return; }
         if(args.Contains("--speech-window")) { SpeechWindowCheck.Run(); return; }
+        if(args.SequenceEqual(new[] {"--theme"})) { ThemeChecks.Run(); return; }
+        if(args.SequenceEqual(new[] {"--translation-monitors"})) { TranslationMonitorChecks.Run(); return; }
+        if(args.SequenceEqual(new[] {"--ocr-monitors"})) { TranslationMonitorChecks.CheckOcr(); return; }
+        if(args.SequenceEqual(new[] {"--popup-focus"})) { PopupChecks.Run(); return; }
         if(args.Length==3 && args[0]=="--candidate-bundle") { CandidateChecks.CheckBundle(args[1],args[2]); return; }
         if(args.Length==3 && args[0]=="--candidate") { CandidateChecks.Run(args[1],args[2]); return; }
         if(args.Contains("--recording")) { RecordingChecks.Run(); return; }
@@ -649,7 +653,7 @@ internal static class Program
         var pinnedToolbar=new Border {Width=600,Height=24,Background=Brushes.DimGray};
         chromeType.GetMethod("MeasureEditorToolbar",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(chrome,new object[] {pinnedToolbar,320d});
         var toolbarHost=(FrameworkElement)chromeType.GetField("editorToolbar",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(chrome)!;
-        if(toolbarHost is not Border toolbarFrame || toolbarFrame.Background is not SolidColorBrush toolbarBackground || toolbarBackground.Color!=Color.FromRgb(35,35,35) || toolbarFrame.BorderBrush!=Brushes.DodgerBlue || toolbarFrame.CornerRadius.TopLeft!=6 || toolbarFrame.Child is not ScrollViewer toolbarScroll || toolbarScroll.HorizontalScrollBarVisibility!=ScrollBarVisibility.Auto || toolbarFrame.DesiredSize.Width!=312)throw new Exception("pinned toolbar needs the capture bar style and a single-row horizontal viewport constrained by the screen");
+        if(toolbarHost is not Border toolbarFrame || toolbarFrame.Background is not SolidColorBrush toolbarBackground || toolbarBackground.Color!=Palette.Card.Color || toolbarFrame.BorderBrush!=Palette.Accent || toolbarFrame.CornerRadius.TopLeft!=6 || toolbarFrame.Child is not ScrollViewer toolbarScroll || toolbarScroll.HorizontalScrollBarVisibility!=ScrollBarVisibility.Auto || toolbarFrame.DesiredSize.Width!=312)throw new Exception("pinned toolbar needs the capture bar style and a single-row horizontal viewport constrained by the screen");
         Console.WriteLine("PASS pinned toolbar has a dark frame and keeps one row in a wide horizontal viewport");
         var captureType=typeof(App).Assembly.GetType("VOFELO.CaptureData")!;
         var data=Activator.CreateInstance(captureType,true)!;
@@ -754,7 +758,7 @@ internal static class Program
         var pixelMenu=FindButton(editor,"线条粗细").ContextMenu;
         pixelMenu.Style=(Style)app.FindResource(typeof(ContextMenu));pixelMenu.ApplyTemplate();
         var menuRoot=VisualTreeHelper.GetChild(pixelMenu,0) as Border;
-        if(menuRoot?.Background is not SolidColorBrush background || background.Color!=Color.FromRgb(41,41,41))throw new Exception("pixel dropdown has an unthemed background");
+        if(menuRoot?.Background is not SolidColorBrush background || background.Color!=Palette.Field.Color)throw new Exception("pixel dropdown has an unthemed background");
         var dropdown=new ComboBox { Style=(Style)app.FindResource(typeof(ComboBox)) };
         if(dropdown.ItemContainerStyle!=(Style)app.FindResource("FontSizeItem"))throw new Exception("global dropdown style mismatch");
         Console.WriteLine("PASS fonts, colors, line width and global dropdowns share plain highlighted options without checkbox gutters");

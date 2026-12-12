@@ -9,6 +9,7 @@ internal static class ScrollStitchChecks
     internal static void CheckAutoScroll(bool fullscreen=false)
     {
         var app=new System.Windows.Application { ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(new VOFELO.Palette());
         app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary {
             Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
         var desktop=new System.Windows.Window { WindowStyle=System.Windows.WindowStyle.None,Width=240,Height=200,
@@ -81,7 +82,7 @@ internal static class ScrollStitchChecks
                 toggle.ApplyTemplate();
                 var frame=(System.Windows.Controls.Border)toggle.Template.FindName("Frame",toggle);
                 bool expected=Equals(toggle.ToolTip,active);
-                if(toggle.IsChecked!=expected || (((SolidColorBrush)frame.Background).Color==Color.FromRgb(0x43,0xc8,0xdf))!=expected)
+                if(toggle.IsChecked!=expected || (((SolidColorBrush)frame.Background).Color==Palette.Accent.Color)!=expected)
                     throw new Exception($"Incorrect scroll highlight for {toggle.ToolTip}");
             }
         }

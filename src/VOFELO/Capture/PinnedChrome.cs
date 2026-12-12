@@ -22,7 +22,7 @@ internal sealed class PinnedChrome : Grid
         picture=image;
         imageLayer.Children.Add(image);
         imageHost=new Border { Margin=new Thickness(Inset),Child=imageLayer };
-        outline=new Border { Margin=new Thickness(Inset),BorderBrush=new SolidColorBrush(Color.FromRgb(110,110,110)),BorderThickness=new Thickness(1),IsHitTestVisible=false };
+        outline=new Border { Margin=new Thickness(Inset),BorderBrush=Palette.Grip,BorderThickness=new Thickness(1),IsHitTestVisible=false };
         Children.Add(imageHost);Children.Add(outline);SetRow(imageHost,0);SetRow(outline,0);SetZIndex(outline,7);SetVisible(true);
     }
     internal void SetImageSize(double width,double height)
@@ -53,7 +53,7 @@ internal sealed class PinnedChrome : Grid
             }
         }
         var scroll=new ScrollViewer { Content=toolbar,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false };
-        return new Border { MaxWidth=Math.Max(2,availableWidth-8),HorizontalAlignment=HorizontalAlignment.Left,Background=new SolidColorBrush(Color.FromRgb(35,35,35)),BorderBrush=Brushes.DodgerBlue,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Child=scroll };
+        return new Border { MaxWidth=Math.Max(2,availableWidth-8),HorizontalAlignment=HorizontalAlignment.Left,Background=Palette.Card,BorderBrush=Palette.Accent,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Child=scroll };
     }
     internal void ShowEditor(FrameworkElement surface,Func<MouseButtonEventArgs,bool> dragPinned,KeyEventHandler handleEditKey)
     {

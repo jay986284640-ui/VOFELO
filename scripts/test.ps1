@@ -15,6 +15,7 @@ $icons = 'tests/IconChecks'
 $cases = [ordered]@{}
 if ($Suite -eq 'Regression') {
     $cases['storage'] = @('tests/StorageChecks')
+    $cases['theme'] = @($icons, '--theme')
     $cases['capture-pixels'] = @('tests/CaptureChecks')
     $cases['scroll-stitch'] = @($icons, '--long-capture')
     $cases['developer'] = @($icons, '--developer')
@@ -32,6 +33,9 @@ if ($Suite -eq 'Regression') {
     $cases['fullscreen-auto-scroll'] = @($icons, '--fullscreen-auto-scroll')
     $cases['pin-scale'] = @($icons, '--pin-scale')
     $cases['tooltip'] = @($icons, '--tooltip')
+    $cases['popup-focus'] = @($icons, '--popup-focus')
+    $cases['translation-monitors'] = @($icons, '--translation-monitors')
+    $cases['ocr-monitors'] = @($icons, '--ocr-monitors')
     $cases['plugin-drag'] = @($icons, '--plugin-drag')
     $cases['services-page'] = @($icons, '--services-page')
     $cases['ocr-plugins'] = @($icons, '--ocr-plugins')

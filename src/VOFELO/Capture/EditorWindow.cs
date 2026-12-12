@@ -71,7 +71,7 @@ public sealed partial class EditorWindow : Window
     private SelectionOutline? selectionOutline;
     private readonly ComboBox tools = new() { Width = 85, ItemsSource = new[] { "矩形", "椭圆", "箭头", "直线", "虚线", "书写", "文字", "标号", "马赛克" }, SelectedIndex = 0 };
     private SolidColorBrush ColorBrush { get; set; }=Brushes.Red;
-    private static readonly (string Name,Color Color)[] Palette={
+    private static readonly (string Name,Color Color)[] AnnotationColors={
         ("红色",Colors.Red),("橙色",Colors.DarkOrange),("金色",Colors.Gold),("黄色",Colors.Yellow),("嫩绿",Colors.GreenYellow),
         ("绿色",Colors.LimeGreen),("墨绿",Colors.DarkGreen),("青色",Colors.Cyan),("湖蓝",Colors.Turquoise),("天蓝",Colors.DeepSkyBlue),
         ("蓝色",Colors.DodgerBlue),("藏蓝",Colors.Navy),("紫色",Colors.BlueViolet),("洋红",Colors.Magenta),("粉色",Colors.HotPink),
@@ -100,6 +100,7 @@ public sealed partial class EditorWindow : Window
     public EditorWindow(BitmapSource image, Action<BitmapSource> completed, Action<BitmapSource> ocr, IReadOnlyList<BitmapSource>? history=null, bool longImage=false)
     {
         original=image; Title="截图编辑 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做"; Width=1050; Height=750;
+        WindowLayout.Track(this);
         Style=(Style)Application.Current.FindResource(typeof(Window));
         var hint=CaptureKeys.Tip();
         var root=new DockPanel(); DockPanel.SetDock(hint,Dock.Bottom);root.Children.Add(hint); var bar=new WrapPanel(); var toolbar=new StackPanel();toolbar.Children.Add(bar); DockPanel.SetDock(toolbar,Dock.Top); root.Children.Add(toolbar); InlineBar=toolbar;
@@ -135,8 +136,8 @@ public sealed partial class EditorWindow : Window
             var frame = new Border
             {
                 Child = new Border { Child=canvas, LayoutTransform=zoom },
-                BorderBrush = Brushes.DeepSkyBlue, BorderThickness = new Thickness(1),
-                Background = new SolidColorBrush(Color.FromRgb(37,37,37)), Padding = new Thickness(5),
+                BorderBrush = Palette.Accent, BorderThickness = new Thickness(1),
+                Background = Palette.Card, Padding = new Thickness(5),
                 Margin = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Top
             };
@@ -238,7 +239,8 @@ public sealed partial class EditorWindow : Window
         var selected=new List<Button>();
         var types=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center };
         var settingsContent=new StackPanel { Orientation=Orientation.Horizontal };settingsContent.Children.Add(types);
-        toolSettingsPopup=new System.Windows.Controls.Primitives.Popup { AllowsTransparency=true,StaysOpen=true,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,Child=new Border { Background=new SolidColorBrush(Color.FromRgb(41,41,41)),BorderBrush=Brushes.DimGray,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Height=68,Padding=new Thickness(4),Child=new ScrollViewer { Content=settingsContent,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxWidth=Math.Max(240,SystemParameters.WorkArea.Width-48) } } };
+        toolSettingsPopup=new System.Windows.Controls.Primitives.Popup { AllowsTransparency=true,StaysOpen=true,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,Child=new Border { Background=Palette.Field,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Height=68,Padding=new Thickness(4),Child=new ScrollViewer { Content=settingsContent,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxWidth=Math.Max(240,SystemParameters.WorkArea.Width-48) } } };
+        TransientPopup.Track(toolSettingsPopup, InlineBar, () => Window.GetWindow(canvas));
         var shapeButton=Icons.Button("形状",true);shapeButton.Content=Icons.Glyph("rectangle_landscape");shapeButton.Focusable=false;
         var lineButton=Icons.Button("线条",true);lineButton.Content=Icons.Glyph("arrow_up_right");lineButton.Focusable=false;
         var secondary=new List<Button>();
@@ -286,7 +288,7 @@ public sealed partial class EditorWindow : Window
         }
         void Divider()
         {
-            if(recordingPixels==null)bar.Children.Add(new Border { Width=1,Height=26,Background=Brushes.DimGray,Margin=new Thickness(5,3,5,3) });
+            if(recordingPixels==null)bar.Children.Add(new Border { Width=1,Height=26,Background=Palette.Line,Margin=new Thickness(5,3,5,3) });
         }
         Divider();
         options=new StackPanel { Orientation=Orientation.Horizontal, VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(5,0,5,3) };settingsContent.Children.Add(options);
@@ -297,8 +299,8 @@ public sealed partial class EditorWindow : Window
         }
         void Highlight(Control control,bool selected)
         {
-            control.Background=selected?new SolidColorBrush(Color.FromRgb(35,81,88)):Brushes.Transparent;
-            control.Foreground=selected?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.WhiteSmoke;
+            control.Background=selected?Palette.Selected:Brushes.Transparent;
+            control.Foreground=selected?Palette.Accent:Palette.Text;
         }
         fillToggle=new StackPanel { Orientation=Orientation.Horizontal };
         var fill=new Button { Content=Icons.Glyph("paint_bucket"),ToolTip="使用当前颜色填充内部",Margin=new Thickness(2),Padding=new Thickness(8,5,8,5),Focusable=false };
@@ -327,7 +329,7 @@ public sealed partial class EditorWindow : Window
             menu.Items.Add(item);
             return item;
         }
-        foreach(var (name,value) in Palette)
+        foreach(var (name,value) in AnnotationColors)
         {
             var chip=new Border { Width=23,Height=20,CornerRadius=new CornerRadius(4),
                 Background=new SolidColorBrush(value),BorderBrush=Brushes.Gray,BorderThickness=new Thickness(1) };
@@ -891,23 +893,24 @@ public sealed partial class EditorWindow : Window
         var opacityMenu=new MenuItem { Header="透明度", Icon=Icons.Glyph("blur",16) };
         var opacityOptions=new List<(double Value,Border Row)>();
         var opacityPopup=new System.Windows.Controls.Primitives.Popup { PlacementTarget=opacityMenu, Placement=System.Windows.Controls.Primitives.PlacementMode.Right, AllowsTransparency=true, StaysOpen=true };
+        TransientPopup.Track(opacityPopup, window, menu:menu);
         var opacityList=new StackPanel { MinWidth=88 };
-        opacityPopup.Child=new Border { Background=new SolidColorBrush(Color.FromRgb(41,41,41)), BorderThickness=new Thickness(0), CornerRadius=new CornerRadius(6), Padding=new Thickness(3), Child=opacityList };
+        opacityPopup.Child=new Border { Background=Palette.Field, BorderThickness=new Thickness(0), CornerRadius=new CornerRadius(6), Padding=new Thickness(3), Child=opacityList };
         void HighlightOpacity(double value)
         {
             foreach(var entry in opacityOptions)
             {
                 bool selected=Math.Abs(entry.Value-value)<0.001;
-                entry.Row.Background=new SolidColorBrush(selected?Color.FromRgb(35,81,88):Color.FromRgb(41,41,41));
-                if(entry.Row.Child is TextBlock label)label.Foreground=selected?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.Gainsboro;
+                entry.Row.Background=selected?Palette.Selected:Palette.Field;
+                if(entry.Row.Child is TextBlock label)label.Foreground=selected?Palette.Accent:Palette.Text;
             }
         }
         foreach(double value in new[] { .25,.5,.75,1d })
         {
             string label=$"{value*100:0}%";
             var row=new Border { CornerRadius=new CornerRadius(6), Padding=new Thickness(12,6,12,6), Margin=new Thickness(0,1,0,1), Cursor=Cursors.Hand };
-            row.Child=new TextBlock { Text=label, Foreground=Brushes.Gainsboro, VerticalAlignment=VerticalAlignment.Center };
-            row.MouseEnter+=(_,_)=> { if(Math.Abs(window.Opacity-value)>=0.001)row.Background=new SolidColorBrush(Color.FromRgb(56,56,56)); };
+            row.Child=new TextBlock { Text=label, Foreground=Palette.Text, VerticalAlignment=VerticalAlignment.Center };
+            row.MouseEnter+=(_,_)=> { if(Math.Abs(window.Opacity-value)>=0.001)row.Background=Palette.Hover; };
             row.MouseLeave+=(_,_)=>HighlightOpacity(window.Opacity);
             row.MouseLeftButtonUp+=(_,e)=> { window.Opacity=value;HighlightOpacity(value);opacityPopup.IsOpen=false;menu.IsOpen=false;e.Handled=true; };
             opacityOptions.Add((value,row));opacityList.Children.Add(row);

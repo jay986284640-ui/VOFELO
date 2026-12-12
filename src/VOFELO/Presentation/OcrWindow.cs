@@ -15,7 +15,7 @@ namespace VOFELO;
 
 internal sealed class OcrWindow : Window
 {
-    private readonly BitmapSource image;
+    private readonly Image preview = new() { Stretch = Stretch.Uniform };
     private readonly Func<Settings> settings;
     private readonly PluginCatalog catalog;
     private readonly ComboBox serviceSelector=new();
@@ -28,26 +28,23 @@ internal sealed class OcrWindow : Window
     private readonly Button translate=ActionButton("翻译","translate");
     private readonly Button copyText=ActionButton("复制文本","copy");
     private CancellationTokenSource? pending;
-    internal OcrWindow(BitmapSource source,Func<Settings> currentSettings,PluginCatalog catalog,Action<string> translateText)
+    private bool confirmingRemote;
+    internal bool SelectingImage { get; set; }
+    internal OcrWindow(Func<Settings> currentSettings,PluginCatalog catalog,Action<string> translateText)
     {
-        image=source;settings=currentSettings;this.catalog=catalog;
+        settings=currentSettings;this.catalog=catalog;
+        if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
         Title="VOFELO";Width=800;Height=420;MinWidth=630;MinHeight=310;
+        WindowLayout.Track(this);
         WindowStyle=WindowStyle.None;
         WindowChrome.SetWindowChrome(this,new WindowChrome {CaptionHeight=36,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),UseAeroCaptionButtons=false});
-        var monitor=CaptureData.Items.TryGetValue(source,out var capture)
-            ? System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(capture.ScreenX+capture.X,capture.ScreenY+capture.Y,capture.Width,capture.Height))
-            : System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
-        var work=monitor.WorkingArea;
-        double scale=CaptureWindow.GetDpi(monitor)/96d;
-        Left=(work.Left+Math.Max(0,(work.Width-Width*scale)/2))/scale;
-        Top=(work.Top+Math.Max(0,(work.Height-Height*scale)/2))/scale;
         var root=new DockPanel {Margin=new Thickness(8)};Content=root;
-        var toolbar=new Grid {Height=36,Margin=new Thickness(-8,-8,-8,8),Background=new SolidColorBrush(Color.FromRgb(32,32,32))};
+        var toolbar=new Grid {Height=36,Margin=new Thickness(-8,-8,-8,8),Background=Palette.Canvas};
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46)});
         toolbar.ColumnDefinitions.Add(new ColumnDefinition());
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46)});
         var pin=CaptionButton("置顶窗口","pin",()=>{});
-        pin.Click+=(_,_)=>{Topmost=!Topmost;pin.Background=Topmost?new SolidColorBrush(Color.FromRgb(35,81,88)):Brushes.Transparent;pin.Foreground=Topmost?new SolidColorBrush(Color.FromRgb(67,200,223)):Brushes.LightGray;pin.ToolTip=Topmost?"已置顶，点击取消置顶":"置顶窗口";};
+        pin.Click+=(_,_)=>{Topmost=!Topmost;pin.Background=Topmost?Palette.Selected:Brushes.Transparent;pin.Foreground=Topmost?Palette.Accent:Palette.Muted;pin.ToolTip=Topmost?"已置顶，点击取消置顶":"置顶窗口";};
         Grid.SetColumn(pin,0);toolbar.Children.Add(pin);
         var titleContent=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         titleContent.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico")),Width=18,Height=18,Margin=new Thickness(0,0,7,0)});
@@ -56,8 +53,8 @@ internal sealed class OcrWindow : Window
         Grid.SetColumn(centeredTitle,0);Grid.SetColumnSpan(centeredTitle,3);toolbar.Children.Add(centeredTitle);
         var close=CaptionButton("关闭","dismiss",Close,true);Grid.SetColumn(close,2);toolbar.Children.Add(close);
         DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
-        language.MinWidth=95;language.Height=32;language.Margin=new Thickness(2);language.Padding=new Thickness(6,0,6,0);language.ToolTip="识别语言";
-        serviceSelector.MinWidth=125;serviceSelector.Height=32;serviceSelector.Margin=new Thickness(2);serviceSelector.Padding=new Thickness(6,0,6,0);serviceSelector.ToolTip="选择文字识别插件";
+        language.MinWidth=95;language.Height=32;language.Margin=new Thickness(2);language.Padding=new Thickness(6,0,22,0);language.ToolTip="识别语言";
+        serviceSelector.MinWidth=125;serviceSelector.Height=32;serviceSelector.Margin=new Thickness(2);serviceSelector.Padding=new Thickness(6,0,22,0);serviceSelector.ToolTip="选择文字识别插件";
         serviceSelector.DisplayMemberPath=nameof(PluginInstance.Name);
         serviceSelector.SelectedValuePath=nameof(PluginInstance.Key);
         serviceSelector.SelectionChanged+=(_,_)=>ShowSelectedResult();
@@ -68,30 +65,61 @@ internal sealed class OcrWindow : Window
         DockPanel Pane(int column)
         {
             var panel=new DockPanel();
-            var frame=new Border {CornerRadius=new CornerRadius(9),Background=new SolidColorBrush(Color.FromRgb(40,40,40)),Margin=new Thickness(4),Padding=new Thickness(6),Child=panel};
+            var frame=new Border {CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),BorderBrush=Palette.Line,Background=Palette.Card,Margin=new Thickness(4),Padding=new Thickness(6),Child=panel};
             Grid.SetColumn(frame,column);grid.Children.Add(frame);return panel;
         }
         var left=Pane(0);var right=Pane(1);
-        StackPanel Tools(DockPanel parent)
+        WrapPanel Tools(DockPanel parent)
         {
-            var row=new StackPanel {Orientation=Orientation.Horizontal};DockPanel.SetDock(row,Dock.Bottom);parent.Children.Add(row);return row;
+            var row=new WrapPanel {Orientation=Orientation.Horizontal};DockPanel.SetDock(row,Dock.Bottom);parent.Children.Add(row);return row;
         }
         var leftTools=Tools(left);
         leftTools.Children.Add(serviceSelector);
         leftTools.Children.Add(language);
-        var copy=ActionButton("复制图片","copy");leftTools.Children.Add(copy);copy.Click+=(_,_)=>Clipboard.SetImage(image);
-        left.Children.Add(new Image {Source=image,Stretch=Stretch.Uniform});
+        var copy=ActionButton("复制图片","copy");leftTools.Children.Add(copy);copy.Click+=(_,_)=>Clipboard.SetImage((BitmapSource)preview.Source);
+        left.Children.Add(preview);
         var rightTools=Tools(right);
         rightTools.Children.Add(copyText);copyText.Click+=(_,_)=>Clipboard.SetText(CombinedResults());
         rightTools.Children.Add(retry);rightTools.Children.Add(translate);
         right.Children.Add(results);
-        Loaded+=async (_,_)=>{Refresh();await Identify();};
-        Closed+=(_,_)=>pending?.Cancel();
+        Deactivated += (_, _) =>
+        {
+            if (!Topmost && !SelectingImage && !confirmingRemote)
+                Dispatcher.InvokeAsync(DismissIfInactive, System.Windows.Threading.DispatcherPriority.Background);
+        };
+        Closed+=(_,_)=>CancelRecognition();
+    }
+
+    internal void DismissIfInactive()
+    {
+        if (IsVisible && !IsActive && !Topmost && !SelectingImage && !confirmingRemote)
+            Close();
+    }
+
+    private void CancelRecognition()
+    {
+        var previous = pending;
+        pending = null;
+        previous?.Cancel();
+    }
+
+    internal Task ShowImageAsync(BitmapSource source, System.Windows.Forms.Screen screen)
+    {
+        CancelRecognition();
+        preview.Source = source;
+        recognitionResults.Clear();
+        serviceSelector.IsEnabled = language.IsEnabled = true;
+        Refresh();
+        WindowState = WindowState.Normal;
+        WindowLayout.CenterOn(this, screen);
+        if (!IsVisible) Show();
+        if (ShowActivated) Activate();
+        return Identify();
     }
 
     private static Button CaptionButton(string title,string icon,Action action,bool close=false)
     {
-        var color=Brushes.LightGray;
+        var color=Palette.Muted;
         var frame=new FrameworkElementFactory(typeof(Border));frame.Name="Frame";
         frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=System.Windows.Data.RelativeSource.TemplatedParent});
         var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
@@ -100,7 +128,7 @@ internal sealed class OcrWindow : Window
         frame.AppendChild(presenter);
         var template=new ControlTemplate(typeof(Button)){VisualTree=frame};
         var hover=new Trigger {Property=IsMouseOverProperty,Value=true};
-        hover.Setters.Add(new Setter(Border.BackgroundProperty,new SolidColorBrush(close?Color.FromRgb(196,43,28):Color.FromRgb(56,56,56)),"Frame"));
+        hover.Setters.Add(new Setter(Border.BackgroundProperty,close?Palette.Selected:Palette.Hover,"Frame"));
         template.Triggers.Add(hover);
         var button=new Button {Content=Icons.Glyph(icon,16),ToolTip=title,Width=46,Height=36,Padding=new Thickness(0),
             Margin=new Thickness(0),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Focusable=false,Foreground=color,Template=template};
@@ -118,10 +146,14 @@ internal sealed class OcrWindow : Window
     private void Refresh()
     {
         string? previous=serviceSelector.SelectedValue as string;
+        var previousLanguage = (language.SelectedItem as ComboBoxItem)?.Tag;
         var enabled=catalog.Services.Where(s=>s.Enabled && s.Kind=="recognize").ToList();
         serviceSelector.ItemsSource=enabled;
         serviceSelector.SelectedValue=enabled.Any(plugin=>plugin.Key==previous)?previous:enabled.FirstOrDefault()?.Key;
         ShowSelectedResult(serviceSelector.SelectedItem as PluginInstance);
+        if (previousLanguage != null && Equals(previous, serviceSelector.SelectedValue) &&
+            language.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, previousLanguage)) is { } match)
+            language.SelectedItem = match;
     }
     private void ShowSelectedResult(PluginInstance? selected=null)
     {
@@ -165,7 +197,7 @@ internal sealed class OcrWindow : Window
         retry.IsEnabled=pending==null && serviceSelector.SelectedItem is PluginInstance {Enabled:true,Kind:"recognize"};
         translate.IsEnabled=copyText.IsEnabled=pending==null && !string.IsNullOrWhiteSpace(CombinedResults());
     }
-    private string CombinedResults()=>string.Join(Environment.NewLine+Environment.NewLine,
+    internal string CombinedResults()=>string.Join(Environment.NewLine+Environment.NewLine,
         serviceOutputs.Values.Select(output=>output.Text.Trim()).Where(value=>!string.IsNullOrWhiteSpace(value)));
     private async Task Identify()
     {
@@ -177,27 +209,49 @@ internal sealed class OcrWindow : Window
         try
         {
             var current=settings();
-            if(!selected.LocalOnly && MessageBox.Show(this,"将选区图片发送给已启用的远程 OCR 插件，继续？","文字识别",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)
+            if (!selected.LocalOnly)
             {
-                status.Text="已取消远程服务";return;
+                MessageBoxResult answer;
+                confirmingRemote = true;
+                try { answer = MessageBox.Show(this,"将选区图片发送给已启用的远程 OCR 插件，继续？","文字识别",MessageBoxButton.YesNo); }
+                finally { confirmingRemote = false; }
+                if (pending != cancel) return;
+                if (answer != MessageBoxResult.Yes) { status.Text="已取消远程服务";return; }
             }
             if(!serviceOutputs.TryGetValue(selected.Key,out var output))return;
             try
             {
                 output.Text="识别中…";
-                using var stream=new MemoryStream();var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));encoder.Save(stream);
+                using var stream=new MemoryStream();var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create((BitmapSource)preview.Source));encoder.Save(stream);
                 var lang=(string)((ComboBoxItem)language.SelectedItem).Tag;
-                output.Text=await PotRuntime.InvokeAsync(selected,Convert.ToBase64String(stream.ToArray()),lang,"",current,cancel.Token);
+                var text=await PotRuntime.InvokeAsync(selected,Convert.ToBase64String(stream.ToArray()),lang,"",current,cancel.Token);
+                if (pending != cancel) return;
+                output.Text=text;
                 status.Text="识别完成";
             }
-            catch(Exception ex){output.Text="识别失败："+ex.Message;status.Text="识别失败";}
+            catch(OperationCanceledException) { throw; }
+            catch(Exception ex)
+            {
+                if (pending != cancel) return;
+                output.Text="识别失败："+ex.Message;status.Text="识别失败";
+            }
             recognitionResults[selected.Key]=output.Text;
         }
-        catch(OperationCanceledException){status.Text="识别已取消或超时";}
-        catch(Exception ex){status.Text="识别失败："+ex.Message;}
+        catch(OperationCanceledException)
+        {
+            if (pending == cancel)
+            {
+                if (serviceOutputs.TryGetValue(selected.Key, out var output)) output.Text = "";
+                status.Text="识别已取消或超时";
+            }
+        }
+        catch(Exception ex){if (pending == cancel) status.Text="识别失败："+ex.Message;}
         finally
         {
-            pending=null;language.IsEnabled=true;serviceSelector.IsEnabled=true;UpdateActions();
+            if (pending == cancel)
+            {
+                pending=null;language.IsEnabled=true;serviceSelector.IsEnabled=true;UpdateActions();
+            }
         }
     }
 }
