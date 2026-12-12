@@ -5,9 +5,9 @@
 ## 发布候选包
 
 1. 在 **Actions → Validate and publish Windows release → Run workflow** 选择 `main`，填写新版本号，例如 `v1.2.3`。桌面环境先选 `hosted`。
-2. 工作流重新跑代码质量和开发者测试，生成 `VOFELO-win-x64.zip` 和 `VOFELO-win-x64-ecdict.zip`。插件与许可来自 `scripts/plugin-release.json` 固定的上游制品，经 SHA-256 校验。
+2. 工作流重新跑代码质量和开发者测试，生成 `VOFELO-win-x64-lite.zip`、`VOFELO-win-x64.zip` 和 `VOFELO-win-x64-ecdict.zip`。精简版跳过插件下载与打包。其他两版的插件与许可来自 `scripts/plugin-release.json` 固定的上游制品，经 SHA-256 校验。
 3. 桌面任务验证同一批压缩包并运行交互测试。`isolated` 需要组织级 runner 组 `vofelo-release-desktop`，并在组策略中只允许本仓库的 `.github/workflows/release.yml@refs/heads/main`。测试机以独立用户在解锁桌面中运行。个人公开仓库可用 `hosted`。托管环境无法交互且缺少受限 runner 组时，发布会停在桌面测试。
-4. 全量通过后，工作流创建或校验指向候选提交的版本标签，将两个候选 ZIP 上传到 Draft Release，然后公开发布。遇到失败在 Actions 运行详情查看 **Artifacts**。如果上传中断留下了同一版本的草稿，检查草稿状态后删除草稿并重跑。已发布版本请使用新版本号。
+4. 全量通过后，工作流创建或校验指向候选提交的版本标签，将三个候选 ZIP 上传到 Draft Release，然后公开发布。遇到失败在 Actions 运行详情查看 **Artifacts**。如果上传中断留下了同一版本的草稿，检查草稿状态后删除草稿并重跑。已发布版本请使用新版本号。
 
 标准包包含 Google 翻译，离线词典包在同样的首位使用 ECDICT，两包其他插件一致。Anki 默认禁用。真实不同 DPI 的双屏、Anki 复习卡片和第三方服务连接在发布前做专项验证。
 
@@ -17,8 +17,10 @@
 ./scripts/test.ps1 -Suite Regression
 ./scripts/publish.ps1 -Runtime win-x64
 ./scripts/publish.ps1 -Runtime win-x64 -Offline
+./scripts/publish.ps1 -Runtime win-x64 -Lite
 ./scripts/test.ps1 -Suite Desktop -CandidateDirectory dist
 ./scripts/test.ps1 -Suite Desktop -Case candidate-standard -CandidateDirectory dist
+./scripts/test.ps1 -Suite Desktop -Case candidate-lite -CandidateDirectory dist
 ```
 
 桌面测试使用临时解包目录，需要退出当前 VOFELO，并在解锁的测试用户桌面串行运行。测试报告位于 `artifacts/test-results`。单个用例失败时，报告给出用例 ID、重跑命令、日志，以及桌面用例能够取得的截图和操作时间线。

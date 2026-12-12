@@ -70,6 +70,7 @@ internal static class ThemeChecks
         var main = new MainWindow();
         Render(main.CreateSettingsWindow(), "settings", 864, 580);
         CheckAppearance();
+        CheckShortcutReset();
         CheckPluginDialog();
         Render(new TranslationWindow(new PluginCatalog(), () => new Settings(), new SpeechPlayback()), "translation", (int)compact.Width, (int)compact.Height);
         Render(new OcrWindow(() => new Settings(), new PluginCatalog(), _ => { }), "ocr", 630, 310);
@@ -98,6 +99,33 @@ internal static class ThemeChecks
                 throw new InvalidOperationException($"Theme selection failed: {mode}");
         }
         Render(window, "appearance", 864, 580);
+    }
+
+    private static void CheckShortcutReset()
+    {
+        var settings = new Settings { DelayedCaptureSeconds = 10 };
+        settings.ShortcutEnabled["选中文字翻译"] = false;
+        settings.ShortcutEnabled["截图 OCR"] = false;
+        var window = new MainWindow(settings).CreateSettingsWindow();
+        var tabs = ((DockPanel)window.Content).Children.OfType<TabControl>().Single();
+        var tab = tabs.Items.OfType<TabItem>().Single(item => Equals(item.Tag, "快捷键"));
+        var page = (StackPanel)((ScrollViewer)tab.Content).Content;
+        var section = (StackPanel)page.Children.OfType<Border>().First().Child;
+        var controls = section.Children.OfType<DockPanel>().SelectMany(row => row.Children.Cast<UIElement>()).ToArray();
+        var toggles = controls.OfType<CheckBox>().ToArray();
+        var keys = controls.OfType<TextBox>().ToArray();
+        var delay = controls.OfType<ComboBox>().Single();
+        var reset = controls.OfType<StackPanel>().Single().Children.OfType<Button>()
+            .Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == "恢复默认");
+        foreach (var key in keys) key.Text = "Ctrl+F8";
+        toggles[0].IsChecked = false;
+        toggles[2].IsChecked = true;
+        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (!toggles.Select(toggle => toggle.IsChecked).SequenceEqual(new bool?[] { false, false, true, true }) ||
+            !keys.Select(key => key.Text).SequenceEqual(new[] { "Ctrl+D1", "Ctrl+D2", "Ctrl+D3", "Ctrl+D4" }) ||
+            !Equals(delay.SelectedItem, "3 秒"))
+            throw new InvalidOperationException("Shortcut reset must restore keys and delay while preserving current toggles");
+        Console.WriteLine("PASS shortcut reset preserves current toggles");
     }
 
     private static void CheckPluginDialog()

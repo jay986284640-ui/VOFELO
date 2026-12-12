@@ -44,6 +44,7 @@ if ($Suite -eq 'Regression') {
     $cases['recording-limits'] = @($icons, '--recording-limits')
     $cases['candidate-standard'] = @($icons, '--candidate', 'standard', 'VOFELO-win-x64.zip')
     $cases['candidate-offline'] = @($icons, '--candidate', 'offline', 'VOFELO-win-x64-ecdict.zip')
+    $cases['candidate-lite'] = @($icons, '--candidate', 'lite', 'VOFELO-win-x64-lite.zip')
 }
 if ($Case -and -not $cases.Contains($Case)) { throw "Unknown case '$Case'. Available: $($cases.Keys -join ', ')" }
 
