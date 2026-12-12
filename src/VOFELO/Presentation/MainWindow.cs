@@ -16,7 +16,7 @@ namespace VOFELO;
 public sealed class MainWindow : Window
 {
     private const string DelayedShortcut="延时截图";
-    private Settings settings=Storage.Load();
+    private Settings settings;
     private readonly PluginCatalog plugins=PluginCatalog.Load();
     private readonly SpeechPlayback speech=new();
     private Hotkeys? hotkeys;
@@ -28,13 +28,17 @@ public sealed class MainWindow : Window
     private readonly TabControl tabs=new();
     private Window? settingsWindow;
     private TranslationWindow? translationWindow;
+    private OcrWindow? ocrWindow;
     private bool readingTranslationSelection;
     private bool capturing;
     private CancellationTokenSource? countdown;
-    public MainWindow()
+    public MainWindow() : this(Storage.Load()) { }
+    internal MainWindow(Settings initialSettings)
     {
+        settings = initialSettings;
         Style=(Style)Application.Current.FindResource(typeof(Window));
         Title="VOFELO · 翻译与 OCR"; Width=940; Height=720; MinWidth=700; MinHeight=500;
+        WindowLayout.Track(this, expand:true);
         var root=new DockPanel(); var actions=new WrapPanel(); DockPanel.SetDock(actions,Dock.Top); root.Children.Add(actions);
         AddButton(actions,"区域截图",()=>Capture()); AddButton(actions,"延时截图",DelayedCapture); AddButton(actions,"截图 OCR",()=>Capture(true));
         AddButton(actions,"全屏截图",()=>Capture(false,0,true)); AddButton(actions,"退出",()=>Application.Current.Shutdown());
@@ -46,7 +50,7 @@ public sealed class MainWindow : Window
         Application.Current.Exit+=(_,_)=> { countdown?.Cancel(); speech.Stop(); hotkeys?.Dispose(); history.Clear(); };
     }
     public void Reveal() { Show(); WindowState=WindowState.Normal; Activate(); }
-    private static void AddButton(Panel panel,string label,Action action,bool compact=false) { var button=Icons.Button(label,compact); button.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; panel.Children.Add(button); }
+    private static Button AddButton(Panel panel,string label,Action action,bool compact=false) { var button=Icons.Button(label,compact); button.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; panel.Children.Add(button); return button; }
     private void RegisterKeys()
     {
         hotkeys?.Clear(); hotkeyErrors.Clear(); if(hotkeys==null)return;
@@ -60,7 +64,7 @@ public sealed class MainWindow : Window
         foreach(var pair in hotkeyIndicators)
         {
             bool failed=hotkeyErrors.TryGetValue(pair.Key,out var error);
-            pair.Value.ToolTip=failed?new ToolTip { Content=new TextBlock { Text=error, Foreground=System.Windows.Media.Brushes.WhiteSmoke, TextWrapping=TextWrapping.Wrap, MaxWidth=350, Margin=new Thickness(0) } }:null;
+            pair.Value.ToolTip=failed?new ToolTip { Content=new TextBlock { Text=error, Foreground=Palette.Text, TextWrapping=TextWrapping.Wrap, MaxWidth=350, Margin=new Thickness(0) } }:null;
             System.Windows.Automation.AutomationProperties.SetHelpText(pair.Value,error ?? "");
             pair.Value.Visibility=failed?Visibility.Visible:Visibility.Hidden;
         }
@@ -130,16 +134,28 @@ public sealed class MainWindow : Window
                 selection.Recognized+=bitmap=>
                 {
                     Remember(bitmap);
-                    if(ocr)Recognize(bitmap);
-                    else ocrImage=bitmap;
+                    ocrImage=bitmap;
                 };
                 if(ocr)
                 {
                     // A modal selector reactivates another VOFELO window when it closes.
                     var closed=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                     selection.Closed+=(_,_)=>closed.TrySetResult();
-                    selection.Show();
-                    await closed.Task;
+                    var previous = ocrWindow;
+                    if (previous != null) previous.SelectingImage = true;
+                    try
+                    {
+                        selection.Show();
+                        await closed.Task;
+                    }
+                    finally
+                    {
+                        if (previous != null)
+                        {
+                            previous.SelectingImage = false;
+                            if (ocrImage == null) previous.DismissIfInactive();
+                        }
+                    }
                 }
                 else selection.ShowDialog();
                 if(ocrImage is not null)Recognize(ocrImage);
@@ -165,11 +181,15 @@ public sealed class MainWindow : Window
         catch(Exception ex) { MessageBox.Show(ex.Message,"截图失败"); }
         finally { if(acquired)capturing=false; }
     }
-    private void Recognize(BitmapSource image)
+    internal void Recognize(BitmapSource image)
     {
-        var window=new OcrWindow(image,()=>settings,plugins,
-            ShowTranslation);
-        window.Show();
+        var screen = Forms.Screen.FromPoint(CaptureWindow.PhysicalCursorPosition);
+        if (ocrWindow == null)
+        {
+            ocrWindow = new OcrWindow(() => settings, plugins, ShowTranslation);
+            ocrWindow.Closed += (_, _) => ocrWindow = null;
+        }
+        _ = ocrWindow.ShowImageAsync(image, screen);
     }
     private void ShowTranslation(string text)
     {
@@ -193,28 +213,36 @@ public sealed class MainWindow : Window
     public void OpenSettings()
     {
         if(settingsWindow!=null) { settingsWindow.Show(); settingsWindow.WindowState=WindowState.Normal; settingsWindow.Activate(); return; }
+        CreateSettingsWindow().Show();
+    }
+    internal Window CreateSettingsWindow()
+    {
         var appIcon=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico",UriKind.Absolute));
         settingsWindow=new Window { Title="VOFELO 设置中心", Icon=appIcon, Width=864, Height=580, MinWidth=820, MinHeight=480, WindowStartupLocation=WindowStartupLocation.CenterScreen };
+        WindowLayout.Track(settingsWindow, expand:true);
         settingsWindow.Closed+=(_,_)=>settingsWindow=null;
-        var navigation=new TabControl();
+        var navigation=new TabControl { BorderThickness=new Thickness(0), Margin=new Thickness(6,8,6,0) };
+        settingsWindow.SizeChanged+=(_,e)=>navigation.Padding=new Thickness(e.NewSize.Height<600 ? 8 : e.NewSize.Width>=1000 ? 22 : 14);
         var groups=new Dictionary<string,StackPanel>();
         StackPanel Section(string name)
         {
-            string group=name switch { "开机启动" or "网络代理"=>"常规设置", "翻译对接设置" or "OCR 设置"=>"外接服务", "检查更新" or "关于应用"=>"关于应用", _=>"快捷键" };
+            string group=name switch { "外观" or "开机启动" or "网络代理"=>"常规设置", "翻译对接设置" or "OCR 设置"=>"外接服务", "检查更新" or "关于应用"=>"关于应用", _=>"快捷键" };
             if(!groups.TryGetValue(group,out var page))
             {
                 page=new StackPanel { Margin=new Thickness(8) }; groups.Add(group,page);
-                page.Children.Add(new TextBlock { Text=group, FontSize=20, FontWeight=FontWeights.SemiBold, Margin=new Thickness(6,2,6,10) });
-                var tab=new TabItem { Header=Icons.Label(group), Tag=group, Content=new ScrollViewer { Content=page, VerticalScrollBarVisibility=ScrollBarVisibility.Auto } };
+                page.Children.Add(new TextBlock { Text=group, FontSize=22, FontWeight=FontWeights.SemiBold, Margin=new Thickness(6,2,6,10) });
+                var tab=new TabItem { Header=Icons.Label(group), Tag=group, Content=new ScrollViewer { Foreground=Palette.Text, FontWeight=FontWeights.Normal, Content=page, VerticalScrollBarVisibility=ScrollBarVisibility.Auto } };
                 System.Windows.Automation.AutomationProperties.SetName(tab,group);
                 navigation.Items.Add(tab);
             }
             var content=new StackPanel();
             content.Children.Add(new TextBlock { Text=name, FontSize=16, FontWeight=FontWeights.SemiBold, Margin=new Thickness(6,2,6,8) });
-            page.Children.Add(new Border { Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(42,42,42)), CornerRadius=new CornerRadius(14), Padding=new Thickness(10), Margin=new Thickness(0,0,0,10), Child=content });
+            page.Children.Add(new Border { Background=Palette.Card, CornerRadius=new CornerRadius(8), BorderBrush=Palette.Line, BorderThickness=new Thickness(1), Padding=new Thickness(12), Margin=new Thickness(0,0,0,10), Child=content });
             return content;
         }
         var servicesPage=new PluginServicesPage(plugins, () => settings);
+        TextBlock.SetForeground(servicesPage,Palette.Text);
+        TextBlock.SetFontWeight(servicesPage,FontWeights.Normal);
         var servicesTab=new TabItem {Header=Icons.Label("外接服务"),Tag="外接服务",Content=servicesPage};
         System.Windows.Automation.AutomationProperties.SetName(servicesTab,"外接服务");
         navigation.Items.Add(servicesTab);
@@ -246,17 +274,17 @@ public sealed class MainWindow : Window
         TextBox Shortcut(int id,string label,string value)
         {
             string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":DelayedShortcut;
-            var row=new DockPanel { Height=32 };
+            var row=new DockPanel { Height=46 };
             var enabled=new CheckBox { IsChecked=settings.ShortcutEnabled?.GetValueOrDefault(name,true) ?? true, Margin=new Thickness(2), Padding=new Thickness(0), VerticalAlignment=VerticalAlignment.Center, ToolTip="启用此快捷功能；关闭后保留键位" };
             DockPanel.SetDock(enabled,Dock.Left); row.Children.Add(enabled); shortcutToggles[name]=enabled;
-            var caption=new TextBlock { Text=label, Width=name=="延时截图"?106:190, Margin=new Thickness(3), VerticalAlignment=VerticalAlignment.Center, FontSize=12 }; DockPanel.SetDock(caption,Dock.Left); row.Children.Add(caption);
+            var caption=new TextBlock { Text=label, Width=name=="延时截图"?106:190, Margin=new Thickness(9,3,3,3), VerticalAlignment=VerticalAlignment.Center, FontSize=14 }; DockPanel.SetDock(caption,Dock.Left); row.Children.Add(caption);
             if(name=="延时截图") { DockPanel.SetDock(delayPicker,Dock.Left); row.Children.Add(delayPicker); }
             var indicator=new Button { Style=(Style)Application.Current.FindResource("WarningButton"), Cursor=Cursors.Help, VerticalAlignment=VerticalAlignment.Center };
             ToolTipService.SetInitialShowDelay(indicator,100);
             ToolTipService.SetShowDuration(indicator,30000);
             System.Windows.Automation.AutomationProperties.SetName(indicator,"快捷键异常，悬停查看原因");
             DockPanel.SetDock(indicator,Dock.Right); row.Children.Add(indicator);
-            var box=new TextBox { Text=value, Padding=new Thickness(4,1,4,1), Margin=new Thickness(2), FontSize=12, ToolTip="直接输入组合键，或聚焦后按下快捷键；Delete 清空禁用" };
+            var box=new TextBox { Text=value, Padding=new Thickness(10,2,10,2), Margin=new Thickness(2,5,2,5), VerticalContentAlignment=VerticalAlignment.Center, FontSize=14, ToolTip="直接输入组合键，或聚焦后按下快捷键；Delete 清空禁用" };
             ToolTipService.SetShowsToolTipOnKeyboardFocus(enabled,false);
             ToolTipService.SetShowsToolTipOnKeyboardFocus(indicator,false);
             ToolTipService.SetShowsToolTipOnKeyboardFocus(box,false);
@@ -275,11 +303,46 @@ public sealed class MainWindow : Window
         var shortcutsBar=new StackPanel { Orientation=Orientation.Horizontal };
         AddButton(shortcutsBar,"恢复默认",()=> { var defaults=new Settings();delayPicker.SelectedIndex=Array.IndexOf(delayChoices,defaults.DelayedCaptureSeconds);captureKey.Text=defaults.CaptureHotkey;translateKey.Text=defaults.TranslateHotkey;ocrHotkey.Text=defaults.OcrHotkey;foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";foreach(var pair in shortcutToggles)pair.Value.IsChecked=defaults.ShortcutEnabled.GetValueOrDefault(pair.Key,true); });
         AddButton(shortcutsBar,"全部禁用",()=> { foreach(var toggle in shortcutToggles.Values)toggle.IsChecked=false; });
-        panel.Children.Add(new TextBlock { Text="勾选启用快捷功能 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · ⚠ 悬停查看异常", FontSize=11, Margin=new Thickness(2), TextWrapping=TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text="勾选启用快捷功能 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · ⚠ 悬停查看异常", FontSize=12, Foreground=Palette.Muted, Margin=new Thickness(2,10,2,8), TextWrapping=TextWrapping.Wrap });
         var shortcutActions=new DockPanel { LastChildFill=false,HorizontalAlignment=HorizontalAlignment.Stretch };
         DockPanel.SetDock(shortcutsBar,Dock.Right);
         shortcutActions.Children.Add(shortcutsBar);
         panel.Children.Add(shortcutActions);
+        panel=Section("外观");
+        var themeRow = new DockPanel { Margin = new Thickness(6, 0, 6, 4) };
+        var themePicker = new ComboBox
+        {
+            Width = 164, MinHeight = 38, VerticalAlignment = VerticalAlignment.Center,
+            SelectedValuePath = "Tag", Padding = new Thickness(12, 5, 30, 5)
+        };
+        themePicker.Items.Add(new ComboBoxItem { Content = "跟随系统", Tag = "System" });
+        themePicker.Items.Add(new ComboBoxItem { Content = "浅色", Tag = "Light" });
+        themePicker.Items.Add(new ComboBoxItem { Content = "深色", Tag = "Dark" });
+        themePicker.SelectedValue = settings.ThemeMode;
+        System.Windows.Automation.AutomationProperties.SetName(themePicker, "主题模式");
+        themePicker.SelectionChanged += (_, _) =>
+        {
+            if (themePicker.SelectedValue is not string mode || mode == settings.ThemeMode) return;
+            var previous = settings.ThemeMode;
+            settings.ThemeMode = mode;
+            try { Storage.Save(settings); }
+            catch (Exception ex)
+            {
+                settings.ThemeMode = previous;
+                themePicker.SelectedValue = previous;
+                MessageBox.Show(settingsWindow, ex.Message, "主题保存失败");
+                return;
+            }
+            WindowTheme.SetMode(mode);
+        };
+        DockPanel.SetDock(themePicker, Dock.Right);
+        themeRow.Children.Add(themePicker);
+        var themeLabel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        themeLabel.Children.Add(new TextBlock { Text = "主题模式", Margin = new Thickness(0) });
+        themeLabel.Children.Add(new TextBlock { Text = "切换后立即生效并自动保存", Foreground = Palette.Muted,
+            FontSize = 12, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap });
+        themeRow.Children.Add(themeLabel);
+        panel.Children.Add(themeRow);
         panel=Section("网络代理");
         var proxyEditor = new ProxySettingsEditor(settings);
         panel.Children.Add(proxyEditor);
@@ -305,7 +368,7 @@ public sealed class MainWindow : Window
         panel.Children.Clear();
         var aboutCard=new Border
         {
-            Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(37,40,44)),
+            Background=Palette.Card,
             CornerRadius=new CornerRadius(16),
             MinHeight=250,
             Margin=new Thickness(0,4,0,10),
@@ -316,9 +379,9 @@ public sealed class MainWindow : Window
         logoBitmap.BeginInit(); logoBitmap.UriSource=new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico",UriKind.Absolute); logoBitmap.CacheOption=BitmapCacheOption.OnLoad; logoBitmap.EndInit(); logoBitmap.Freeze();
         var brandMark=new Image { Source=logoBitmap, Width=88, Height=88, Stretch=System.Windows.Media.Stretch.Uniform, Margin=new Thickness(0,0,0,14) };
         aboutContent.Children.Add(brandMark);
-        aboutContent.Children.Add(new TextBlock { Text="VOFELO", FontSize=25, FontWeight=FontWeights.Bold, Foreground=System.Windows.Media.Brushes.White, HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,8) });
-        aboutContent.Children.Add(new TextBlock { Text="Capture. Recognize. Translate.", FontSize=15, Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(188,195,205)), HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,10) });
-        aboutContent.Children.Add(new TextBlock { Text="6 letters · vo-FEH-lo", FontSize=13, Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(188,195,205)), HorizontalAlignment=HorizontalAlignment.Center });
+        aboutContent.Children.Add(new TextBlock { Text="VOFELO", FontSize=25, FontWeight=FontWeights.Bold, Foreground=Palette.Text, HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,8) });
+        aboutContent.Children.Add(new TextBlock { Text="Capture. Recognize. Translate.", FontSize=15, Foreground=Palette.Muted, HorizontalAlignment=HorizontalAlignment.Center, Margin=new Thickness(0,0,0,10) });
+        aboutContent.Children.Add(new TextBlock { Text="6 letters · vo-FEH-lo", FontSize=13, Foreground=Palette.Muted, HorizontalAlignment=HorizontalAlignment.Center });
         aboutCard.Child=aboutContent;
         panel.Children.Add(aboutCard);
         var licenseBar=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center };
@@ -328,14 +391,15 @@ public sealed class MainWindow : Window
         foreach(var name in new[] { "快捷键", "外接服务", "常规设置", "关于应用" })navigation.Items.Add(sections.Single(item=>(string)item.Tag==name));
         navigation.SelectedIndex=0;
         var settingsStatus=new TextBlock();
-        var layout=new DockPanel(); var saveBar=new StackPanel { Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right }; DockPanel.SetDock(saveBar,Dock.Bottom); layout.Children.Add(saveBar); saveBar.Children.Add(settingsStatus); layout.Children.Add(navigation);
+        var layout=new DockPanel(); var saveBar=new StackPanel { Margin=new Thickness(12,4,20,12), Orientation=Orientation.Horizontal, HorizontalAlignment=HorizontalAlignment.Right }; DockPanel.SetDock(saveBar,Dock.Bottom); layout.Children.Add(saveBar); saveBar.Children.Add(settingsStatus); layout.Children.Add(navigation);
         shortcutsBar.SetBinding(VisibilityProperty,new System.Windows.Data.Binding(nameof(TabItem.IsSelected)) {
             Source=sections.Single(item=>(string)item.Tag=="快捷键"),
             Converter=new BooleanToVisibilityConverter()
         });
-        AddButton(saveBar,"保存全部配置",()=>
+        var saveButton=AddButton(saveBar,"保存全部配置",()=>
         {
             var updated=new Settings { CaptureHotkey=captureKey.Text.Trim(),TranslateHotkey=translateKey.Text.Trim(),OcrHotkey=ocrHotkey.Text.Trim(),HistoryEnabled=historyToggle.IsChecked==true };
+            updated.ThemeMode = settings.ThemeMode;
             proxyEditor.Apply(updated, settings);
             updated.LegacyAnki = settings.LegacyAnki;
             updated.ShortcutEnabled=shortcutToggles.ToDictionary(pair=>pair.Key,pair=>pair.Value.IsChecked==true);
@@ -345,9 +409,11 @@ public sealed class MainWindow : Window
             bool previousStartup=Startup.IsEnabled();
             Startup.SetEnabled(startupToggle.IsChecked==true);
             try { Storage.Save(updated); } catch { Startup.SetEnabled(previousStartup); throw; }
-            settings=updated; if(!settings.HistoryEnabled) { history.Clear(); historyList.ItemsSource=null; } RegisterKeys(); status.Text=hotkeyErrors.Count==0?"设置已保存":"设置已保存，部分快捷键异常"; settingsStatus.Text=status.Text; settingsStatus.Foreground=hotkeyErrors.Count==0?System.Windows.Media.Brushes.LightGreen:System.Windows.Media.Brushes.Salmon;
+            settings=updated; if(!settings.HistoryEnabled) { history.Clear(); historyList.ItemsSource=null; } RegisterKeys(); status.Text=hotkeyErrors.Count==0?"设置已保存":"设置已保存，部分快捷键异常"; settingsStatus.Text=status.Text; settingsStatus.Foreground=hotkeyErrors.Count==0?Palette.Success:Palette.Danger;
         });
         navigation.SelectionChanged+=(_,_)=>saveBar.Visibility=servicesTab.IsSelected?Visibility.Collapsed:Visibility.Visible;
-        settingsWindow.Content=layout; settingsWindow.Show();
+        saveButton.Style=(Style)Application.Current.FindResource("PrimaryButton");
+        settingsWindow.Content=layout;
+        return settingsWindow;
     }
 }

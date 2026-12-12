@@ -38,10 +38,12 @@ public partial class App : Application
             if(VOFELO.Startup.IsEnabled())VOFELO.Startup.SetEnabled(true);
             using var iconStream=GetResourceStream(new Uri("/VOFELO;component/Assets/AppIcon.ico",UriKind.Relative)).Stream;
             using var originalIcon=new System.Drawing.Icon(iconStream);trayIcon=(System.Drawing.Icon)originalIcon.Clone();
-            var window = new MainWindow(); MainWindow = window;
+            var menu = new Forms.ContextMenuStrip();
+            var settings = Storage.Load();
+            WindowTheme.Start(menu, settings.ThemeMode);
+            var window = new MainWindow(settings); MainWindow = window;
             tray = new Forms.NotifyIcon { Text = "VOFELO", Icon = trayIcon, Visible = true };
             tray.DoubleClick += (_, _) => window.OpenSettings();
-            var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("打开", null, (_, _) => window.OpenSettings());
             menu.Items.Add("配置", null, (_, _) => window.OpenSettings());
             menu.Items.Add("截图", null, (_, _) => window.Capture());
@@ -55,6 +57,7 @@ public partial class App : Application
     }
     protected override void OnExit(ExitEventArgs e)
     {
+        WindowTheme.Stop();
         activationTimer?.Stop(); tray?.Dispose(); trayIcon?.Dispose(); activate?.Dispose(); mutex?.Dispose(); base.OnExit(e);
     }
 }

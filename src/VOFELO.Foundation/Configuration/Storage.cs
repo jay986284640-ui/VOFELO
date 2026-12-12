@@ -17,6 +17,12 @@ public sealed class Settings
     public string ProxyUsername { get; set; } = "";
     public string ProtectedProxyPassword { get; set; } = "";
     public bool HistoryEnabled { get; set; } = true;
+    private string themeMode = "System";
+    public string ThemeMode
+    {
+        get => themeMode;
+        set => themeMode = value is "Light" or "Dark" ? value : "System";
+    }
     private int delaySeconds=3;
     public int DelayedCaptureSeconds { get=>delaySeconds; set=>delaySeconds=value is 3 or 5 or 10 ? value : 3; }
     public Dictionary<string,bool> ShortcutEnabled { get; set; } = new() { ["区域截图"]=true,["选中文字翻译"]=true,["截图 OCR"]=true,["延时截图"]=true };

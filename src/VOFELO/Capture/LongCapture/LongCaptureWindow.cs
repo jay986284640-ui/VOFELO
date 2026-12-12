@@ -58,6 +58,7 @@ internal sealed class LongCaptureWindow : Window
         var panelBounds = new Rectangle(Math.Clamp(x,work.Left,work.Right-w), Math.Clamp(y,work.Top,work.Bottom-h), w,h);
 
         Title = "长截图";
+        if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         Topmost = true;
@@ -170,7 +171,7 @@ internal sealed class LongCaptureWindow : Window
     {
         if(value)StopAutomatic();
         paused=value;
-        pause.Background=value?Brushes.DarkSlateGray:SystemColors.ControlBrush;
+        pause.Background=value?Palette.Selected:Palette.Field;
         Refresh();
     }
 

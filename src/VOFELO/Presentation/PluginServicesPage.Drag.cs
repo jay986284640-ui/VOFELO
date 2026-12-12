@@ -45,7 +45,7 @@ internal sealed partial class PluginServicesPage
 
             Focus();
             int index = rows.Children.IndexOf(row);
-            placeholder = new Border { Height = row.ActualHeight, Margin = row.Margin, Background = Gray(48), CornerRadius = row.CornerRadius };
+            placeholder = new Border { Height = row.ActualHeight, Margin = row.Margin, Background = Palette.Selected, CornerRadius = row.CornerRadius };
             row.Width = row.ActualWidth;
             row.Height = row.ActualHeight;
             row.Margin = new Thickness(0);

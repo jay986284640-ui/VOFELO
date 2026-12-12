@@ -71,7 +71,7 @@ internal sealed class TranslationWindow : Window
         FontSize = 14,
         Style = (Style)Application.Current.FindResource("LanguageComboBox")
     };
-    private readonly StackPanel cards=new();
+    private readonly StackPanel cards=new() { VerticalAlignment=VerticalAlignment.Top };
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,4,8,4)};
     private CancellationTokenSource? request;
     private long requestVersion;
@@ -90,11 +90,13 @@ internal sealed class TranslationWindow : Window
         TextOptions.SetTextFormattingMode(source, TextFormattingMode.Ideal);
         System.Windows.Documents.Typography.SetKerning(source, true);
         from.ItemTemplate=LanguageOptionTemplate();to.ItemTemplate=LanguageOptionTemplate();
-        Title="VOFELO 翻译";Width=410;Height=790;MinWidth=380;MinHeight=480;ResizeMode=ResizeMode.CanResizeWithGrip;WindowStyle=WindowStyle.None;
+        if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
+        Title="VOFELO 翻译";Width=410;Height=400;MinWidth=360;MinHeight=360;ResizeMode=ResizeMode.CanResizeWithGrip;WindowStyle=WindowStyle.None;
+        SizeChanged+=(_,e)=>source.MaxHeight=Math.Clamp(e.NewSize.Height*0.28,96,220);
         WindowChrome.SetWindowChrome(this,new WindowChrome {CaptionHeight=36,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),UseAeroCaptionButtons=false});
         var root=new DockPanel {Margin=new Thickness(8)};Content=root;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
-        var toolbar=new Grid {Height=36,Margin=new Thickness(-8,-8,-8,10),Background=Brush("#202020")};
+        var toolbar=new Grid {Height=36,Margin=new Thickness(-8,-8,-8,10),Background=Palette.Canvas};
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46)});
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
@@ -103,11 +105,11 @@ internal sealed class TranslationWindow : Window
         Grid.SetColumn(windowButtons,2);toolbar.Children.Add(windowButtons);
         Button CaptionButton(StackPanel parent,string title,string path,Action action,bool close=false)
         {
-            var shape=new Path {Data=Geometry.Parse(path),Stroke=Brushes.LightGray,StrokeThickness=1.2,Width=10,Height=10,Stretch=Stretch.Uniform};
+            var shape=new Path {Data=Geometry.Parse(path),Stroke=Palette.Muted,StrokeThickness=1.2,Width=10,Height=10,Stretch=Stretch.Uniform};
             var template=new ControlTemplate(typeof(Button));var frame=new FrameworkElementFactory(typeof(Border));frame.Name="Frame";
             frame.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background") {RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
             var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(VerticalAlignmentProperty,VerticalAlignment.Center);frame.AppendChild(presenter);template.VisualTree=frame;
-            var hover=new Trigger {Property=IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,Brush(close?"#C42B1C":"#383838"),"Frame"));template.Triggers.Add(hover);
+            var hover=new Trigger {Property=IsMouseOverProperty,Value=true};hover.Setters.Add(new Setter(Border.BackgroundProperty,close?Palette.Selected:Palette.Hover,"Frame"));template.Triggers.Add(hover);
             var style=new Style(typeof(Button));style.Setters.Add(new Setter(Control.TemplateProperty,template));
             var button=new Button {Content=shape,ToolTip=title,Width=46,Height=36,Padding=new Thickness(0),Margin=new Thickness(0),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Focusable=false,Style=style};
             System.Windows.Automation.AutomationProperties.SetName(button,title);
@@ -115,12 +117,12 @@ internal sealed class TranslationWindow : Window
         }
         var pin=CaptionButton(leftButton,"置顶窗口","M5 1 L5 6 L2 9 L8 9 L5 6 M5 9 L5 13",()=>{});
         pin.Content=Icons.Glyph("pin",16);
-        pin.Foreground = Brushes.LightGray;
+        pin.Foreground = Palette.Muted;
         pin.Click += (_, _) =>
         {
             Topmost = !Topmost;
-            pin.Background = Topmost ? Brush("#235158") : Brushes.Transparent;
-            pin.Foreground = Topmost ? Brush("#43C8DF") : Brushes.LightGray;
+            pin.Background = Topmost ? Palette.Selected : Brushes.Transparent;
+            pin.Foreground = Topmost ? Palette.Accent : Palette.Muted;
             pin.ToolTip = Topmost ? "已置顶，点击取消置顶" : "置顶窗口";
         };
         Deactivated += (_, _) =>
@@ -135,8 +137,8 @@ internal sealed class TranslationWindow : Window
         var title=new ContentControl {Content=titleContent,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
         Grid.SetColumn(title,0);Grid.SetColumnSpan(title,3);toolbar.Children.Add(title);
         top.Children.Add(toolbar);
-        var topCard=new Border {Background=Brush("#292929"),BorderBrush=Brush("#4A4A4A"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)};
-        var original=new StackPanel {Background=Brush("#303030"),Margin=new Thickness(1),ClipToBounds=true};
+        var topCard=new Border {Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,8)};
+        var original=new StackPanel {Background=Brushes.Transparent,Margin=new Thickness(1),ClipToBounds=true};
         topCard.Child=original;top.Children.Add(topCard);
         source.PreviewKeyDown+=(_,e)=>
         {
@@ -145,7 +147,7 @@ internal sealed class TranslationWindow : Window
             _=Dispatcher.BeginInvoke(new Action(async ()=>await Translate()));
         };
         original.Children.Add(source);
-        var sourceActions=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(8,3,8,8),Background=Brush("#303030")};
+        var sourceActions=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(8,3,8,8),Background=Palette.Card};
         var speak=IconButton("朗读原文","speaker_2");speak.Click+=(_,_)=>Speak(source.Text);
         var copy=IconButton("复制原文","copy");copy.Click+=(_,_)=>{if(source.Text.Length>0)Clipboard.SetText(source.Text);};
         var collect=IconButton("添加到单词本","grid");
@@ -154,7 +156,7 @@ internal sealed class TranslationWindow : Window
         collect.Click += async (_, _) => await AddToCollection(source.Text, source.SelectedText, source.Text == translatedSource ? firstTranslation : null);
         sourceActions.Children.Add(speak);sourceActions.Children.Add(copy);sourceActions.Children.Add(collect);
         original.Children.Add(sourceActions);
-        var languages = new Grid { Background = Brush("#303030"), Margin = new Thickness(0,0,0,8), MinHeight = 42 };
+        var languages = new Grid { Background = Palette.Card, Margin = new Thickness(0,0,0,8), MinHeight = 42 };
         languages.ColumnDefinitions.Add(new ColumnDefinition());
         languages.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         languages.ColumnDefinitions.Add(new ColumnDefinition());
@@ -176,10 +178,11 @@ internal sealed class TranslationWindow : Window
             to.SelectedValue = sourceLanguage;
         };
         Grid.SetColumn(to,2);languages.Children.Add(to);
-        top.Children.Add(new Border {Background=Brush("#303030"),BorderBrush=Brush("#4A4A4A"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(5),Margin=new Thickness(0,0,0,8),Child=languages});
+        top.Children.Add(new Border {Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(5),Margin=new Thickness(0,0,0,8),Child=languages});
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
         DockPanel.SetDock(collectionStatus,Dock.Bottom);root.Children.Add(collectionStatus);
         root.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        placement = new TranslationPlacement(this, top, status, collectionStatus, cards);
         Closed+=(_,_)=>{requestVersion++;request?.Cancel();if(!dismissedOnDeactivation)speech.Stop();};
     }
 
@@ -190,15 +193,15 @@ internal sealed class TranslationWindow : Window
         Close();
     }
 
-    private static SolidColorBrush Brush(string color)=>(SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
+
     private static Button IconButton(string title,string icon)
     {
         var button=Icons.Button(title,true);
         button.Content=Icons.Glyph(icon,17);
         button.Padding=new Thickness(7);
         button.Margin=new Thickness(4);
-        button.Background=Brush("#373737");
-        button.BorderBrush=Brush("#505050");
+        button.Background=Palette.Field;
+        button.BorderBrush=Palette.Line;
         return button;
     }
     private static DataTemplate LanguageOptionTemplate()
@@ -208,11 +211,13 @@ internal sealed class TranslationWindow : Window
         text.SetValue(TextBlock.FontSizeProperty,14d);
         return new DataTemplate {VisualTree=text};
     }
+    private readonly TranslationPlacement placement;
+
     internal void ShowForText(string text, System.Drawing.Rectangle anchor)
     {
         requestVersion++;
         request?.Cancel();source.Text=text;WindowState=WindowState.Normal;
-        TranslationPlacement.Move(this, anchor);
+        placement.Move(anchor);
         Show();Activate();
         if(string.IsNullOrWhiteSpace(text)){source.Focus();source.CaretIndex=source.Text.Length;}
         else _=Translate();
@@ -261,14 +266,14 @@ internal sealed class TranslationWindow : Window
         var calls=new List<(PluginInstance Plugin,TextBox Result)>();
         foreach(var plugin in enabled)
         {
-            var card=new Border {Background=Brush("#292929"),BorderBrush=Brush("#4A4A4A"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,8)};
+            var card=new Border {Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Margin=new Thickness(0,0,0,8)};
             var panel=new DockPanel();card.Child=panel;
-            var body=new StackPanel { Margin=new Thickness(1),Background=Brush("#303030") };
+            var body=new StackPanel { Margin=new Thickness(1),Background=Brushes.Transparent };
             var headingContent=new Grid();headingContent.ColumnDefinitions.Add(new ColumnDefinition());headingContent.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
             var heading=new TextBlock {Text=plugin.Name,FontWeight=FontWeights.SemiBold,FontSize=14,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0),TextTrimming=TextTrimming.CharacterEllipsis};headingContent.Children.Add(heading);
             var inward = Geometry.Parse("M8,0 V6 M4,2 L8,6 L12,2 M8,18 V12 M4,16 L8,12 L12,16");
             var outward = Geometry.Parse("M8,7 V0 M4,4 L8,0 L12,4 M8,11 V18 M4,14 L8,18 L12,14");
-            var chevron = new Path { Data = inward, Stroke = Brushes.LightGray, StrokeThickness = 1.6,
+            var chevron = new Path { Data = inward, Stroke = Palette.Muted, StrokeThickness = 1.6,
                 Width = 16, Height = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8,0,0,0) };
             Grid.SetColumn(chevron,1);headingContent.Children.Add(chevron);
             var toggle = new Button { Content = headingContent, Margin = new Thickness(0), ToolTip = "收起译文",
@@ -282,7 +287,7 @@ internal sealed class TranslationWindow : Window
                 toggle.Tag = collapse ? "collapsed" : null;
             };
             DockPanel.SetDock(toggle,Dock.Top);panel.Children.Add(toggle);
-            var content=new StackPanel {Background=Brush("#303030")};
+            var content=new StackPanel {Background=Brushes.Transparent};
             var result=new TextBox {Text="翻译中…",IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
                 FontSize=20,Margin=new Thickness(5,7,5,7),Padding=new Thickness(0),
                 BorderThickness=new Thickness(0),Background=Brushes.Transparent,

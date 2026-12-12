@@ -110,26 +110,29 @@ internal static class PluginChecks
             dc.DrawText(label,new Point(12,15));
         }
         var sample=new RenderTargetBitmap(720,110,96,96,PixelFormats.Pbgra32);sample.Render(drawing);sample.Freeze();
-        var type=typeof(MainWindow).Assembly.GetType("VOFELO.OcrWindow")!;
-        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
-        var window=(Window)Activator.CreateInstance(type,flags,null,new object[]{sample,(Func<Settings>)(()=>new Settings()),
-            catalog,(Action)(()=>{}),(Action<string>)(_=>{})},null)!;
-        var result=(TextBox)type.GetField("text",flags)!.GetValue(window)!;
-        var status=(TextBlock)type.GetField("status",flags)!.GetValue(window)!;
+        var window = new OcrWindow(() => new Settings(), catalog, _ => {});
         try
         {
-            window.Show();
-            var loop=new System.Windows.Threading.DispatcherFrame();
-            var watch=System.Diagnostics.Stopwatch.StartNew();
-            var timer=new System.Windows.Threading.DispatcherTimer {Interval=TimeSpan.FromMilliseconds(100)};
-            timer.Tick+=(_,_)=>{
-                if(result.Text.Length>0 || status.Text.Contains("失败") || watch.Elapsed.TotalSeconds>100)
-                {timer.Stop();loop.Continue=false;}
-            };
-            timer.Start();System.Windows.Threading.Dispatcher.PushFrame(loop);
-            if(!result.Text.Contains("2026") || !result.Text.Contains("文字识别"))throw new Exception("Paddle result: "+result.Text+" "+status.Text);
-            Console.WriteLine("PASS first-run OCR window with bundled Paddle: "+result.Text);
+            var monitor = System.Windows.Forms.Screen.FromPoint(CaptureWindow.PhysicalCursorPosition);
+            WaitForOcr(window.Dispatcher.Invoke(() => window.ShowImageAsync(sample, monitor),
+                System.Windows.Threading.DispatcherPriority.Normal));
+            var result = window.CombinedResults();
+            if(!result.Contains("2026") || !result.Contains("文字识别"))throw new Exception("Paddle result: "+result);
+            Console.WriteLine("PASS first-run OCR window with bundled Paddle: "+result);
         }
         finally {window.Close();}
+    }
+
+    internal static void WaitForOcr(System.Threading.Tasks.Task task)
+    {
+        var loop = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(100) };
+        timer.Tick += (_, _) => loop.Continue = false;
+        task.GetAwaiter().OnCompleted(() => loop.Continue = false);
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(loop);
+        timer.Stop();
+        if (!task.IsCompleted) throw new TimeoutException("OCR did not complete");
+        task.GetAwaiter().GetResult();
     }
 }

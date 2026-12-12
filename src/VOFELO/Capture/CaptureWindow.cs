@@ -199,7 +199,7 @@ public sealed class CaptureWindow : Window
             editor.InlineLongScreenshotButton.Visibility=live?Visibility.Visible:Visibility.Collapsed;
             editor.InlineRecordButton.Visibility=editor.InlineLongScreenshotButton.Visibility;
             var dots=new System.Windows.Controls.Primitives.UniformGrid { Rows=3,Columns=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
-            for(int i=0;i<6;i++)dots.Children.Add(new Ellipse { Width=3,Height=3,Margin=new Thickness(1.5),Fill=Brushes.Silver });
+            for(int i=0;i<6;i++)dots.Children.Add(new Ellipse { Width=3,Height=3,Margin=new Thickness(1.5),Fill=Palette.Grip });
             var grip=new Border { Child=dots,Width=24,Background=Brushes.Transparent,Cursor=Cursors.SizeAll,ToolTip="拖动截图操作栏" };
             System.Windows.Automation.AutomationProperties.SetName(grip,"拖动截图操作栏");
             ((Panel)editor.InlineBar.Children[0]).Children.Insert(0,grip);

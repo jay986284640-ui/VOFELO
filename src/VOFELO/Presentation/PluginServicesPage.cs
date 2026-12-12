@@ -24,7 +24,7 @@ internal sealed partial class PluginServicesPage : DockPanel
     private readonly Canvas dragOverlayCanvas=new() {IsHitTestVisible=false,ClipToBounds=false};
     private string kind="translate";
     private Window Owner=>Window.GetWindow(this);
-    private static SolidColorBrush Gray(byte value)=>new(Color.FromRgb(value,value,value));
+
 
     internal PluginServicesPage(PluginCatalog catalog, Func<Settings> currentSettings)
     {
@@ -40,7 +40,7 @@ internal sealed partial class PluginServicesPage : DockPanel
         }
         var card=new DockPanel {Margin=new Thickness(12)};
         var body=new Grid();
-        body.Children.Add(new Border {Background=Gray(42),CornerRadius=new CornerRadius(10),Child=card});
+        body.Children.Add(new Border {Background=Palette.Card,CornerRadius=new CornerRadius(10),Child=card});
         Panel.SetZIndex(dragOverlayCanvas,1);body.Children.Add(dragOverlayCanvas);Children.Add(body);
         var add=Icons.Button("添加插件");add.Content=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,
             Children={Icons.Glyph("plug_connected",18),new TextBlock {Text="添加插件",Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center}}};
@@ -93,7 +93,7 @@ internal sealed partial class PluginServicesPage : DockPanel
     private void AddRow(PluginInstance? item,string label)
     {
         var row=new DockPanel {LastChildFill=true,Margin=new Thickness(9,4,9,4)};
-        var rowCard=new Border {Child=row,Tag=item,Background=Gray(51),CornerRadius=new CornerRadius(6),MinHeight=52,Margin=new Thickness(0,0,0,7)};
+        var rowCard=new Border {Child=row,Tag=item,Background=Palette.Field,CornerRadius=new CornerRadius(6),MinHeight=52,Margin=new Thickness(0,0,0,7)};
         rows.Children.Add(rowCard);
         var actions=new StackPanel {Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         SetDock(actions,Dock.Right);row.Children.Add(actions);
@@ -105,8 +105,8 @@ internal sealed partial class PluginServicesPage : DockPanel
         }
         if(item!=null)
         {
-            var toggle=new Button {Content=new Border {Width=32,Height=18,CornerRadius=new CornerRadius(9),Background=item.Enabled?Brushes.Teal:Gray(79),
-                Child=new Border {Width=12,Height=12,Margin=new Thickness(3),CornerRadius=new CornerRadius(6),Background=Brushes.White,
+            var toggle=new Button {Content=new Border {Width=32,Height=18,CornerRadius=new CornerRadius(9),Background=item.Enabled?Palette.Accent:Palette.Grip,
+                Child=new Border {Width=12,Height=12,Margin=new Thickness(3),CornerRadius=new CornerRadius(6),Background=item.Enabled?Palette.OnAccent:Palette.Card,
                     HorizontalAlignment=item.Enabled?HorizontalAlignment.Right:HorizontalAlignment.Left}},ToolTip=item.Enabled?"禁用":"启用",
                 Padding=new Thickness(2),Margin=new Thickness(2)};
             AutomationProperties.SetName(toggle,(item.Enabled?"禁用 ":"启用 ")+label);
@@ -136,7 +136,7 @@ internal sealed partial class PluginServicesPage : DockPanel
             catalog.Services.Remove(item);catalog.Save();
         });
         var glyph=new ContentControl {Content=Icons.Glyph(kind switch {"tts"=>"speaker_2","translate"=>"translate","collection"=>"grid",_=>"scan_text"},19),
-            Foreground=Brushes.Turquoise,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,7,0)};
+            Foreground=Palette.AccentText,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,7,0)};
         row.Children.Add(glyph);
         row.Children.Add(new TextBlock {Text=label,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=label,VerticalAlignment=VerticalAlignment.Center,
             FontWeight=FontWeights.SemiBold,Opacity=item?.Enabled==false?0.55:1});
@@ -157,13 +157,15 @@ internal sealed partial class PluginServicesPage : DockPanel
         if(file.ShowDialog(Owner)!=true)return;
         SelectCategory(catalog.Install(file.FileName).Kind);
     }
-    private void Edit(PluginInstance item)
+    private void Edit(PluginInstance item) => CreatePluginDialog(item).ShowDialog();
+
+    internal Window CreatePluginDialog(PluginInstance item)
     {
         string heading="配置插件 · "+item.Name;
         var dialog=new Window {Title=heading,Owner=Owner,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=620,Height=600,MinWidth=540,MinHeight=440,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false};
-        var shell=new Border {Background=new SolidColorBrush(Color.FromRgb(32,32,32)),BorderBrush=new SolidColorBrush(Color.FromRgb(73,73,73)),
+        var shell=new Border {Background=Palette.Canvas,BorderBrush=Palette.Line,
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(10)};
         dialog.Content=shell;
         var layout=new Grid();layout.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
@@ -181,9 +183,14 @@ internal sealed partial class PluginServicesPage : DockPanel
         fields.Children.Add(new TextBlock {Text="常规设置",FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         pluginFields.Children.Add(new TextBlock {Text="插件配置",FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
         pluginFields.Children.Add(new TextBlock {Text="配置项由插件声明，保存后会加密存储，并在运行时传给插件。",TextWrapping=TextWrapping.Wrap,Opacity=0.7,Margin=new Thickness(0,0,0,10)});
-        contentLayout.Children.Add(new Border { Background=Gray(42),BorderBrush=Gray(58),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Margin=new Thickness(0,0,0,8),Child=fields });
-        contentLayout.Children.Add(new Border { Background=Gray(42),BorderBrush=Gray(58),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Child=pluginFields });
-        Grid.SetRow(contentLayout,1);layout.Children.Add(contentLayout);
+        contentLayout.Children.Add(new Border { Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Margin=new Thickness(0,0,0,8),Child=fields });
+        contentLayout.Children.Add(new Border { Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Child=pluginFields });
+        var viewport = new ScrollViewer
+        {
+            Content = contentLayout, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+        Grid.SetRow(viewport,1);layout.Children.Add(viewport);
         var footer=new DockPanel {LastChildFill=false,Margin=new Thickness(4,8,4,2)};
         var local=new CheckBox {Content="禁止此插件发起网络请求",IsChecked=item.LocalOnly,Height=32,Padding=new Thickness(0),VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
         SetDock(local,Dock.Left);footer.Children.Add(local);
@@ -195,26 +202,37 @@ internal sealed partial class PluginServicesPage : DockPanel
         SetDock(footerButtons,Dock.Right);footer.Children.Add(footerButtons);
         Grid.SetRow(footer,2);layout.Children.Add(footer);
         dialog.KeyDown+=(_,e)=>{if(e.Key==Key.Escape){dialog.DialogResult=false;e.Handled=true;}};
-        Func<string> Field(string title,string value,bool secret=false,bool multiline=false)
+        void AddField(string title, Control input)
         {
-            var label=new TextBlock {Text=title,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,4,12,4)};
-            Control input;
-            Func<string> read;
-            if(secret){var box=new PasswordBox {Password=value,Margin=multiline?new Thickness(0,0,0,8):new Thickness(0),Height=multiline?68:36,VerticalContentAlignment=VerticalAlignment.Center};input=box;read=()=>box.Password;}
-            else {var text=new TextBox {Text=value,AcceptsReturn=multiline,TextWrapping=TextWrapping.Wrap,Margin=multiline?new Thickness(0,0,0,8):new Thickness(0),Height=multiline?68:36,VerticalContentAlignment=VerticalAlignment.Center};input=text;read=()=>text.Text;}
-            if(multiline)
+            var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.Children.Add(new TextBlock
             {
-                fields.Children.Add(label);
-                fields.Children.Add(input);
-            }
-            else
+                Text = title, TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 12, 4)
+            });
+            input.MinHeight = 38;
+            input.Margin = new Thickness(0);
+            input.Padding = new Thickness(10, 5, input is ComboBox ? 30 : 10, 5);
+            input.VerticalAlignment = VerticalAlignment.Center;
+            input.VerticalContentAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(input, 1);
+            row.Children.Add(input);
+            fields.Children.Add(row);
+        }
+        Func<string> Field(string title,string value,bool secret=false)
+        {
+            if (secret)
             {
-                var row=new Grid {Height=42};
-                row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(160)});
-                row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
-                row.Children.Add(label);Grid.SetColumn(input,1);row.Children.Add(input);fields.Children.Add(row);
+                var password = new PasswordBox { Password = value };
+                AddField(title, password);
+                return () => password.Password;
             }
-            return read;
+            var text = new TextBox { Text = value, TextWrapping = TextWrapping.Wrap,
+                MaxLines = 4, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            AddField(title, text);
+            return () => text.Text;
         }
         var package=item.Package();
         Dictionary<string,string> config;
@@ -241,22 +259,17 @@ internal sealed partial class PluginServicesPage : DockPanel
                     foreach(var pair in values)draft[pair.Key]=pair.Value();
                     return (draft, local.IsChecked==true);
                 });
-                var row=new DockPanel {Margin=new Thickness(0,2,0,2)};
-                row.Children.Add(new TextBlock {Text=display,Width=148,VerticalAlignment=VerticalAlignment.Center});
-                row.Children.Add(picker);fields.Children.Add(row);
+                picker.ContentTemplate=(DataTemplate)FindResource("PluginChoiceText");
+                AddField(display, picker);
                 values[field.Key]=()=>(string)picker.Tag;
             }
             else if(string.Equals(field.Type,"select",StringComparison.OrdinalIgnoreCase) && field.Options!=null)
             {
                 var choices=field.Options.Select(option=>new KeyValuePair<string,string>(option.Key,
                     option.Value.ValueKind==JsonValueKind.String?option.Value.GetString()??option.Key:option.Value.ToString())).ToList();
-                var picker=new ComboBox {ItemsSource=choices,DisplayMemberPath="Value",SelectedValuePath="Key",SelectedValue=value,Height=52,Margin=new Thickness(0),Padding=new Thickness(4,0,30,0),VerticalContentAlignment=VerticalAlignment.Center};
+                var picker=new ComboBox {ItemsSource=choices,ItemTemplate=(DataTemplate)FindResource("PluginOptionText"),SelectedValuePath="Key",SelectedValue=value};
                 if(picker.SelectedIndex<0 && choices.Count>0)picker.SelectedIndex=0;
-                var row=new Grid {Height=54};
-                row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(160)});
-                row.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(1,GridUnitType.Star)});
-                row.Children.Add(new TextBlock {Text=display,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,4,12,4)});
-                Grid.SetColumn(picker,1);row.Children.Add(picker);fields.Children.Add(row);
+                AddField(display, picker);
                 values[field.Key]=()=>picker.SelectedValue as string??"";
             }
             else
@@ -271,7 +284,8 @@ internal sealed partial class PluginServicesPage : DockPanel
             foreach(var value in values)config[value.Key]=value.Value();
             item.ProtectedConfig=WindowsSecrets.Protect(JsonSerializer.Serialize(config));
             item.Name=string.IsNullOrWhiteSpace(name())?package.Display:name().Trim();item.LocalOnly=local.IsChecked==true;catalog.Save();};
-        dialog.ShowDialog();
+        WindowLayout.Track(dialog);
+        return dialog;
     }
 
 }
