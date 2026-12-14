@@ -83,7 +83,7 @@ jobs:
   desktop-scenarios:
     needs: checks
     runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -101,7 +101,7 @@ jobs:
   desktop:
     needs: package
     runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

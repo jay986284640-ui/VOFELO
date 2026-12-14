@@ -49,6 +49,7 @@ internal static class Program
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
         app.Resources.Add("DropdownMenuItem",new Style(typeof(MenuItem)));
         app.Resources.Add("WarningButton",new Style(typeof(Button)));
+        app.Resources.Add("PrimaryButton",new Style(typeof(Button)));
         app.Resources.Add("CompactDelayText",new DataTemplate());
         Storage.Root=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString());
         System.Threading.SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(app.Dispatcher));

@@ -35,6 +35,7 @@ internal static class PluginDragCheck
         textStyle.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White));
         app.Resources.Add(typeof(TextBlock), textStyle);
         app.Resources.Add("WarningButton", new Style(typeof(Button)));
+        app.Resources.Add("PrimaryButton", new Style(typeof(Button)));
         app.Resources.Add("CompactDelayText", new DataTemplate());
         var temp = Directory.CreateTempSubdirectory();
         Storage.Root = temp.FullName;

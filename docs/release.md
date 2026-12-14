@@ -17,6 +17,8 @@
 
 通用桌面测试（`desktop-scenarios`）与打包并行，打包完成后由 `desktop` 逐个验证三个 ZIP。两组都通过才会发布。每个交互任务需要独占一个 Windows 桌面，同一桌面只配置一个 runner。
 
+两个桌面任务各限时 60 分钟。通用场景每个测试进程限时 120 秒，发行包每个测试进程限时 300 秒。超时会尝试保存截图、终止该次测试进程树并继续下一项。失败仍会阻止发布。在 Actions 运行页面的 Artifacts 中下载 `desktop-scenario-diagnostics`（通用场景）或 `desktop-diagnostics`（发行包），先查看 `Desktop/summary.json`，再按用例名称查找日志和截图。
+
 ## 本地重跑
 
 ```powershell

@@ -61,6 +61,39 @@ function Run-Logged([string]$Log, [string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "dotnet exited with $LASTEXITCODE. See $Log." }
 }
 
+function Invoke-DesktopCase([string]$Id, [string[]]$Arguments, [int]$TimeoutSeconds) {
+    $process = [Diagnostics.Process]::new()
+    $process.StartInfo.FileName = (Get-Command dotnet.exe).Source
+    $process.StartInfo.WorkingDirectory = $root
+    $process.StartInfo.UseShellExecute = $false
+    $process.StartInfo.CreateNoWindow = $true
+    $process.StartInfo.RedirectStandardOutput = $true
+    $process.StartInfo.RedirectStandardError = $true
+    # Only DLL paths, switches, temporary directories and edition names are passed here.
+    $process.StartInfo.Arguments = ($Arguments | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $log = Join-Path $report "$Id.log"
+    try {
+        [void]$process.Start()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $timedOut = !$process.WaitForExit($TimeoutSeconds * 1000)
+        if ($timedOut) {
+            Save-FailureScreenshot (Join-Path $report "$Id.png")
+            if (!$process.HasExited) {
+                if ($PSVersionTable.PSVersion.Major -ge 7) { $process.Kill($true) }
+                else { & taskkill.exe /PID $process.Id /T /F | Out-Host }
+            }
+            if (!$process.WaitForExit(5000)) { throw "Could not terminate $Id after timeout" }
+        }
+        $lines = foreach ($stream in @($stdout,$stderr)) {
+            if ($stream.Wait(2000)) { $stream.Result.TrimEnd() }
+        }
+        $lines | Tee-Object -FilePath $log | Out-Host
+        if ($timedOut) { throw "$Id exceeded $TimeoutSeconds seconds. See $log." }
+        if ($process.ExitCode -ne 0) { throw "dotnet exited with $($process.ExitCode). See $log." }
+    } finally { $process.Dispose() }
+}
+
 function Test-Desktop {
     if (-not [Environment]::UserInteractive) { throw 'Desktop unavailable: a signed-in, unlocked Windows session is required.' }
     Add-Type @'
@@ -143,9 +176,10 @@ try {
             } elseif ($arguments) {
                 $run += @($arguments)
             }
-            if ($Suite -eq 'Desktop') { Push-Location $project }
-            try { Run-Logged (Join-Path $report "$id.log") $run }
-            finally { if ($Suite -eq 'Desktop') { Pop-Location } }
+            if ($Suite -eq 'Desktop') {
+                $limit = if ($id -like 'candidate-*') { 300 } else { 120 }
+                Invoke-DesktopCase $id $run $limit
+            } else { Run-Logged (Join-Path $report "$id.log") $run }
         } catch {
             $status = 'failed'
             $message = $_.Exception.Message
@@ -153,7 +187,14 @@ try {
             Write-Host "Reproduce with $repro"
             if ($Suite -eq 'Desktop') { Save-FailureScreenshot (Join-Path $report "$id.png") }
         } finally {
-            if ($unpacked) { $unpacked.Delete($true) }
+            if ($unpacked) {
+                try { $unpacked.Delete($true) }
+                catch {
+                    $status = 'failed'
+                    $message += " Cleanup failed: $($_.Exception.Message)"
+                    Write-Warning $message
+                }
+            }
             Write-Host "$id $status ($($watch.ElapsedMilliseconds) ms)"
             $results.Add([ordered]@{case=$id;status=$status;durationMs=$watch.ElapsedMilliseconds;error=$message;reproduce=$repro})
             ConvertTo-Json -InputObject @($results.ToArray()) -Depth 4 | Set-Content (Join-Path $report 'summary.json')

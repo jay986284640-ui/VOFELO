@@ -61,9 +61,15 @@ internal static class DelayedScrollCheck
             targetWindow.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(ready.Set));
             Dispatcher.Run();
         });
+        thread.IsBackground=true;
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
+        var startup=System.Diagnostics.Stopwatch.StartNew();
         while(!ready.Wait(20))
+        {
+            if(startup.Elapsed.TotalSeconds>15)throw new TimeoutException("Scroll target did not become ready");
             app.Dispatcher.Invoke(()=>{},DispatcherPriority.ApplicationIdle);
+        }
+        Console.WriteLine("Scroll target ready");
         try
         {
             var target=targetWindow.Dispatcher.Invoke(()=>targetWindow.PointToScreen(new Point(310,250)));
@@ -95,6 +101,16 @@ internal static class DelayedScrollCheck
             timer.Tick+=(_,_)=>{
                 var selection=app.Windows.OfType<CaptureWindow>().FirstOrDefault(w=>w.IsVisible);
                 var session=app.Windows.OfType<Window>().FirstOrDefault(w=>w.IsVisible && w.Title=="长截图");
+                // Check before any early return, including waiting for keyboard focus.
+                if(watch.Elapsed.TotalSeconds>18)
+                {
+                    timer.Stop();
+                    Console.WriteLine($"Scroll timeout: stage={stage}, drag={dragStep}, foreground={GetForegroundWindow()}");
+                    session?.Close();
+                    selection?.Close();
+                    loop.Continue=false;
+                    return;
+                }
                 if(stage==0 && selection!=null && FindControl(selection,"截长图模式") is ButtonBase start)
                 {
                     if(!start.IsEnabled)
@@ -133,6 +149,7 @@ internal static class DelayedScrollCheck
                             throw new Exception($"Incorrect regular toolbar drag: {position-gripStart}");
                         Click(start);
                     }
+                    Console.WriteLine("Long capture requested");
                     stage++;
                 }
                 else if(stage==1 && session!=null && FindControl(session,"纵向滚动") is ButtonBase down)
@@ -145,21 +162,27 @@ internal static class DelayedScrollCheck
                     }
                     if(keyboard && watch.ElapsedMilliseconds-shiftedAt<850)return;
                     if(!down.IsEnabled)throw new Exception("Idle page motion disabled vertical scrolling");
-                    Click(down);stage++;
+                    Click(down);stage++;Console.WriteLine("Automatic scrolling requested");
                 }
                 else if(stage==2 && session!=null)
                 {
                     var stitcher=(ScrollStitcher)session.GetType().GetField("stitcher",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(session)!;
                     passed=stitcher.Height>=bounds.Height+96 && scroller.Dispatcher.Invoke(()=>scroller.VerticalOffset)>=96;
                 }
-                if(passed || watch.Elapsed.TotalSeconds>18)
-                { timer.Stop();if(!passed && session!=null)Console.WriteLine($"status {((System.Windows.Controls.DockPanel)session.Content).Children.OfType<System.Windows.Controls.TextBlock>().First().Text}, foreground {GetForegroundWindow()}");session?.Close();selection?.Close();loop.Continue=false; }
+                if(passed)
+                { timer.Stop();session?.Close();selection?.Close();loop.Continue=false; }
             };
             timer.Start();if(keyboard)Press(0x86);else main.Capture(delay:1);
             Dispatcher.PushFrame(loop);
             if(!passed)throw new Exception($"Delayed automatic scroll failed at stage {stage}, offset {scroller.Dispatcher.Invoke(()=>scroller.VerticalOffset)}");
             Console.WriteLine("PASS delayed screenshot to long capture with physical toolbar clicks, scroll viewer movement and stitched growth");
         }
-        finally { targetWindow.Dispatcher.Invoke(targetWindow.Close);thread.Join();Forms.Cursor.Position=previous; }
+        finally
+        {
+            mouse_event(4,0,0,0,UIntPtr.Zero);
+            Forms.Cursor.Position=previous;
+            targetWindow.Dispatcher.InvokeAsync(targetWindow.Close);
+            if(!thread.Join(5000))Console.Error.WriteLine("Scroll target did not close within 5 seconds");
+        }
     }
 }
