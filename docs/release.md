@@ -15,6 +15,8 @@
 
 标准包包含 Google 翻译，离线词典包在同样的首位使用 ECDICT，两包其他插件一致。Anki 默认禁用。真实不同 DPI 的双屏、Anki 复习卡片和第三方服务连接在发布前做专项验证。
 
+通用桌面测试（`desktop-scenarios`）与打包并行，打包完成后由 `desktop` 逐个验证三个 ZIP。两组都通过才会发布。每个交互任务需要独占一个 Windows 桌面，同一桌面只配置一个 runner。
+
 ## 本地重跑
 
 ```powershell
@@ -23,6 +25,9 @@
 ./scripts/publish.ps1 -Runtime win-x64 -Offline
 ./scripts/publish.ps1 -Runtime win-x64 -Lite
 ./scripts/test.ps1 -Suite Desktop -CandidateDirectory dist
+# 也可以单独重跑其中一组
+./scripts/test.ps1 -Suite Desktop -DesktopGroup Scenarios
+./scripts/test.ps1 -Suite Desktop -DesktopGroup Packages -CandidateDirectory dist
 ./scripts/test.ps1 -Suite Desktop -Case candidate-standard -CandidateDirectory dist
 ./scripts/test.ps1 -Suite Desktop -Case candidate-lite -CandidateDirectory dist
 ```

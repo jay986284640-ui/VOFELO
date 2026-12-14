@@ -387,15 +387,23 @@ internal static class TranslationMonitorChecks
             content.Height = 250;
             Check(screens[0]);
             foreach (var screen in screens)
+            foreach (bool nearBottom in new[] { false, true })
             {
                 var area = screen.WorkingArea;
-                placement.Move(new System.Drawing.Rectangle(area.Left + area.Width / 3, area.Top + area.Height / 2, 120, 20));
+                var selection = new System.Drawing.Rectangle(area.Left + area.Width / 3,
+                    nearBottom ? area.Bottom - 40 : area.Top + area.Height / 2, 120, 20);
+                placement.Move(selection);
                 var initial = ReadBounds();
                 content.Height = 1200;
                 var expanded = ReadBounds();
                 content.Height = 250;
                 var collapsed = ReadBounds();
-                if (expanded.Location != initial.Location || !area.Contains(expanded) || collapsed != initial)
+                bool above = initial.Bottom <= selection.Top && initial.Left < selection.Right && initial.Right > selection.Left;
+                if (nearBottom && initial.Height < area.Height - 60 && (!above || expanded.Height <= initial.Height))
+                    throw new InvalidOperationException($"Translation did not grow above selection: {initial} -> {expanded}");
+                bool stable = above ? expanded.Left == initial.Left && expanded.Bottom == initial.Bottom
+                                    : expanded.Location == initial.Location;
+                if (!stable || !area.Contains(expanded) || collapsed != initial)
                     throw new InvalidOperationException($"Translation moved on result expansion or collapse: {initial} -> {expanded} -> {collapsed}");
                 Console.WriteLine($"PASS stable translation on {screen.DeviceName}: {initial} -> {expanded}");
             }

@@ -91,6 +91,13 @@ internal static class ScrollStitchChecks
             var button=toggles.Single(b=>Equals(b.ToolTip,label));
             button.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         }
+        void WaitForStop(int timeoutMs)
+        {
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            while(toggles.Any(toggle=>toggle.IsChecked==true) && watch.ElapsedMilliseconds<timeoutMs)
+                Pump(50);
+            CheckHighlight(null);
+        }
         CheckHighlight(null);
         if(fullscreen)
         {
@@ -100,9 +107,8 @@ internal static class ScrollStitchChecks
             if(!down.IsEnabled)throw new Exception("Full-screen vertical scroll is disabled");
             Click("纵向滚动");
             CheckHighlight("纵向滚动");
-            Pump(7000);
+            WaitForStop(7000);
             var result=(ScrollStitcher)type.GetField("stitcher",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(capture)!;
-            CheckHighlight(null);
             capture.Close();
             desktop.Close();
             if(vertical<4 || result.Height!=region.Height+32)
@@ -115,8 +121,7 @@ internal static class ScrollStitchChecks
         Click("纵向滚动"); CheckHighlight(null);
         Click("横向滚动");
         CheckHighlight("横向滚动");
-        Pump(6200);
-        CheckHighlight(null);
+        WaitForStop(6200);
         var stitched=(ScrollStitcher)type.GetField("stitcher",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(capture)!;
         capture.Close();
         desktop.Close();

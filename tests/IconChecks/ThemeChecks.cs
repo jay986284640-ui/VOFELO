@@ -87,16 +87,23 @@ internal static class ThemeChecks
         var bounds = initial;
         foreach (int height in new[] { 490, 510, 650, 400, 650 })
         {
-            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height, 1);
+            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height);
             if (bounds.Location != initial.Location || bounds.Height != Math.Min(height, 502))
                 throw new InvalidOperationException("Translation jumped or exceeded the available space after a result update");
         }
         selection.Y = 750;
         var above = TranslationPlacement.Place(area, selection, 410, 400, 1);
-        if (above.Bottom > selection.Top ||
-            TranslationPlacement.ResizeInPlace(area, above, selection, 650, 1) != above ||
-            TranslationPlacement.ResizeInPlace(area, above, null, 650, 1).Height != 650)
-            throw new InvalidOperationException("Translation must protect the selection until the window is dragged");
+        bounds = above;
+        foreach (int height in new[] { 510, 650, 790, 400 })
+        {
+            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height);
+            if (bounds.Bottom != selection.Top - 8 || bounds.Left != above.Left ||
+                bounds.Height != Math.Min(height, 742) || !area.Contains(bounds))
+                throw new InvalidOperationException("Translation must grow upwards without covering the selection");
+        }
+        var detached = TranslationPlacement.ResizeInPlace(area, above, null, 650);
+        if (bounds != above || detached.Location != above.Location || detached.Height != 650)
+            throw new InvalidOperationException("Unexpected translation collapse or detached resize");
     }
 
     private static void CheckAppearance()
