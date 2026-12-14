@@ -601,7 +601,7 @@ internal static class Program
         foreach(string mode in new[] {"画笔","矩形","椭圆"})
         foreach(string style in new[] {"像素化","模糊","纯色遮挡"})
         {
-            Click("马赛克");Click("马赛克形状："+mode);Click("马赛克样式："+style);if(FindButton(editor,"马赛克形状："+mode).Content is string || FindButton(editor,"马赛克样式："+style).Content is string)throw new Exception("mosaic options must be icon-only");if((string)Field("mosaicMode")!=mode || (string)Field("mosaicStyle")!=style)throw new Exception("expanded mosaic choices not applied");
+            Click("马赛克");Click("马赛克 形状 · "+mode);Click("马赛克 样式 · "+style);if(FindButton(editor,"马赛克 形状 · "+mode).Content is string || FindButton(editor,"马赛克 样式 · "+style).Content is string)throw new Exception("mosaic options must be icon-only");if((string)Field("mosaicMode")!=mode || (string)Field("mosaicStyle")!=style)throw new Exception("expanded mosaic choices not applied");
             Invoke("Begin",drawingCanvas,click);var region=(System.Windows.Shapes.Path)Field("drawing");Invoke("UpdateMosaic",region,new Point(50,40));Invoke("FinishDrawing");
             if(region.Data==null || region.Data.GetArea()<=0 || region.Fill==null || region.Stroke!=null)throw new Exception("invalid mosaic "+mode+style);
             if(style=="纯色遮挡" && region.Fill!=Brushes.Black)throw new Exception("solid redaction not opaque");Invoke("Undo");
@@ -745,7 +745,12 @@ internal static class Program
         var firstPlacement=toolbarPopup.CustomPopupPlacementCallback!(new Size(400,40),new Size(100,100),new Point())[0];if(firstPlacement.Point.X!=0 || firstPlacement.Point.Y<=100)throw new Exception("pinned toolbar should align to the screenshot's lower-left corner");
         System.Windows.Media.Imaging.BitmapSource? replacedImage=null;typeof(EditorWindow).GetField("InlinePinImage",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(pinEditor,(Action<System.Windows.Media.Imaging.BitmapSource>)(updated=>replacedImage=updated));var replacementBitmap=BitmapSourceForTest();typeof(EditorWindow).GetMethod("PresentPin",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinEditor,new object[] {replacementBitmap,null!,null!});if(!ReferenceEquals(replacedImage,replacementBitmap))throw new Exception("editing pin should replace and retain its latest image instead of reopening the original");
         chromeType.GetMethod("RefreshToolbarPosition",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,null);if(!toolbarPopup.IsOpen)throw new Exception("pin movement should retain and reposition the toolbar popup");
-        chromeType.GetMethod("CloseEditor",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,null);pinEditor.Close();if(pinnedRoot.Children.Count!=2 || toolbarPopup.IsOpen)throw new Exception("pinned editor toolbar should close cleanly");pinnedWindow.Close();
+        chromeType.GetMethod("CloseEditor",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(pinnedRoot,null);pinEditor.Close();
+        var pictureLayer=(Grid)pinnedPicture.Parent;
+        if(pictureLayer.Children.Count!=1 || pictureLayer.Children[0]!=pinnedPicture ||
+            toolbarPopup.IsOpen || toolbarPopup.Child!=null || popupField.GetValue(pinnedRoot)!=null)
+            throw new Exception("pinned editor toolbar should close cleanly");
+        pinnedWindow.Close();
         Console.WriteLine("PASS pin menu opens and closes its toolbar in-place without a new visible window");
         CheckHistoryToolbar();
         editor.Close();

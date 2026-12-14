@@ -224,9 +224,9 @@ internal static class CandidateChecks
         try
         {
             catalog.Add(PotPackage.Install(DeveloperChecks.WritePackage(fixture.FullName,"translate",
-                "function translate(text) { return 'Translated: ' + text; }")));
+                "function translate(text) { return 'Translated: ' + text; }"))).LocalOnly = true;
             catalog.Add(PotPackage.Install(DeveloperChecks.WritePackage(fixture.FullName,"recognize",
-                "function recognize() { return 'VOFELO OCR fixture'; }")));
+                "function recognize() { return 'VOFELO OCR fixture'; }"))).LocalOnly = true;
             catalog.Save();
         }
         finally { fixture.Delete(true); }
@@ -252,7 +252,8 @@ internal static class CandidateChecks
             new PropertyCondition(AutomationElement.ProcessIdProperty,processId)).Cast<AutomationElement>();
         System.Windows.Automation.Condition condition = name is null
             ? new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)
-            : new PropertyCondition(AutomationElement.NameProperty,name);
+            : new OrCondition(new PropertyCondition(AutomationElement.NameProperty,name),
+                new PropertyCondition(AutomationElement.HelpTextProperty,name));
         return roots.SelectMany(root => root.FindAll(TreeScope.Descendants,condition).Cast<AutomationElement>());
     }
 

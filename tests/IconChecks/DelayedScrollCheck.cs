@@ -61,10 +61,11 @@ internal static class DelayedScrollCheck
             for(int i=0;i<300;i++)
                 rows.Children.Add(new System.Windows.Controls.TextBlock { Text=$"{i}   {new string((char)('A'+i%26),12+i%50)}",FontSize=22 });
             scroller=new System.Windows.Controls.ScrollViewer { Content=rows };
-            targetWindow=new Window { Content=scroller, Background=Brushes.White, Topmost=true,
+            targetWindow=new Window { Content=scroller, Background=Brushes.White,
                 WindowStyle=WindowStyle.None, WindowStartupLocation=WindowStartupLocation.CenterScreen, Width=850,Height=600 };
             targetWindow.Closed+=(_,_)=>Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
             targetWindow.Show();
+            targetWindow.Activate();
             targetWindow.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(ready.Set));
             Dispatcher.Run();
         });
@@ -112,7 +113,9 @@ internal static class DelayedScrollCheck
                 if(watch.Elapsed.TotalSeconds>18)
                 {
                     timer.Stop();
-                    Console.WriteLine($"Scroll timeout: target={targetHandle}, window={WindowFromPoint(new System.Drawing.Point((int)target.X,(int)target.Y))}, status={((session?.Content as System.Windows.Controls.DockPanel)?.Children.OfType<System.Windows.Controls.TextBlock>().FirstOrDefault()?.Text)}, stage={stage}, drag={dragStep}, foreground={GetForegroundWindow()}");
+                    var panel=session?.Content as System.Windows.Controls.DockPanel;
+                    var status=panel?.Children.OfType<System.Windows.Controls.TextBlock>().FirstOrDefault()?.Text;
+                    Console.WriteLine($"Scroll timeout: target={targetHandle}, cursor window={WindowFromPoint(Forms.Cursor.Position)}, status={status}, stage={stage}, drag={dragStep}, foreground={GetForegroundWindow()}");
                     session?.Close();
                     selection?.Close();
                     loop.Continue=false;
@@ -174,7 +177,9 @@ internal static class DelayedScrollCheck
                     }
                     if(keyboard && watch.ElapsedMilliseconds-shiftedAt<850)return;
                     if(!down.IsEnabled)throw new Exception("Idle page motion disabled vertical scrolling");
-                    if(!Click(down))return;stage++;Console.WriteLine("Automatic scrolling requested");
+                    if(!Click(down))return;
+                    stage++;
+                    Console.WriteLine("Automatic scrolling requested");
                 }
                 else if(stage==2 && session!=null)
                 {
