@@ -17,6 +17,15 @@ public sealed class Settings
     public string ProxyUsername { get; set; } = "";
     public string ProtectedProxyPassword { get; set; } = "";
     public bool HistoryEnabled { get; set; } = true;
+    public string TranslationTarget { get; set; } = "zh_cn";
+    public string? OcrServiceKey { get; set; }
+    public Dictionary<string, string> OcrModels { get; set; } = new();
+    private string uiLanguage = "zh-CN";
+    public string UiLanguage
+    {
+        get => uiLanguage;
+        set => uiLanguage = UiText.Normalize(value);
+    }
     private string themeMode = "System";
     public string ThemeMode
     {
@@ -44,7 +53,7 @@ public static class Storage
 
     private static Settings ReadSettings(string json)
     {
-        var settings=JsonSerializer.Deserialize<Settings>(json) ?? throw new InvalidDataException("配置文件内容为空。");
+        var settings=JsonSerializer.Deserialize<Settings>(json) ?? throw new InvalidDataException(UiText.Get("配置文件内容为空。"));
         foreach(var removed in new[]{"GIF 录制","剪贴板翻译"})
         {
             settings.ShortcutEnabled?.Remove(removed);

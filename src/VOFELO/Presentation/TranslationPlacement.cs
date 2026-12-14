@@ -99,6 +99,7 @@ internal sealed class TranslationPlacement
     private readonly Window window;
     private readonly FrameworkElement[] sections;
     private Rectangle? anchor;
+    private bool besideWindow;
     private Rectangle workArea;
     private uint dpi;
     private bool manual, dragging, pending, fitting;
@@ -160,8 +161,15 @@ internal sealed class TranslationPlacement
         new(Math.Min(410, Math.Floor(available.Width * 0.35)),
             Math.Min(Math.Min(790, Math.Floor(available.Height * 0.70)), Math.Max(400, Math.Ceiling(contentHeight))));
 
-    internal void Move(Rectangle selection)
+    internal void Move(Rectangle selection, Window? beside = null)
     {
+        besideWindow = false;
+        // Native window and monitor bounds share physical desktop coordinates, including mixed DPI.
+        if (beside is { IsVisible: true } && GetWindowRect(new WindowInteropHelper(beside).Handle, out var rect))
+        {
+            selection = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+            besideWindow = true;
+        }
         anchor = selection;
         var handle = new WindowInteropHelper(window).EnsureHandle();
         var destination = Forms.Screen.FromRectangle(selection);
@@ -200,7 +208,9 @@ internal sealed class TranslationPlacement
         var current = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
         Rectangle target;
         if ((initial || changed) && anchor is Rectangle selection)
-            target = Place(area, selection, width, height, scale);
+            target = besideWindow
+                ? PlaceBeside(area, selection, width, height, scale)
+                : Place(area, selection, width, height, scale);
         else if (!changed && !manual && current.Width == width && area.Contains(current))
             target = ResizeInPlace(area, current, anchor, height, scale);
         else
@@ -223,6 +233,17 @@ internal sealed class TranslationPlacement
             bottom = Math.Max(current.Bottom, selection.Top - gap);
         }
         return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, bottom - current.Top));
+    }
+
+    internal static Rectangle PlaceBeside(Rectangle area, Rectangle owner, int width, int height, double scale)
+    {
+        int gap = (int)Math.Ceiling(8 * scale);
+        int right = area.Right - owner.Right, left = owner.Left - area.Left;
+        int x = right >= width + gap || right >= left ? owner.Right + gap : owner.Left - gap - width;
+        // Keep the top edges aligned even when the previous translation was unusually tall.
+        int minHeight = Math.Min(height, (int)Math.Ceiling(360 * scale));
+        int y = Math.Clamp(owner.Top, area.Top, area.Bottom - minHeight);
+        return new Rectangle(Math.Clamp(x, area.Left, area.Right - width), y, width, Math.Min(height, area.Bottom - y));
     }
 
     internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale)

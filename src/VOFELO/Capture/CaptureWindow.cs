@@ -57,7 +57,7 @@ public sealed class CaptureWindow : Window
         var tip=CaptureKeys.Tip(); canvas.Children.Add(tip); Panel.SetZIndex(tip,100);
         var modeHints=CaptureKeys.AddModeHints(tip);
         if(selectForOcr)modeHints.Visibility=Visibility.Collapsed;
-        var status=CaptureKeys.Description(selectForOcr?"请选择文字识别区域":"请选定截图区域");
+        var status=CaptureKeys.Description(selectForOcr?UiText.Get("请选择文字识别区域"):UiText.Get("请选定截图区域"));
         status.IsHitTestVisible=false;
         canvas.Children.Add(status);
         Panel.SetZIndex(status,100);
@@ -124,7 +124,7 @@ public sealed class CaptureWindow : Window
             page.Editor.InlineLongScreenshotButton.IsEnabled = single;
             page.Editor.InlineRecordButton.IsEnabled=single;
             modeHints.Visibility=index==liveIndex ? Visibility.Visible : Visibility.Collapsed;
-            status.Text=index!=liveIndex ? "正在查看历史截图" : single ? "已选定截图区域" : "截长图和录制需要单屏选区";
+            status.Text=index!=liveIndex ? UiText.Get("正在查看历史截图") : single ? UiText.Get("已选定截图区域") : UiText.Get("截长图和录制需要单屏选区");
             var bar=page.Toolbar;
             bar.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
             double screenLeft=0,screenTop=0,screenRight=canvas.Width,screenBottom=canvas.Height,bestArea=-1;
@@ -200,8 +200,8 @@ public sealed class CaptureWindow : Window
             editor.InlineRecordButton.Visibility=editor.InlineLongScreenshotButton.Visibility;
             var dots=new System.Windows.Controls.Primitives.UniformGrid { Rows=3,Columns=2,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
             for(int i=0;i<6;i++)dots.Children.Add(new Ellipse { Width=3,Height=3,Margin=new Thickness(1.5),Fill=Palette.Grip });
-            var grip=new Border { Child=dots,Width=24,Background=Brushes.Transparent,Cursor=Cursors.SizeAll,ToolTip="拖动截图操作栏" };
-            System.Windows.Automation.AutomationProperties.SetName(grip,"拖动截图操作栏");
+            var grip=new Border { Child=dots,Width=24,Background=Brushes.Transparent,Cursor=Cursors.SizeAll,ToolTip=UiText.Get("拖动截图操作栏") };
+            System.Windows.Automation.AutomationProperties.SetName(grip,UiText.Get("拖动截图操作栏"));
             ((Panel)editor.InlineBar.Children[0]).Children.Insert(0,grip);
             var toolbar=PinnedChrome.CreateEditorToolbar(editor.InlineBar,Math.Max(240,availableWidth));
             var result=new EditPage(editor,surface,toolbar,bounds);
@@ -237,7 +237,7 @@ public sealed class CaptureWindow : Window
             else
             {
                 editor.InlineCropChanged=(dx,dy,w,h)=>Place(new Rect(result.Bounds.X+dx,result.Bounds.Y+dy,w,h));
-                var toggle=new MenuItem { Header="显示编辑操作栏",IsCheckable=true,IsChecked=true,Icon=Icons.Glyph("edit",16) };
+                var toggle=new MenuItem { Header=UiText.Get("显示编辑操作栏"),IsCheckable=true,IsChecked=true,Icon=Icons.Glyph("edit",16) };
                 toggle.Click+=(_,_)=> {
                     toolbar.Visibility=toggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
                     if(!toggle.IsChecked)editor.HideToolSettings();
@@ -282,7 +282,7 @@ public sealed class CaptureWindow : Window
                 {
                     showResizeHandles=false;
                     modeHints.Visibility=Visibility.Visible;
-                    status.Text="请选定截图区域";
+                    status.Text=UiText.Get("请选定截图区域");
                     lastSelection=Rect.Empty;
                     Cursor=Cursors.Cross;
                     Recommend();

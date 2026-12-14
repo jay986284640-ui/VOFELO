@@ -36,7 +36,7 @@ internal sealed class RecordingWindow : Window
     {
         this.region=region;
         if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
-        Title="区域录制";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
+        Title=UiText.Get("区域录制");WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;
         SizeToContent=SizeToContent.WidthAndHeight;Topmost=true;ShowInTaskbar=false;
         var row=new StackPanel { Orientation=Orientation.Horizontal,Margin=new Thickness(5) };
         annotations=new EditorWindow(()=>CaptureWindow.Grab(region));
@@ -70,8 +70,8 @@ internal sealed class RecordingWindow : Window
             }
             row.Children.Add(button);return button;
         }
-        format=Picker("导出格式","GIF",new[]{"GIF","MP4"},value=>value);
-        rate=Picker("录制帧率",30,new[]{5,10,15,24,30,45,60},value=>$"{value} FPS");
+        format=Picker(UiText.Get("导出格式"),"GIF",new[]{"GIF","MP4"},value=>value);
+        rate=Picker(UiText.Get("录制帧率"),30,new[]{5,10,15,24,30,45,60},value=>$"{value} FPS");
         Button Tool(string name,string symbol,Action action)
         {
             var b=new Button { Content=Icons.Glyph(symbol,20),ToolTip=name };
@@ -79,17 +79,17 @@ internal sealed class RecordingWindow : Window
             AutomationProperties.SetName(b,name);
             b.Click+=(_,_)=>action();row.Children.Add(b);return b;
         }
-        indicator=Tool("录入鼠标指针","cursor",()=>{showCursor=!showCursor;UpdateControls();});
-        record=Tool("开始录制","record",()=>{if(recorder==null)_=StartAsync();else Finish();});
-        pause=Tool("暂停录制","pause",TogglePause);
-        pen=Tool("开启 / 退出标注","edit",ToggleInk);
+        indicator=Tool(UiText.Get("录入鼠标指针"),"cursor",()=>{showCursor=!showCursor;UpdateControls();});
+        record=Tool(UiText.Get("开始录制"),"record",()=>{if(recorder==null)_=StartAsync();else Finish();});
+        pause=Tool(UiText.Get("暂停录制"),"pause",TogglePause);
+        pen=Tool(UiText.Get("开启 / 退出标注"),"edit",ToggleInk);
         row.Children.Add(annotations.InlineBar);
         foreach(Panel group in annotations.InlineBar.Children)
             foreach(Button button in group.Children)SizeButton(button);
-        undo=Tool("撤销标注","arrow_undo",annotations.Undo);
-        redo=Tool("重做标注","arrow_redo",annotations.Redo);
+        undo=Tool(UiText.Get("撤销标注"),"arrow_undo",annotations.Undo);
+        redo=Tool(UiText.Get("重做标注"),"arrow_redo",annotations.Redo);
         row.Children.Add(clock);
-        Tool("关闭录制栏","dismiss",Close);
+        Tool(UiText.Get("关闭录制栏"),"dismiss",Close);
         annotations.InlineBar.AddHandler(Button.ClickEvent,new RoutedEventHandler((_,_)=>{
             if(!drawing && recorder!=null)ToggleInk();
         }));
@@ -105,10 +105,10 @@ internal sealed class RecordingWindow : Window
         }
         overlay.KeyDown+=EditKey;KeyDown+=EditKey;
         overlay.SourceInitialized+=(_,_)=>SetInkInput(false);
-        tray=new Forms.NotifyIcon { Icon=System.Drawing.SystemIcons.Application,Text="VOFELO 区域录制",ContextMenuStrip=trayMenu };
-        trayMenu.Items.Add("暂停 / 继续",null,(_,_)=>TogglePause());
-        trayMenu.Items.Add("暂停并设置标注",null,(_,_)=>{if(!paused)TogglePause();WindowState=WindowState.Normal;Activate();});
-        trayMenu.Items.Add("停止并保存",null,(_,_)=>Finish());
+        tray=new Forms.NotifyIcon { Icon=System.Drawing.SystemIcons.Application,Text=UiText.Get("VOFELO 区域录制"),ContextMenuStrip=trayMenu };
+        trayMenu.Items.Add(UiText.Get("暂停 / 继续"),null,(_,_)=>TogglePause());
+        trayMenu.Items.Add(UiText.Get("暂停并设置标注"),null,(_,_)=>{if(!paused)TogglePause();WindowState=WindowState.Normal;Activate();});
+        trayMenu.Items.Add(UiText.Get("停止并保存"),null,(_,_)=>Finish());
         ticker.Tick+=(_,_)=>UpdateClock();
         Loaded+=(_,_)=>{
             int w=(int)Math.Ceiling(ActualWidth*dpi),h=(int)Math.Ceiling(ActualHeight*dpi);
@@ -166,11 +166,11 @@ internal sealed class RecordingWindow : Window
         format.IsEnabled=rate.IsEnabled=indicator.IsEnabled=!active && !choosing;
         record.IsEnabled=!finishing && !choosing;
         record.Content=Icons.Glyph(active?"stop":"record",20);
-        record.ToolTip=active?"停止并保存":"开始录制";
+        record.ToolTip=active?UiText.Get("停止并保存"):UiText.Get("开始录制");
         AutomationProperties.SetName(record,(string)record.ToolTip);
         pause.IsEnabled=pen.IsEnabled=undo.IsEnabled=redo.IsEnabled=active && !finishing;
         annotations.InlineBar.IsEnabled=active && !finishing;
-        pause.Content=Icons.Glyph(paused?"play":"pause",20);pause.ToolTip=paused?"继续录制":"暂停录制";
+        pause.Content=Icons.Glyph(paused?"play":"pause",20);pause.ToolTip=paused?UiText.Get("继续录制"):UiText.Get("暂停录制");
         AutomationProperties.SetName(pause,(string)pause.ToolTip);
         foreach(var (button,on) in new[]{(pen,drawing),(pause,paused),(indicator,showCursor)})
             System.Windows.Controls.Primitives.Selector.SetIsSelected(button,on);
@@ -179,7 +179,7 @@ internal sealed class RecordingWindow : Window
     private void UpdateClock()
     {
         var limit=recorder?.Limit??TimeSpan.FromSeconds(Equals(format.Tag,"GIF")?60:300);
-        clock.Text=(finishing?"保存中 ":paused?"已暂停 ":"")+(recorder?.Elapsed??TimeSpan.Zero).ToString(@"mm\:ss")+" / "+limit.ToString(@"mm\:ss");
+        clock.Text=(finishing?UiText.Get("保存中 "):paused?UiText.Get("已暂停 "):"")+(recorder?.Elapsed??TimeSpan.Zero).ToString(@"mm\:ss")+" / "+limit.ToString(@"mm\:ss");
     }
     private async Task StartAsync()
     {
@@ -187,15 +187,15 @@ internal sealed class RecordingWindow : Window
         choosing=true;UpdateControls();
         bool gif=Equals(format.Tag,"GIF");
         string ext=gif?"gif":"mp4";
-        var dialog=new SaveFileDialog { Filter=$"{ext.ToUpperInvariant()} 文件|*.{ext}",DefaultExt=ext,AddExtension=true,
-            FileName=$"录制_{DateTime.Now:yyyyMMdd_HHmmss}.{ext}",OverwritePrompt=true };
+        var dialog=new SaveFileDialog { Filter=UiText.Format("{0} 文件|*.{1}", ext.ToUpperInvariant(), ext),DefaultExt=ext,AddExtension=true,
+            FileName=UiText.Format("录制_{0}.{1}", DateTime.Now.ToString("yyyyMMdd_HHmmss"), ext),OverwritePrompt=true };
         bool saved=false;
         try
         {
             if(dialog.ShowDialog(this)!=true)return;
             if(!string.Equals(System.IO.Path.GetExtension(dialog.FileName),"."+ext,StringComparison.OrdinalIgnoreCase))
             {
-                MessageBox.Show(this,$"当前格式为 {ext.ToUpperInvariant()}，请选择 .{ext} 文件。","保存录制");
+                MessageBox.Show(this,UiText.Format("当前格式为 {0}，请选择 .{1} 文件。", ext.ToUpperInvariant(), ext),UiText.Get("保存录制"));
                 return;
             }
             ToolTipLifetime.SetRecordingActive(true);
@@ -206,7 +206,7 @@ internal sealed class RecordingWindow : Window
             await recorder.RunAsync();
             saved=true;
         }
-        catch(Exception ex){WindowState=WindowState.Normal;MessageBox.Show(this,ex.Message,"录制失败");}
+        catch(Exception ex){WindowState=WindowState.Normal;MessageBox.Show(this,ex.Message,UiText.Get("录制失败"));}
         finally
         {
             ToolTipLifetime.SetRecordingActive(false);

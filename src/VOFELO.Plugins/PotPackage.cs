@@ -23,11 +23,13 @@ public sealed class PotPackage
     public static PotPackage Read(string directory)
     {
         var package=JsonSerializer.Deserialize<PotPackage>(File.ReadAllText(Path.Combine(directory,"info.json")),
-            new JsonSerializerOptions { PropertyNameCaseInsensitive=true }) ?? throw new InvalidDataException("插件清单为空");
-        if(!Regex.IsMatch(package.Id,@"\Aplugin\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z") ||
+            new JsonSerializerOptions { PropertyNameCaseInsensitive=true }) ?? throw new InvalidDataException(UiText.Get("插件清单为空"));
+        if(package.Id == null || !Regex.IsMatch(package.Id,@"\Aplugin\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z") ||
             string.IsNullOrWhiteSpace(package.Display) || package.Kind is not ("recognize" or "translate" or "tts" or "collection") ||
-            !File.Exists(Path.Combine(directory,"main.js")) || package.Needs==null || package.Language==null)
-            throw new InvalidDataException("插件 ID、服务类型或 main.js 无效");
+            !File.Exists(Path.Combine(directory,"main.js")) || package.Needs==null || package.Language==null ||
+            package.Needs.Any(field => field == null || string.IsNullOrWhiteSpace(field.Key)) ||
+            package.Language.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Value == null))
+            throw new InvalidDataException(UiText.Get("插件 ID、服务类型或 main.js 无效"));
         package.DirectoryPath=directory;
         return package;
     }
@@ -45,10 +47,10 @@ public sealed class PotPackage
             input.Position=0;
             using var zip=new ZipArchive(input);
             if(zip.Entries.Count>10000 || zip.Entries.Sum(e=>e.Length)>1024L*1024*1024)
-                throw new InvalidDataException("插件包过大");
+                throw new InvalidDataException(UiText.Get("插件包过大"));
             foreach(var entry in zip.Entries)
                 if(entry.FullName.Contains(':') || entry.FullName.Replace('\\','/').Split('/').Any(p=>p==".."))
-                    throw new InvalidDataException("插件资源路径无效");
+                    throw new InvalidDataException(UiText.Get("插件资源路径无效"));
             zip.ExtractToDirectory(stage);
             var package=Read(stage);
             string final=Path.Combine(root,package.Id,digest);
@@ -62,14 +64,14 @@ public sealed class PotPackage
     public static void PruneInstalledVersions(string id,string keepDirectory)
     {
         if(!Regex.IsMatch(id,@"\Aplugin\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\z"))
-            throw new InvalidDataException("插件 ID 无效");
+            throw new InvalidDataException(UiText.Get("插件 ID 无效"));
         string root=Path.GetFullPath(Path.Combine(Storage.Root,"plugins","installed"));
         string pluginRoot=Path.GetFullPath(Path.Combine(root,id));
         string rootPrefix=root+Path.DirectorySeparatorChar;
-        if(!pluginRoot.StartsWith(rootPrefix,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("插件目录无效");
+        if(!pluginRoot.StartsWith(rootPrefix,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(UiText.Get("插件目录无效"));
         string keep=Path.GetFullPath(keepDirectory);
         if(!keep.StartsWith(pluginRoot+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("目标版本目录无效");
+            throw new InvalidDataException(UiText.Get("目标版本目录无效"));
         if(!Directory.Exists(pluginRoot))return;
         foreach(string directory in Directory.GetDirectories(pluginRoot))
             if(!string.Equals(Path.GetFullPath(directory),keep,StringComparison.OrdinalIgnoreCase))Directory.Delete(directory,true);
@@ -98,7 +100,7 @@ public sealed class PluginCatalog
     public static PluginCatalog Load()
     {
         var catalog=File.Exists(CatalogPath)
-            ? JsonSerializer.Deserialize<PluginCatalog>(File.ReadAllText(CatalogPath)) ?? throw new InvalidDataException("服务配置无效")
+            ? JsonSerializer.Deserialize<PluginCatalog>(File.ReadAllText(CatalogPath)) ?? throw new InvalidDataException(UiText.Get("服务配置无效"))
             : new PluginCatalog();
         var bundle=Path.Combine(Storage.Root,"plugins","bundled");
         if(Directory.Exists(bundle))
@@ -129,12 +131,12 @@ public sealed class PluginCatalog
                 try
                 {
                     var package=PotPackage.Read(dir);
-                    if(package.Id!=id)throw new InvalidDataException("目录和插件 ID 不匹配");
+                    if(package.Id!=id)throw new InvalidDataException(UiText.Get("目录和插件 ID 不匹配"));
                     catalog.Add(package);
                     catalog.SeenBundles.Add(id);
                     changed=true;
                 }
-                catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException)
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
                 {catalog.LoadErrors.Add(id+"："+ex.Message);}
             }
             if(changed)catalog.Save();
@@ -158,7 +160,7 @@ public sealed class PluginCatalog
             try{return service.Package().Id==package.Id;}
             catch(Exception ex) when(ex is IOException or InvalidDataException or JsonException){return false;}
         }).ToList();
-        if(matches.Any(service=>service.Kind!=package.Kind))throw new InvalidOperationException("同一插件 ID 的服务类型不一致");
+        if(matches.Any(service=>service.Kind!=package.Kind))throw new InvalidOperationException(UiText.Get("同一插件 ID 的服务类型不一致"));
         var oldDirectories=matches.ToDictionary(service=>service,service=>service.Directory);
         PluginInstance? added=null;
         if(matches.Count==0)added=Add(package);

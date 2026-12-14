@@ -43,7 +43,7 @@ internal static class CaptureKeys
     {
         var panel=new Grid { Margin=new Thickness(18,10,18,10),HorizontalAlignment=HorizontalAlignment.Left,Background=Brushes.Transparent,IsHitTestVisible=false,Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,BlurRadius=3,ShadowDepth=1,Opacity=0.8} };
         panel.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(160)});panel.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-        var rows=new[] { (new[] {"W","A","S","D"},"移 动 鼠 标"),(new[] {"↑","↓","←","→"},"移 动 选 区"),(new[] {",","."},"上 一 张 / 下 一 张 历 史"),(new[] {"`"},"显 示 / 隐 藏 捕 获 鼠 标") };
+        var rows=new[] { (new[] {"W","A","S","D"},UiText.Get("移 动 鼠 标")),(new[] {"↑","↓","←","→"},UiText.Get("移 动 选 区")),(new[] {",","."},UiText.Get("上 一 张 / 下 一 张 历 史")),(new[] {"`"},UiText.Get("显 示 / 隐 藏 捕 获 鼠 标")) };
         for(int row=0;row<rows.Length;row++)
         {
             panel.RowDefinitions.Add(new RowDefinition {Height=new GridLength(42)});
@@ -85,7 +85,7 @@ internal static class CaptureKeys
         keys.Children.Add(Keycap("L"));
         keys.Children.Add(Keycap("G"));
         row.Children.Add(keys);
-        var label=Description("截长图/录制");
+        var label=Description(UiText.Get("截长图/录制"));
         Grid.SetColumn(label,1);
         row.Children.Add(label);
         Grid.SetRow(row,index);

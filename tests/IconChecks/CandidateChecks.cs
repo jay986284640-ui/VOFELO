@@ -158,6 +158,10 @@ internal static class CandidateChecks
         }
         var catalog = PluginCatalog.Load();
         DeveloperChecks.Equal(0, catalog.LoadErrors.Count, "bundled plugin manifests load successfully");
+        foreach (var service in catalog.Services)
+            if (service.CheckPackage(out var error) == null)
+                throw new InvalidOperationException($"{service.Name}: {error}");
+        Console.WriteLine("PASS bundled plugin integrity checks");
         var ids = catalog.Services.Select(service => service.Package().Id).ToArray();
         string translation = edition switch
         {

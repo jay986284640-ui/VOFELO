@@ -16,11 +16,11 @@ internal static class EcdictDatabase
     internal static string Select(string directory, string path, string query, string word)
     {
         if (path != PluginPath || query != PluginQuery)
-            throw new NotSupportedException("ECDICT 仅支持包内词典的单词查询。");
+            throw new NotSupportedException(UiText.Get("ECDICT 仅支持包内词典的单词查询。"));
 
         string databasePath = Path.Combine(directory, "stardict.db");
         if (!File.Exists(databasePath))
-            throw new FileNotFoundException("未找到 ECDICT 词典数据库。", databasePath);
+            throw new FileNotFoundException(UiText.Get("未找到 ECDICT 词典数据库。"), databasePath);
 
         int openResult = sqlite3_open_v2(databasePath, out var database, ReadOnly, 0);
         try
@@ -32,7 +32,7 @@ internal static class EcdictDatabase
                 Check(sqlite3_bind_text(statement, 1, word.Trim(), -1, new IntPtr(-1)), database);
                 int result = sqlite3_step(statement);
                 if (result == Done)
-                    throw new InvalidDataException("ECDICT 词典中没有找到该词条。");
+                    throw new InvalidDataException(UiText.Get("ECDICT 词典中没有找到该词条。"));
                 if (result != Row)
                     Check(result, database);
 
@@ -50,7 +50,7 @@ internal static class EcdictDatabase
     {
         if (result == 0) return;
         string? error = database == 0 ? null : Marshal.PtrToStringUTF8(sqlite3_errmsg(database));
-        throw new InvalidDataException($"无法读取 ECDICT 词典（SQLite {result}）：{error}");
+        throw new InvalidDataException(UiText.Format("无法读取 ECDICT 词典（SQLite {0}）：{1}", result, error));
     }
 
     private const string Library = "winsqlite3.dll";

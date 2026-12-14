@@ -32,7 +32,14 @@ internal static class TranslationMonitorChecks
             "async function recognize(image) { return image; }");
         var catalog = new PluginCatalog();
         catalog.Services.Add(new PluginInstance { Name = "Test", Directory = folder.Name, Kind = "recognize", LocalOnly = true });
-        var window = new OcrWindow(() => new Settings(), catalog, _ => {})
+        var models = temp.CreateSubdirectory("plugins/ocr-models");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(models.FullName, "info.json"),
+            """{"id":"plugin.ocr-models","plugin_type":"recognize","display":"Models","language":{"auto":"default","en":"english"}}""");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(models.FullName, "main.js"),
+            "async function recognize(image, language) { return language; }");
+        catalog.Services.Add(new PluginInstance { Name = "Models", Directory = models.Name, Kind = "recognize", LocalOnly = true });
+        var preferences = new Settings();
+        var window = new OcrWindow(() => preferences, catalog, _ => {})
             { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
         try
         {
@@ -62,6 +69,48 @@ internal static class TranslationMonitorChecks
             var decoded = System.Windows.Media.Imaging.BitmapFrame.Create(stream);
             if (decoded.PixelWidth != tasks.Count) throw new InvalidOperationException("Stale OCR result");
             Console.WriteLine("PASS latest image wins");
+            CheckOcrSelectors(window);
+            var restored = Storage.Load();
+            var reopened = new OcrWindow(() => restored, catalog, _ => {})
+                { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+            try
+            {
+                PluginChecks.WaitForOcr(app.Dispatcher.Invoke(() => reopened.ShowImageAsync(decoded, screens[0]),
+                    DispatcherPriority.Normal));
+                if (reopened.CombinedResults() != "english")
+                    throw new InvalidOperationException("Saved OCR service and model were not restored");
+                Console.WriteLine("PASS reopened OCR uses saved plugin and model");
+                void RecognizeAgain() => PluginChecks.WaitForOcr(app.Dispatcher.Invoke(
+                    () => reopened.ShowImageAsync(decoded, screens[0]), DispatcherPriority.Normal));
+                var script = System.IO.Path.Combine(models.FullName, "main.js");
+                var good = System.IO.File.ReadAllText(script);
+                foreach (var broken in new[] { "", "function recognize(", "function translate() {}",
+                    "function recognize() {throw Error('missing dependency');}" })
+                {
+                    System.IO.File.WriteAllText(script, broken);
+                    RecognizeAgain();
+                    if (reopened.CombinedResults().Length < 40)
+                        throw new InvalidOperationException("Did not fall back from broken OCR plugin");
+                }
+                var manifest = System.IO.Path.Combine(models.FullName, "info.json");
+                var validManifest = System.IO.File.ReadAllText(manifest);
+                System.IO.File.WriteAllText(manifest, "{");
+                var first = catalog.Services[0];
+                var originalDirectory = first.Directory;
+                first.Directory = "absent";
+                RecognizeAgain();
+                if (reopened.CombinedResults() != "" || !Children(reopened).OfType<TextBlock>()
+                    .Any(label => label.Text == UiText.Get("插件资源缺失或损坏")))
+                    throw new InvalidOperationException("Expected a visible error when no OCR plugin is usable");
+                first.Directory = originalDirectory;
+                System.IO.File.WriteAllText(manifest, validManifest);
+                System.IO.File.WriteAllText(script, good);
+                RecognizeAgain();
+                if (reopened.CombinedResults() != "english" || Storage.Load().OcrServiceKey != catalog.Services[1].Key)
+                    throw new InvalidOperationException("Fallback overwrote OCR preferences");
+                Console.WriteLine("PASS missing, corrupt, failing and restored OCR packages");
+            }
+            finally { reopened.Close(); }
             var target = new Window { Width = 200, Height = 100, Opacity = 0, ShowInTaskbar = false, ShowActivated = false };
             try
             {
@@ -84,15 +133,158 @@ internal static class TranslationMonitorChecks
                 if (!window.IsVisible) throw new InvalidOperationException("OCR dismissed during recapture");
                 window.SelectingImage = false;
                 Focus(window);
+                app.Resources.Add("LanguageComboBox", new Style(typeof(ComboBox)));
+                app.Resources.Add("TranslationResultHeader", new ControlTemplate(typeof(Button)));
+                CheckTargetChange(temp, restored);
+                TranslationWindow OpenTranslation()
+                {
+                    var popup = new TranslationWindow(catalog, () => new Settings(), new SpeechPlayback())
+                        { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                    popup.Show();
+                    Focus(popup);
+                    return popup;
+                }
+                var recognized = window.CombinedResults();
+                var translation = OpenTranslation();
+                if (!window.IsVisible || window.Topmost || window.CombinedResults() != recognized)
+                    throw new InvalidOperationException("Translation must preserve the unpinned OCR window and its results");
+                Focus(window);
+                if (!translation.IsVisible || translation.Topmost)
+                    throw new InvalidOperationException("Returning to OCR dismissed or pinned translation");
+                Focus(translation);
+                Focus(window);
+                if (!translation.IsVisible || !window.IsVisible || window.CombinedResults() != recognized)
+                    throw new InvalidOperationException("Switching between popups lost a window or OCR results");
+                Console.WriteLine("PASS both unpinned windows remain open when switching focus");
+                window.Topmost = true;
                 Focus(target);
-                if (window.IsVisible || app.Windows.OfType<OcrWindow>().Any())
-                    throw new InvalidOperationException("Inactive OCR window remained open");
+                if (!window.IsVisible || translation.IsVisible)
+                    throw new InvalidOperationException("Outside click should preserve only the pinned OCR window");
+                window.Topmost = false;
+                Focus(window);
+                translation = OpenTranslation();
+                window.SelectingImage = true;
+                Focus(target);
+                if (!window.IsVisible) throw new InvalidOperationException("Translation dismissed OCR during recapture");
+                window.SelectingImage = false;
+                Focus(window);
+                translation = OpenTranslation();
+                Focus(window);
+                Focus(target);
+                if (translation.IsVisible || window.IsVisible)
+                    throw new InvalidOperationException("Outside click from OCR should dismiss both windows");
+                window = new OcrWindow(() => new Settings(), catalog, _ => {})
+                    { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                window.Show();
+                Focus(window);
+                translation = OpenTranslation();
+                translation.Topmost = true;
+                Focus(target);
+                if (window.IsVisible || !translation.IsVisible)
+                    throw new InvalidOperationException("Outside click should preserve only the pinned translation window");
+                translation.Topmost = false;
+                window = new OcrWindow(() => new Settings(), catalog, _ => {})
+                    { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
+                window.Show();
+                Focus(window);
+                Focus(translation);
+                if (!window.IsVisible) throw new InvalidOperationException("OCR closed before outside click");
+                Focus(target);
+                if (translation.IsVisible || window.IsVisible || app.Windows.OfType<OcrWindow>().Any())
+                    throw new InvalidOperationException("Outside click should dismiss both unpinned windows");
+                Console.WriteLine("PASS outside focus dismisses both popups and respects OCR pinning");
                 Console.WriteLine("PASS OCR focus loss, pinned state and recapture");
             }
             finally { target.Close(); }
             CheckOcrEntryPoint(app);
         }
         finally { if (window.IsVisible) window.Close(); temp.Delete(true); }
+    }
+
+    private static System.Collections.Generic.IEnumerable<DependencyObject> Children(DependencyObject root)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+        {
+            yield return child;
+            foreach (var nested in Children(child)) yield return nested;
+        }
+    }
+
+    private static void CheckTargetChange(System.IO.DirectoryInfo temp, Settings settings)
+    {
+        var folder = temp.CreateSubdirectory("plugins/target-test");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder.FullName, "info.json"),
+            """{"id":"plugin.target-test","plugin_type":"translate","display":"Target"}""");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(folder.FullName, "main.js"),
+            "async function translate(text, from, to) { return from + ':' + to + ':' + text; }");
+        var catalog = new PluginCatalog();
+        catalog.Services.Add(new PluginInstance { Name="Target", Directory=folder.Name, Kind="translate", LocalOnly=true });
+        var popup = new TranslationWindow(catalog, () => settings, new SpeechPlayback());
+        try
+        {
+            var input = Children(popup).OfType<TextBox>().Single();
+            var target = Children(popup).OfType<ComboBox>().Single(box => Equals(box.SelectedValue, "zh_cn"));
+            var ready = new System.Threading.Tasks.TaskCompletionSource();
+            popup.Dispatcher.Invoke(() =>
+            {
+                input.Text = "sample";
+                target.SelectedValue = "en";
+                target.SelectedValue = "ja";
+                var result = Children(popup).OfType<TextBox>().Single(box => box.IsReadOnly);
+                result.TextChanged += (_, _) => ready.TrySetResult();
+            }, DispatcherPriority.Normal);
+            PluginChecks.WaitForOcr(ready.Task);
+            if (Children(popup).OfType<TextBox>().Single(box => box.IsReadOnly).Text != "auto:ja:sample" ||
+                Storage.Load().TranslationTarget != "ja")
+                throw new InvalidOperationException("Target change did not translate and persist the latest language");
+            Console.WriteLine("PASS target change translates existing text with latest language");
+        }
+        finally { popup.Close(); }
+    }
+
+    private static void CheckOcrSelectors(OcrWindow window)
+    {
+        var controls = Children(window).OfType<Control>().ToArray();
+        var plugin = controls.OfType<ComboBox>().Single(box => box.SelectedItem is PluginInstance);
+        var model = controls.OfType<ComboBox>().Single(box => box.SelectedItem is ComboBoxItem);
+        var retry = controls.OfType<Button>().Single(button => Equals(button.ToolTip, UiText.Get("重新识别")));
+        var actions = (StackPanel)retry.Parent;
+        if (actions.HorizontalAlignment != HorizontalAlignment.Right ||
+            !actions.Children.OfType<Button>().Select(button => button.ToolTip).SequenceEqual(
+                new[] { UiText.Get("重新识别"), UiText.Get("复制文本"), UiText.Get("翻译") }))
+            throw new InvalidOperationException("Unexpected OCR action layout");
+
+        void ExpectResult(string expected)
+        {
+            if (!model.IsEnabled || !plugin.IsEnabled || retry.IsEnabled || window.CombinedResults() != "")
+                throw new InvalidOperationException("OCR did not clear the old text and start a new request");
+            var ready = new System.Threading.Tasks.TaskCompletionSource();
+            void Changed(object sender, DependencyPropertyChangedEventArgs e)
+            {
+                if (retry.IsEnabled) ready.TrySetResult();
+            }
+            retry.IsEnabledChanged += Changed;
+            try { PluginChecks.WaitForOcr(ready.Task); }
+            finally { retry.IsEnabledChanged -= Changed; }
+            if (window.CombinedResults() != expected)
+                throw new InvalidOperationException($"Expected OCR result {expected}, got {window.CombinedResults()}");
+        }
+        // Match real input events so async recognition resumes on the WPF dispatcher.
+        void Select(ComboBox box, int index) =>
+            window.Dispatcher.Invoke(() => { box.SelectedIndex = index; }, DispatcherPriority.Normal);
+        Select(plugin, 1);
+        ExpectResult("default");
+        Select(model, 1);
+        ExpectResult("english");
+        Select(plugin, 0);
+        Select(plugin, 1);
+        ExpectResult("english");
+        Select(model, 0);
+        Select(plugin, 0);
+        Select(plugin, 1);
+        Select(model, 1);
+        ExpectResult("english");
+        Console.WriteLine("PASS OCR plugin and model changes rerun recognition, latest selection wins");
     }
 
     private static void CheckOcrEntryPoint(Application app)
@@ -207,6 +399,36 @@ internal static class TranslationMonitorChecks
                     throw new InvalidOperationException($"Translation moved on result expansion or collapse: {initial} -> {expanded} -> {collapsed}");
                 Console.WriteLine($"PASS stable translation on {screen.DeviceName}: {initial} -> {expanded}");
             }
+            var ocr = new Window { WindowStyle = WindowStyle.None, Opacity = 0,
+                ShowActivated = false, ShowInTaskbar = false };
+            ocr.Show();
+            try
+            {
+                var owner = new WindowInteropHelper(ocr).Handle;
+                foreach (var screen in screens)
+                foreach (bool nearRight in new[] { false, true })
+                {
+                    var area = screen.WorkingArea;
+                    int gap = (int)Math.Ceiling(8 * CaptureWindow.GetDpi(screen) / 96d);
+                    int width = area.Width / 3;
+                    int x = nearRight ? area.Right - width - 10 : area.Left + 10;
+                    int top = area.Top + area.Height / 5;
+                    SetWindowPos(owner, IntPtr.Zero, x, top, width, area.Height / 2, 0x0014);
+                    ReadBounds();
+                    var rect = new int[4];
+                    if (!GetWindowRect(owner, rect)) throw new InvalidOperationException("No OCR bounds");
+                    placement.Move(new System.Drawing.Rectangle(0, 0, 1, 1), ocr);
+                    var initial = ReadBounds();
+                    content.Height = 1200;
+                    var expanded = ReadBounds();
+                    content.Height = 250;
+                    if (initial.Top != rect[1] || expanded.Location != initial.Location || !area.Contains(expanded) ||
+                        (nearRight ? initial.Right != rect[0] - gap : initial.Left != rect[2] + gap))
+                        throw new InvalidOperationException($"Unexpected OCR translation placement: {initial} -> {expanded}");
+                    Console.WriteLine($"PASS aligned OCR translation on {screen.DeviceName}: {initial}");
+                }
+            }
+            finally { ocr.Close(); }
         }
         finally { window.Close(); }
     }

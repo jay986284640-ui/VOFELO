@@ -11,7 +11,7 @@ public static class Services
         if(config.ProxyMode!="Custom" || !Uri.TryCreate(config.ProxyUrl,UriKind.Absolute,out var uri) ||
            (uri.Scheme!="http" && uri.Scheme!="https" && uri.Scheme!="socks5") || string.IsNullOrEmpty(uri.Host) ||
            !string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath is not ("" or "/") || uri.Port==0 || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
-            throw new InvalidOperationException("代理地址需为 http://主机:端口、https://主机:端口 或 socks5://主机:端口，不含账号、路径及查询参数。");
+            throw new InvalidOperationException(UiText.Get("代理地址需为 http://主机:端口、https://主机:端口 或 socks5://主机:端口，不含账号、路径及查询参数。"));
     }
 
     public static HttpClient CreateClient(Settings config)
