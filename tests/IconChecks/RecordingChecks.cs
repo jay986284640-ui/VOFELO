@@ -226,15 +226,16 @@ internal static class RecordingChecks
                 throw new Exception("Recording entry lost physical screen selection");
         }
     }
+    // Load the compiled styles without starting the tray or registering global shortcuts.
+    private sealed class RecordingApplication : App
+    {
+        protected override void OnStartup(StartupEventArgs e) { }
+    }
+
     internal static void Run()
     {
-        var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
-        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(App).TypeHandle);
-        var xaml=System.Xml.Linq.XDocument.Load("src/VOFELO/App.xaml").Root!;
-        var resources=xaml.Elements().Single().Elements().Single();
-        resources.SetAttributeValue(System.Xml.Linq.XNamespace.Xmlns+"x",xaml.GetNamespaceOfPrefix("x")!.NamespaceName);
-        var context=new System.Windows.Markup.ParserContext { BaseUri=new Uri("pack://application:,,,/VOFELO;component/App.xaml") };
-        app.Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Parse(resources.ToString(),context);
+        var app=new RecordingApplication();
+        app.InitializeComponent();
         var bounds=Forms.Screen.PrimaryScreen!.WorkingArea;
         var region=new System.Drawing.Rectangle(bounds.Left+100,bounds.Top+100,320,240);
         VerifyEntry(region);

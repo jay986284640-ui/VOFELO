@@ -9,6 +9,9 @@ using VOFELO;
 
 internal static class SpeechWindowCheck
 {
+    [System.Runtime.InteropServices.DllImport("winmm.dll")]
+    private static extern uint waveOutGetNumDevs();
+
     internal static void Run()
     {
         var application=new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
@@ -41,6 +44,15 @@ internal static class SpeechWindowCheck
             DeveloperChecks.Equal(true,speechToken.IsCancellationRequested,"explicit close still stops speech");
             WaitUntil(()=>reading.IsCompleted,"cancelled speech completes");
 
+            if (waveOutGetNumDevs()==0 && Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")=="github-hosted")
+            {
+                using var input=new System.IO.MemoryStream(SpeechPlayback.CreateWarmupWave());
+                using var wave=new System.Media.SoundPlayer(input);
+                wave.Load();
+                if (!wave.IsLoadCompleted) throw new InvalidOperationException("Could not load the local WAV");
+                Console.WriteLine("::warning::No audio output device. Verified WAV loading and speech ownership, skipped physical playback.");
+                return;
+            }
             var media=Dispatcher.CurrentDispatcher.InvokeAsync(
                 ()=>SpeechPlayback.PlayAudioAsync(SpeechPlayback.CreateWarmupWave(),CancellationToken.None)).Task.Unwrap();
             WaitUntil(()=>media.IsCompleted,"local WAV playback reaches completion",TimeSpan.FromSeconds(15));

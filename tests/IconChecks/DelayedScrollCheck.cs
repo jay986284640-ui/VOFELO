@@ -31,12 +31,19 @@ internal static class DelayedScrollCheck
             if(FindControl(VisualTreeHelper.GetChild(node,i),name) is FrameworkElement child)return child;
         return null;
     }
-    private static void Click(ButtonBase b)
+    private static bool Click(ButtonBase b)
     {
         var point=b.PointToScreen(new Point(b.ActualWidth/2,b.ActualHeight/2));
-        Forms.Cursor.Position=new System.Drawing.Point((int)point.X,(int)point.Y);
+        var center=new System.Drawing.Point((int)point.X,(int)point.Y);
+        // Let WPF update hit testing after moving the pointer before sending the click.
+        if(Forms.Cursor.Position!=center || !b.IsMouseOver)
+        {
+            Forms.Cursor.Position=center;
+            return false;
+        }
         mouse_event(2,0,0,0,UIntPtr.Zero);
         mouse_event(4,0,0,0,UIntPtr.Zero);
+        return true;
     }
     internal static void Run(bool keyboard=false)
     {
@@ -105,7 +112,7 @@ internal static class DelayedScrollCheck
                 if(watch.Elapsed.TotalSeconds>18)
                 {
                     timer.Stop();
-                    Console.WriteLine($"Scroll timeout: stage={stage}, drag={dragStep}, foreground={GetForegroundWindow()}");
+                    Console.WriteLine($"Scroll timeout: target={targetHandle}, window={WindowFromPoint(new System.Drawing.Point((int)target.X,(int)target.Y))}, status={((session?.Content as System.Windows.Controls.DockPanel)?.Children.OfType<System.Windows.Controls.TextBlock>().FirstOrDefault()?.Text)}, stage={stage}, drag={dragStep}, foreground={GetForegroundWindow()}");
                     session?.Close();
                     selection?.Close();
                     loop.Continue=false;
@@ -131,7 +138,7 @@ internal static class DelayedScrollCheck
                     else
                     {
                         var grip=FindControl(selection,"拖动截图操作栏") ?? throw new Exception("Missing regular capture toolbar grip");
-                        var frame=((System.Windows.Controls.Canvas)selection.Content).Children.OfType<System.Windows.Shapes.Rectangle>().First();
+                        var frame=selection.SelectionCanvas.Children.OfType<System.Windows.Shapes.Rectangle>().First();
                         var position=grip.PointToScreen(new Point(grip.ActualWidth/2,grip.ActualHeight/2));
                         if(dragStep==0)
                         {
@@ -144,10 +151,15 @@ internal static class DelayedScrollCheck
                             Forms.Cursor.Position=new System.Drawing.Point((int)gripStart.X+32,(int)gripStart.Y+24);
                             dragStep++;return;
                         }
-                        mouse_event(4,0,0,0,UIntPtr.Zero);
-                        if(Math.Abs(position.X-gripStart.X-32)>1 || Math.Abs(position.Y-gripStart.Y-24)>1 || frame.PointToScreen(new Point())!=selectionStart)
-                            throw new Exception($"Incorrect regular toolbar drag: {position-gripStart}");
-                        Click(start);
+                        if(dragStep==2)
+                        {
+                            mouse_event(4,0,0,0,UIntPtr.Zero);
+                            if(Math.Abs(position.X-gripStart.X-32)>1 || Math.Abs(position.Y-gripStart.Y-24)>1 || frame.PointToScreen(new Point())!=selectionStart)
+                                throw new Exception($"Incorrect regular toolbar drag: {position-gripStart}");
+                            dragStep++;
+                            return;
+                        }
+                        if(!Click(start))return;
                     }
                     Console.WriteLine("Long capture requested");
                     stage++;
@@ -162,7 +174,7 @@ internal static class DelayedScrollCheck
                     }
                     if(keyboard && watch.ElapsedMilliseconds-shiftedAt<850)return;
                     if(!down.IsEnabled)throw new Exception("Idle page motion disabled vertical scrolling");
-                    Click(down);stage++;Console.WriteLine("Automatic scrolling requested");
+                    if(!Click(down))return;stage++;Console.WriteLine("Automatic scrolling requested");
                 }
                 else if(stage==2 && session!=null)
                 {

@@ -571,7 +571,7 @@ internal static class Program
         Click("文字");Click("斜体");Click("文字描边");Click("加粗");
         Invoke("StartText",new Point(10,10));((TextBox)Field("textEditor")).Text="Styled";Invoke("CommitText");
         var styled=(Control)drawingCanvas.Children[drawingCanvas.Children.Count-1];
-        if(styled.FontStyle!=FontStyles.Italic || styled.FontWeight!=FontWeights.Normal || !(bool)styled.GetType().GetProperty("HasOutline")!.GetValue(styled)!)throw new Exception("text style not committed");
+        if(styled.FontStyle!=FontStyles.Italic || styled.FontWeight!=FontWeights.Bold || !(bool)styled.GetType().GetProperty("HasOutline")!.GetValue(styled)!)throw new Exception("text style not committed");
         double textSize=(double)Field("annotationFontSize");Click("标号");fontButton.GetType().GetProperty("SelectedSize")!.SetValue(fontButton,32);
         if((double)Field("numberFontSize")!=32 || (double)Field("annotationFontSize")!=textSize)throw new Exception("number size must not overwrite text size");
         if(FindButton(editor,"标注字体").Visibility!=Visibility.Collapsed || ((FrameworkElement)FindButton(editor,"加粗").Parent).Visibility!=Visibility.Collapsed)throw new Exception("numbers must not expose font or style controls");

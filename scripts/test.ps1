@@ -177,7 +177,8 @@ try {
                 $run += @($arguments)
             }
             if ($Suite -eq 'Desktop') {
-                $limit = if ($id -like 'candidate-*') { 300 } else { 120 }
+                # recording-limits verifies a real five-minute MP4 plus finalization.
+                $limit = if ($id -eq 'recording-limits') { 360 } elseif ($id -like 'candidate-*') { 300 } else { 120 }
                 Invoke-DesktopCase $id $run $limit
             } else { Run-Logged (Join-Path $report "$id.log") $run }
         } catch {

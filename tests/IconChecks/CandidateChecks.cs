@@ -18,6 +18,14 @@ internal static class CandidateChecks
     private const string TranslationPrefix = "Translated: ";
 
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern nint FindWindow(string? className, string title);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    private static bool HasMainWindow(Process process)
+    {
+        if (process.HasExited) throw new InvalidOperationException($"Candidate exited with code {process.ExitCode}.");
+        var handle = FindWindow(null, UiText.Get("VOFELO · 翻译与 OCR"));
+        return handle != 0 && GetWindowThreadProcessId(handle, out uint owner) != 0 && owner == process.Id;
+    }
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
     [StructLayout(LayoutKind.Sequential)]
     private struct GuiThreadInfo
@@ -87,6 +95,8 @@ internal static class CandidateChecks
             }
 
             Step("Start candidate and confirm it remains running");
+            // A tray application can go idle before the window that registers shortcuts exists.
+            Wait(() => HasMainWindow(candidate), "candidate created its hotkey window");
             if (!candidate.WaitForInputIdle(15000)) throw new TimeoutException("Candidate UI did not become idle.");
             if(candidate.HasExited) throw new InvalidOperationException($"Candidate exited with code {candidate.ExitCode}.");
             FocusSource();
