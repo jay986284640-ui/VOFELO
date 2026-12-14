@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-$assets = @('VOFELO-win-x64.zip', 'VOFELO-win-x64-ecdict.zip') | ForEach-Object {
+$assets = @('VOFELO-win-x64.zip', 'VOFELO-win-x64-ecdict.zip', 'VOFELO-win-x64-lite.zip') | ForEach-Object {
     (Get-Item -LiteralPath (Join-Path $CandidateDirectory $_)).FullName
 }
 
@@ -23,7 +23,7 @@ if (-not $resolved -or ($resolved -split '\s+')[0] -cne $Commit) {
     throw "Tag $Tag does not point at tested commit $Commit."
 }
 
-# A draft keeps assets private until both uploads have succeeded.
+# A draft keeps assets private until all uploads have succeeded.
 $flags = @('--verify-tag','--draft','--generate-notes','--title',$Tag)
 if ($Tag -notmatch '\Av[0-9]+\.[0-9]+\.[0-9]+\z') { $flags += '--prerelease' }
 gh release create $Tag @flags @assets

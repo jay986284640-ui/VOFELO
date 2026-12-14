@@ -24,7 +24,8 @@ internal static class CandidateChecks
     internal static void Run(string directory, string edition)
     {
         CheckBundle(directory,edition);
-        InstallFixtures();
+        bool lite = edition == "lite";
+        if (!lite) InstallFixtures();
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var text = new TextBox {Text=Sample, FontSize=24, Margin=new Thickness(20)};
@@ -73,12 +74,26 @@ internal static class CandidateChecks
             Pump(1000);
             if(candidate.HasExited) throw new InvalidOperationException($"Candidate exited with code {candidate.ExitCode}.");
             FocusSource();
-            Step("Select the source text with Ctrl+A, then press Ctrl+2");
-            Shortcut(0x41);
-            Shortcut(0x32);
-            Wait(() => HasValue(candidate.Id, Sample), "translation input contains the selected text");
-            Wait(() => HasValue(candidate.Id, TranslationPrefix + Sample), "translation plugin result is rendered");
-            Click(candidate.Id, "关闭");
+            if (lite)
+            {
+                Step("Check Lite leaves translation and OCR shortcuts available");
+                foreach (byte key in new byte[] { 0x32, 0x33 })
+                {
+                    Shortcut(key);
+                    Pump(2500);
+                    if (GetForegroundWindow() != sourceHandle)
+                        throw new InvalidOperationException("Lite activated a plugin shortcut");
+                }
+            }
+            else
+            {
+                Step("Select the source text with Ctrl+A, then press Ctrl+2");
+                Shortcut(0x41);
+                Shortcut(0x32);
+                Wait(() => HasValue(candidate.Id, Sample), "translation input contains the selected text");
+                Wait(() => HasValue(candidate.Id, TranslationPrefix + Sample), "translation plugin result is rendered");
+                Click(candidate.Id, "关闭");
+            }
 
             FocusSource();
             Step("Press Ctrl+1, drag a region, and click Copy");
@@ -94,6 +109,11 @@ internal static class CandidateChecks
             if (Math.Abs(image.PixelWidth - (bottomRight.X-topLeft.X)) > 3 || Math.Abs(image.PixelHeight - (bottomRight.Y-topLeft.Y)) > 3)
                 throw new InvalidOperationException($"Copied image is {image.PixelWidth}x{image.PixelHeight}; expected drag dimensions {bottomRight.X-topLeft.X}x{bottomRight.Y-topLeft.Y}.");
             Wait(() => !Find(candidate.Id,"复制").Any(), "copy dismisses the screenshot overlay");
+            if (lite)
+            {
+                Step("PASS Lite capture without bundled plugins");
+                return;
+            }
 
             FocusSource();
             Step("Press Ctrl+3 and drag a region to open OCR");
@@ -123,6 +143,19 @@ internal static class CandidateChecks
     internal static void CheckBundle(string directory,string edition)
     {
         Storage.Root = Path.GetFullPath(directory);
+        if (edition == "lite")
+        {
+            if (Directory.Exists(Path.Combine(directory,"plugins")) ||
+                Directory.EnumerateFiles(directory,"*.potext",SearchOption.AllDirectories).Any() ||
+                File.Exists(Path.Combine(directory,"plugin-services.json")))
+                throw new InvalidOperationException("Lite must not ship plugins or plugin configuration");
+            var shortcuts = Storage.Load().ShortcutEnabled;
+            DeveloperChecks.Equal(true, shortcuts["区域截图"], "Lite enables region capture");
+            DeveloperChecks.Equal(true, shortcuts["延时截图"], "Lite enables delayed capture");
+            DeveloperChecks.Equal(false, shortcuts["选中文字翻译"], "Lite disables the translation shortcut");
+            DeveloperChecks.Equal(false, shortcuts["截图 OCR"], "Lite disables the OCR shortcut");
+            return;
+        }
         var catalog = PluginCatalog.Load();
         DeveloperChecks.Equal(0, catalog.LoadErrors.Count, "bundled plugin manifests load successfully");
         var ids = catalog.Services.Select(service => service.Package().Id).ToArray();
@@ -130,7 +163,7 @@ internal static class CandidateChecks
         {
             "standard" => "plugin.pot-google-translate",
             "offline" => PotPackage.EcdictId,
-            _ => throw new ArgumentException("Expected standard or offline.", nameof(edition))
+            _ => throw new ArgumentException("Expected standard, offline or lite.", nameof(edition))
         };
         string[] expected = [translation,"plugin.pot-deepseek-custom",PotPackage.AnkiCollectionId,
             "plugin.com.TechDecryptor.volcengine_tts",PotPackage.PaddleId];

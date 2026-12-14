@@ -301,7 +301,15 @@ public sealed class MainWindow : Window
         shortcutBoxes[DelayedShortcut]=Shortcut(4,DelayedShortcut,settings.ExtraHotkeys?.GetValueOrDefault(DelayedShortcut) ?? "");
         UpdateHotkeyIndicators();
         var shortcutsBar=new StackPanel { Orientation=Orientation.Horizontal };
-        AddButton(shortcutsBar,"恢复默认",()=> { var defaults=new Settings();delayPicker.SelectedIndex=Array.IndexOf(delayChoices,defaults.DelayedCaptureSeconds);captureKey.Text=defaults.CaptureHotkey;translateKey.Text=defaults.TranslateHotkey;ocrHotkey.Text=defaults.OcrHotkey;foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";foreach(var pair in shortcutToggles)pair.Value.IsChecked=defaults.ShortcutEnabled.GetValueOrDefault(pair.Key,true); });
+        AddButton(shortcutsBar,"恢复默认",()=>
+        {
+            var defaults=new Settings();
+            delayPicker.SelectedIndex=Array.IndexOf(delayChoices,defaults.DelayedCaptureSeconds);
+            captureKey.Text=defaults.CaptureHotkey;
+            translateKey.Text=defaults.TranslateHotkey;
+            ocrHotkey.Text=defaults.OcrHotkey;
+            foreach(var pair in shortcutBoxes)pair.Value.Text=defaults.ExtraHotkeys.GetValueOrDefault(pair.Key) ?? "";
+        }).ToolTip="仅恢复默认键位和截图延迟时间，保留当前勾选状态";
         AddButton(shortcutsBar,"全部禁用",()=> { foreach(var toggle in shortcutToggles.Values)toggle.IsChecked=false; });
         panel.Children.Add(new TextBlock { Text="勾选启用快捷功能 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · ⚠ 悬停查看异常", FontSize=12, Foreground=Palette.Muted, Margin=new Thickness(2,10,2,8), TextWrapping=TextWrapping.Wrap });
         var shortcutActions=new DockPanel { LastChildFill=false,HorizontalAlignment=HorizontalAlignment.Stretch };

@@ -13,7 +13,10 @@ dotnet run --project src/VOFELO/VOFELO.csproj -c Release
 
 ```powershell
 .\scripts\publish.ps1 -Runtime win-x64
+.\scripts\publish.ps1 -Runtime win-x64 -Lite
 ```
+
+第一条命令生成标准版，第二条生成精简版。精简版与标准版使用相同的编译参数，打包时跳过插件下载，将 [settings-lite.json](../scripts/settings-lite.json) 复制为运行目录下的 `settings.json`，仅关闭翻译和 OCR 快捷键。`-Lite` 与 `-Offline` 不能同时使用。
 
 脚本也接受 `win-x86`。输出位于 `dist/`，如同名输出目录已存在，先移走旧目录。各架构随附的插件和校验值见 [发布清单](../scripts/plugin-release.json)。
 

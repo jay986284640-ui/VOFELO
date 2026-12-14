@@ -51,6 +51,8 @@ jobs:
             asset: VOFELO-win-x64.zip
           - edition: offline
             asset: VOFELO-win-x64-ecdict.zip
+          - edition: lite
+            asset: VOFELO-win-x64-lite.zip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -59,7 +61,7 @@ jobs:
       - name: Build candidate
         env:
           EDITION: ${{ matrix.edition }}
-        run: ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline')
+        run: ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline') -Lite:($env:EDITION -eq 'lite')
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-${{ matrix.edition }}

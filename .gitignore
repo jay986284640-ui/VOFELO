@@ -12,6 +12,8 @@
 # Editors and OS files
 .vs/
 .vscode/launch.json
+/.vscode/tasks.json
+/scripts/vscode-build.ps1
 .idea/
 *.user
 *.suo

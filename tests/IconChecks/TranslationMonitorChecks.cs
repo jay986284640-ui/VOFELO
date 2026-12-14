@@ -159,15 +159,19 @@ internal static class TranslationMonitorChecks
         var placement = new TranslationPlacement(window, content);
         var handle = new WindowInteropHelper(window).EnsureHandle();
         window.Show();
-        void Check(Forms.Screen screen)
+        System.Drawing.Rectangle ReadBounds()
         {
             app.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var bounds = new int[4];
+            if (!GetWindowRect(handle, bounds)) throw new InvalidOperationException("No window bounds");
+            return System.Drawing.Rectangle.FromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
+        }
+        void Check(Forms.Screen screen)
+        {
+            var actual = ReadBounds();
             var area = screen.WorkingArea;
             var dpi = CaptureWindow.GetDpi(screen);
             var size = TranslationPlacement.AutoSize(WindowLayout.Available(area.Width, area.Height, dpi), content.Height + 16);
-            var bounds = new int[4];
-            if (!GetWindowRect(handle, bounds)) throw new InvalidOperationException("No window bounds");
-            var actual = System.Drawing.Rectangle.FromLTRB(bounds[0], bounds[1], bounds[2], bounds[3]);
             Console.WriteLine($"{screen.DeviceName} {dpi} DPI {actual}");
             if (!area.Contains(actual) || Math.Abs(actual.Width - size.Width * dpi / 96) > 1 ||
                 Math.Abs(actual.Height - size.Height * dpi / 96) > 1)
@@ -175,6 +179,7 @@ internal static class TranslationMonitorChecks
         }
         try
         {
+            ReadBounds(); // Finish the initial layout before testing full-height placement.
             foreach (var screen in screens.Append(screens[0]))
             {
                 var area = screen.WorkingArea;
@@ -189,6 +194,19 @@ internal static class TranslationMonitorChecks
             }
             content.Height = 250;
             Check(screens[0]);
+            foreach (var screen in screens)
+            {
+                var area = screen.WorkingArea;
+                placement.Move(new System.Drawing.Rectangle(area.Left + area.Width / 3, area.Top + area.Height / 2, 120, 20));
+                var initial = ReadBounds();
+                content.Height = 1200;
+                var expanded = ReadBounds();
+                content.Height = 250;
+                var collapsed = ReadBounds();
+                if (expanded.Location != initial.Location || !area.Contains(expanded) || collapsed != initial)
+                    throw new InvalidOperationException($"Translation moved on result expansion or collapse: {initial} -> {expanded} -> {collapsed}");
+                Console.WriteLine($"PASS stable translation on {screen.DeviceName}: {initial} -> {expanded}");
+            }
         }
         finally { window.Close(); }
     }
