@@ -49,6 +49,14 @@ internal static class DelayedScrollCheck
     {
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source=new Uri("/VOFELO;component/Assets/FluentIcons.xaml",UriKind.Relative) });
+        // The scroll buttons need a painted hit surface. The target window uses a
+        // separate dispatcher, so share only frozen brushes across the two threads.
+        app.Resources.Add("Field",Brushes.White);
+        app.Resources.Add("Hover",Brushes.LightGray);
+        app.Resources.Add("Text",Brushes.Black);
+        app.Resources.Add("Accent",Brushes.Teal);
+        app.Resources.Add("OnAccent",Brushes.White);
+        app.Resources.Add("Line",Brushes.Gray);
         app.Resources.Add("DropdownMenuItem",new Style(typeof(System.Windows.Controls.MenuItem)));
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         var previous=Forms.Cursor.Position;
@@ -61,7 +69,7 @@ internal static class DelayedScrollCheck
             for(int i=0;i<300;i++)
                 rows.Children.Add(new System.Windows.Controls.TextBlock { Text=$"{i}   {new string((char)('A'+i%26),12+i%50)}",FontSize=22 });
             scroller=new System.Windows.Controls.ScrollViewer { Content=rows };
-            targetWindow=new Window { Content=scroller, Background=Brushes.White,
+            targetWindow=new Window { Content=scroller, Background=Brushes.White,Topmost=true,
                 WindowStyle=WindowStyle.None, WindowStartupLocation=WindowStartupLocation.CenterScreen, Width=850,Height=600 };
             targetWindow.Closed+=(_,_)=>Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
             targetWindow.Show();

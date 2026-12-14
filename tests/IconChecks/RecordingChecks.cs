@@ -106,7 +106,7 @@ internal static class RecordingChecks
                 timer.Start();Click("record");timer.Stop();
                 if(!handled)throw new Exception("Save dialog was not presented");
             }
-            Choose(true);
+            Console.WriteLine("Checking recording save dialogs");Choose(true);
             if(panel.GetType().GetField("recorder",Members)!.GetValue(panel)!=null)throw new Exception("Cancel started the recording");
             Choose(false);
             Pump(800);
@@ -122,16 +122,22 @@ internal static class RecordingChecks
             marker.HorizontalOffset=offset.X;marker.VerticalOffset=offset.Y;
             target.ToolTip=marker;
             ToolTipService.SetInitialShowDelay(target,30);
-            void Hover()
+            void Hover(Button button)
             {
-                var p=target.PointToScreen(new Point(target.ActualWidth/2,target.ActualHeight/2));
+                var p=button.PointToScreen(new Point(button.ActualWidth/2,button.ActualHeight/2));
                 Forms.Cursor.Position=new System.Drawing.Point((int)p.X,(int)p.Y);Pump(250);
             }
-            Hover();
+            Console.WriteLine("Checking paused tooltip");
+            Hover(target);
             if(!marker.IsOpen)throw new Exception("Paused tooltip did not open");
+            // Move off the annotation button before resuming, as a user clicking Pause would.
+            Console.WriteLine("Resuming from the pause button");
+            Hover((Button)Read("pause"));
+            if(marker.IsOpen)throw new Exception("Paused tooltip remained open after leaving the annotation button");
             Click("pause");
             Pump(150);
-            Forms.Cursor.Position=previous;Pump(150);Hover();
+            Console.WriteLine("Checking active recording tooltip");
+            Hover(target);
             if(!marker.IsOpen)throw new Exception("Recording tooltip is hidden while capturing");
             var editor=(EditorWindow)Read("annotations");
             var bar=(Panel)typeof(EditorWindow).GetField("InlineBar",Members)!.GetValue(editor)!;
@@ -139,6 +145,7 @@ internal static class RecordingChecks
             int y=12;
             foreach(string name in new[]{"形状","线条","书写","文字","标号","马赛克"})
             {
+                Console.WriteLine($"Checking recording annotation at y={y}");
                 buttons.Single(b=>Equals(b.ToolTip,name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Pump(150);
                 var point=ink.PointToScreen(new Point(32,y));
@@ -163,7 +170,7 @@ internal static class RecordingChecks
             Click("redo");
             if(ink.Children.Count!=6 || ink.Children[5] is not System.Windows.Shapes.Path { Fill: ImageBrush,Data: RectangleGeometry })
                 throw new Exception("Recording mosaic restoration failed");
-            Click("pen");Pump(200);Click("record");
+            Console.WriteLine("Finishing annotated recording");Click("pen");Pump(200);Click("record");
             for(int i=0;i<60 && panel.IsVisible;i++)Pump(100);
             using var input=File.OpenRead(path);
             var frames=new GifBitmapDecoder(input,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames;
@@ -206,7 +213,7 @@ internal static class RecordingChecks
     private static void Pump(int ms)
     {
         var frame=new DispatcherFrame();
-        var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(ms) };
+        var timer=new DispatcherTimer(DispatcherPriority.Normal) { Interval=TimeSpan.FromMilliseconds(ms) };
         timer.Tick+=(_,_)=>{ timer.Stop();frame.Continue=false; };
         timer.Start();Dispatcher.PushFrame(frame);
     }
