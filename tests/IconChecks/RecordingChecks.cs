@@ -40,6 +40,7 @@ internal static class RecordingChecks
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint SendMessage(nint window,uint msg,nint param,string text);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint window,System.Text.StringBuilder text,int length);
     [DllImport("user32.dll")] private static extern bool PostMessageW(nint window,uint msg,nint param,nint data);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags,int dx,int dy,uint data,nuint extra);
     private static string WindowClass(nint window)
@@ -86,6 +87,7 @@ internal static class RecordingChecks
             void Choose(bool cancel)
             {
                 bool handled=false;
+                var wait=System.Diagnostics.Stopwatch.StartNew();
                 var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};
                 timer.Tick+=(_,_)=>{
                     nint dialog=0;
@@ -96,15 +98,33 @@ internal static class RecordingChecks
                     if(dialog==0)return;
                     if(!cancel)
                     {
-                        nint edit=0;
-                        EnumChildWindows(dialog,(wnd,_)=>{if(WindowClass(wnd)!="Edit")return true;edit=wnd;return false;},0);
-                        if(edit==0)return;
-                        SendMessage(edit,0x000c,0,path);
+                        // The first Edit may be the search field. Find the suggested file
+                        // name and confirm the replacement on a later dispatcher tick.
+                        bool ready=false;
+                        EnumChildWindows(dialog,(wnd,_)=>{
+                            if(!IsWindowVisible(wnd) || WindowClass(wnd)!="Edit")return true;
+                            var value=new System.Text.StringBuilder(1024);
+                            GetWindowText(wnd,value,value.Capacity);
+                            string current=value.ToString();
+                            if(current==path)ready=true;
+                            else if(current.StartsWith("录制_",StringComparison.Ordinal) ||
+                                    current.EndsWith(".gif",StringComparison.OrdinalIgnoreCase))
+                                SendMessage(wnd,0x000c,0,path);
+                            else return true;
+                            return false;
+                        },0);
+                        if(!ready)
+                        {
+                            if(wait.Elapsed.TotalSeconds<10)return;
+                            timer.Stop();
+                            PostMessageW(dialog,0x0111,2,0);
+                            return;
+                        }
                     }
                     handled=true;timer.Stop();PostMessageW(dialog,0x0111,cancel?2:1,0);
                 };
                 timer.Start();Click("record");timer.Stop();
-                if(!handled)throw new Exception("Save dialog was not presented");
+                if(!handled)throw new Exception("Save dialog or its filename field was unavailable");
             }
             Console.WriteLine("Checking recording save dialogs");Choose(true);
             if(panel.GetType().GetField("recorder",Members)!.GetValue(panel)!=null)throw new Exception("Cancel started the recording");
@@ -113,6 +133,9 @@ internal static class RecordingChecks
                 "recording control to start capturing");
             Click("pause");
             var recorder=Read("recorder");
+            var destination=(string)typeof(RegionRecorder).GetField("path",Members)!.GetValue(recorder)!;
+            if(!String.Equals(destination,path,StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"Unexpected recording destination: {destination}, expected {path}");
             TimeSpan Elapsed()=>(TimeSpan)recorder.GetType().GetProperty("Elapsed",Members)!.GetValue(recorder)!;
             var start=Elapsed();Pump(200);
             if(start!=Elapsed())throw new Exception("Pause button did not suspend the session");
@@ -172,7 +195,7 @@ internal static class RecordingChecks
             if(ink.Children.Count!=6 || ink.Children[5] is not System.Windows.Shapes.Path { Fill: ImageBrush,Data: RectangleGeometry })
                 throw new Exception("Recording mosaic restoration failed");
             Console.WriteLine("Finishing annotated recording");Click("pen");Pump(200);Click("record");
-            for(int i=0;i<60 && panel.IsVisible;i++)Pump(100);
+            WaitUntil(()=>!panel.IsVisible && File.Exists(path),"annotated GIF to finish saving");
             using var input=File.OpenRead(path);
             var frames=new GifBitmapDecoder(input,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames;
             var pixels=ScrollStitcher.Read(frames.Last());
