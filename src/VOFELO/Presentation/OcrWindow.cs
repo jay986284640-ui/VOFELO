@@ -15,25 +15,30 @@ namespace VOFELO;
 
 internal sealed class OcrWindow : Window
 {
-    private readonly Image preview = new() { Stretch = Stretch.Uniform };
+    private readonly Image preview = new() { Stretch = Stretch.Uniform, FlowDirection = FlowDirection.LeftToRight };
     private readonly Func<Settings> settings;
     private readonly PluginCatalog catalog;
     private readonly ComboBox serviceSelector=new();
     private readonly ComboBox language=new();
-    private readonly Grid results=new();
-    private readonly Dictionary<string,TextBox> serviceOutputs=new();
-    private readonly Dictionary<string,string> recognitionResults=new();
+    private readonly TextBlock heading = new() { FontWeight=FontWeights.SemiBold, TextWrapping=TextWrapping.Wrap,
+        Margin=new Thickness(2,2,2,6) };
+    private readonly TextBox output = new() { AcceptsReturn=true, TextWrapping=TextWrapping.Wrap, IsReadOnly=true,
+        VerticalScrollBarVisibility=ScrollBarVisibility.Auto, Background=Brushes.Transparent,
+        BorderThickness=new Thickness(0), Margin=new Thickness(0), Padding=new Thickness(10,8,10,4) };
+    private bool updatingSelectors;
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap};
-    private readonly Button retry=ActionButton("重新识别","arrow_clockwise");
-    private readonly Button translate=ActionButton("翻译","translate");
-    private readonly Button copyText=ActionButton("复制文本","copy");
+    private readonly Button retry=ActionButton(UiText.Get("重新识别"),"arrow_clockwise");
+    private readonly Button translate=ActionButton(UiText.Get("翻译"),"translate");
+    private readonly Button copyText=ActionButton(UiText.Get("复制文本"),"copy");
     private CancellationTokenSource? pending;
     private bool confirmingRemote;
     internal bool SelectingImage { get; set; }
+    internal bool SuspendAutoClose => SelectingImage || confirmingRemote;
     internal OcrWindow(Func<Settings> currentSettings,PluginCatalog catalog,Action<string> translateText)
     {
         settings=currentSettings;this.catalog=catalog;
         if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
+        if (UiText.Language == "ar") FlowDirection = FlowDirection.RightToLeft;
         Title="VOFELO";Width=800;Height=420;MinWidth=630;MinHeight=310;
         WindowLayout.Track(this);
         WindowStyle=WindowStyle.None;
@@ -43,21 +48,30 @@ internal sealed class OcrWindow : Window
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46)});
         toolbar.ColumnDefinitions.Add(new ColumnDefinition());
         toolbar.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(46)});
-        var pin=CaptionButton("置顶窗口","pin",()=>{});
-        pin.Click+=(_,_)=>{Topmost=!Topmost;pin.Background=Topmost?Palette.Selected:Brushes.Transparent;pin.Foreground=Topmost?Palette.Accent:Palette.Muted;pin.ToolTip=Topmost?"已置顶，点击取消置顶":"置顶窗口";};
+        var pin=CaptionButton(UiText.Get("置顶窗口"),"pin",()=>{});
+        pin.Click+=(_,_)=>{Topmost=!Topmost;pin.Background=Topmost?Palette.Selected:Brushes.Transparent;pin.Foreground=Topmost?Palette.Accent:Palette.Muted;pin.ToolTip=Topmost?UiText.Get("已置顶，点击取消置顶"):UiText.Get("置顶窗口");};
         Grid.SetColumn(pin,0);toolbar.Children.Add(pin);
         var titleContent=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         titleContent.Children.Add(new Image {Source=new BitmapImage(new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico")),Width=18,Height=18,Margin=new Thickness(0,0,7,0)});
         titleContent.Children.Add(new TextBlock {Text="VOFELO",FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center});
         var centeredTitle=new ContentControl {Content=titleContent,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
         Grid.SetColumn(centeredTitle,0);Grid.SetColumnSpan(centeredTitle,3);toolbar.Children.Add(centeredTitle);
-        var close=CaptionButton("关闭","dismiss",Close,true);Grid.SetColumn(close,2);toolbar.Children.Add(close);
+        var close=CaptionButton(UiText.Get("关闭"),"dismiss",Close,true);Grid.SetColumn(close,2);toolbar.Children.Add(close);
         DockPanel.SetDock(toolbar,Dock.Top);root.Children.Add(toolbar);
-        language.MinWidth=95;language.Height=32;language.Margin=new Thickness(2);language.Padding=new Thickness(6,0,22,0);language.ToolTip="识别语言";
-        serviceSelector.MinWidth=125;serviceSelector.Height=32;serviceSelector.Margin=new Thickness(2);serviceSelector.Padding=new Thickness(6,0,22,0);serviceSelector.ToolTip="选择文字识别插件";
+        language.MinWidth=95;language.Height=32;language.Margin=new Thickness(2);language.Padding=new Thickness(6,0,22,0);language.ToolTip=UiText.Get("识别语言");
+        serviceSelector.MinWidth=125;serviceSelector.Height=32;serviceSelector.Margin=new Thickness(2);serviceSelector.Padding=new Thickness(6,0,22,0);serviceSelector.ToolTip=UiText.Get("选择文字识别插件");
         serviceSelector.DisplayMemberPath=nameof(PluginInstance.Name);
         serviceSelector.SelectedValuePath=nameof(PluginInstance.Key);
-        serviceSelector.SelectionChanged+=(_,_)=>ShowSelectedResult();
+        serviceSelector.SelectionChanged += async (_, _) =>
+        {
+            if (updatingSelectors) return;
+            await Identify(serviceChanged: true);
+        };
+        language.SelectionChanged += async (_, _) =>
+        {
+            if (updatingSelectors || language.SelectedItem == null) return;
+            await Identify(modelChanged: true);
+        };
         retry.Click+=async (_,_)=>await Identify();
         translate.Click+=(_,_)=>translateText(CombinedResults());
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
@@ -76,15 +90,26 @@ internal sealed class OcrWindow : Window
         var leftTools=Tools(left);
         leftTools.Children.Add(serviceSelector);
         leftTools.Children.Add(language);
-        var copy=ActionButton("复制图片","copy");leftTools.Children.Add(copy);copy.Click+=(_,_)=>Clipboard.SetImage((BitmapSource)preview.Source);
+        var copy=ActionButton(UiText.Get("复制图片"),"copy");leftTools.Children.Add(copy);copy.Click+=(_,_)=>Clipboard.SetImage((BitmapSource)preview.Source);
         left.Children.Add(preview);
-        var rightTools=Tools(right);
-        rightTools.Children.Add(copyText);copyText.Click+=(_,_)=>Clipboard.SetText(CombinedResults());
-        rightTools.Children.Add(retry);rightTools.Children.Add(translate);
-        right.Children.Add(results);
+        DockPanel.SetDock(heading, Dock.Top);
+        right.Children.Add(heading);
+        var editor = new DockPanel();
+        right.Children.Add(new Border { Background=Palette.Field, BorderBrush=Palette.Line,
+            BorderThickness=new Thickness(1), CornerRadius=new CornerRadius(6), Child=editor });
+        var actions = new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(4),
+            HorizontalAlignment=FlowDirection == FlowDirection.RightToLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right };
+        DockPanel.SetDock(actions, Dock.Bottom);
+        actions.Children.Add(retry);
+        actions.Children.Add(copyText);
+        actions.Children.Add(translate);
+        copyText.Click += (_, _) => Clipboard.SetText(CombinedResults());
+        editor.Children.Add(actions);
+        editor.Children.Add(output);
+        UpdateActions();
         Deactivated += (_, _) =>
         {
-            if (!Topmost && !SelectingImage && !confirmingRemote)
+            if (!SuspendAutoClose)
                 Dispatcher.InvokeAsync(DismissIfInactive, System.Windows.Threading.DispatcherPriority.Background);
         };
         Closed+=(_,_)=>CancelRecognition();
@@ -92,8 +117,8 @@ internal sealed class OcrWindow : Window
 
     internal void DismissIfInactive()
     {
-        if (IsVisible && !IsActive && !Topmost && !SelectingImage && !confirmingRemote)
-            Close();
+        if (!IsVisible || SuspendAutoClose) return;
+        TranslationPopupFocus.DismissIfOutside();
     }
 
     private void CancelRecognition()
@@ -107,9 +132,6 @@ internal sealed class OcrWindow : Window
     {
         CancelRecognition();
         preview.Source = source;
-        recognitionResults.Clear();
-        serviceSelector.IsEnabled = language.IsEnabled = true;
-        Refresh();
         WindowState = WindowState.Normal;
         WindowLayout.CenterOn(this, screen);
         if (!IsVisible) Show();
@@ -143,69 +165,83 @@ internal sealed class OcrWindow : Window
         Padding=new Thickness(0),Margin=new Thickness(2),Focusable=false
     };
 
-    private void Refresh()
+    private void RememberModel()
     {
-        string? previous=serviceSelector.SelectedValue as string;
-        var previousLanguage = (language.SelectedItem as ComboBoxItem)?.Tag;
-        var enabled=catalog.Services.Where(s=>s.Enabled && s.Kind=="recognize").ToList();
-        serviceSelector.ItemsSource=enabled;
-        serviceSelector.SelectedValue=enabled.Any(plugin=>plugin.Key==previous)?previous:enabled.FirstOrDefault()?.Key;
-        ShowSelectedResult(serviceSelector.SelectedItem as PluginInstance);
-        if (previousLanguage != null && Equals(previous, serviceSelector.SelectedValue) &&
-            language.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, previousLanguage)) is { } match)
-            language.SelectedItem = match;
+        if (serviceSelector.SelectedItem is not PluginInstance service ||
+            language.SelectedItem is not ComboBoxItem { Tag: string model }) return;
+        var current = settings();
+        current.OcrServiceKey = service.Key;
+        current.OcrModels ??= new();
+        current.OcrModels[service.Key] = model;
+        try { Storage.Save(current); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, UiText.Get("保存失败")); }
     }
-    private void ShowSelectedResult(PluginInstance? selected=null)
+
+    // Rebuilding the model list raises SelectionChanged too. Only the outer change starts OCR.
+    private void RefreshSelectors(string? requested, string? model, HashSet<string>? failed)
     {
-        selected??=serviceSelector.SelectedItem as PluginInstance;
-        results.Children.Clear();results.RowDefinitions.Clear();serviceOutputs.Clear();language.Items.Clear();
-        if(selected is {Enabled:true,Kind:"recognize"})
+        updatingSelectors = true;
+        try
         {
-            var package=selected.Package();
-            foreach(var pair in package.Language)
-                language.Items.Add(new ComboBoxItem {Tag=pair.Key,Content=pair.Key switch {
-                    "auto"=>package.Id==PotPackage.PaddleId?"中文模型":"自动",
-                    "zh_cn"=>"简体中文","zh_tw"=>"繁体中文","en"=>"英语","ja"=>"日语","ko"=>"韩语",_=>pair.Value }});
-            if(language.Items.Count==0)language.Items.Add(new ComboBoxItem {Tag="auto",Content="服务默认"});
-            language.SelectedIndex=0;
-            AddResult(selected.Key,selected.Name);
-            if(recognitionResults.TryGetValue(selected.Key,out var value))serviceOutputs[selected.Key].Text=value;
-            status.Text=selected.LocalOnly?"识别结果来自所选本地服务":"识别结果来自所选服务";
+            var current = settings();
+            var available = catalog.Available("recognize")
+                .Where(pair => failed?.Contains(pair.Service.Key) != true).ToList();
+            var (selected, package) = available.FirstOrDefault(pair => pair.Service.Key == requested,
+                available.FirstOrDefault());
+            var services = available.Select(pair => pair.Service).ToList();
+            if (!serviceSelector.Items.Cast<PluginInstance>().SequenceEqual(services))
+                serviceSelector.ItemsSource = services;
+            serviceSelector.SelectedItem = selected;
+            heading.Text = selected?.Name ?? "";
+            language.Items.Clear();
+            if (package != null)
+            {
+                foreach(var pair in package.Language)
+                    language.Items.Add(new ComboBoxItem {Tag=pair.Key,Content=pair.Key switch {
+                        "auto"=>package.Id==PotPackage.PaddleId?UiText.Get("中文模型"):UiText.Get("自动"),
+                        "zh_cn"=>UiText.Get("简体中文"),"zh_tw"=>UiText.Get("繁体中文"),"en"=>UiText.Get("英语"),"ja"=>UiText.Get("日语"),"ko"=>UiText.Get("韩语"),_=>pair.Value }});
+            }
+            if (language.Items.Count == 0)
+                language.Items.Add(new ComboBoxItem { Tag="auto", Content=UiText.Get("服务默认") });
+            var saved = selected == null ? null : selected.Key == requested && model != null
+                ? model : current.OcrModels?.GetValueOrDefault(selected.Key);
+            var match = language.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, saved));
+            language.SelectedItem = match ?? language.Items[0];
         }
-        else
-        {
-            language.Items.Add(new ComboBoxItem {Tag="auto",Content="服务默认"});
-            language.SelectedIndex=0;
-            status.Text="没有启用的文字识别服务。请在外接服务中启用一个插件。";
-        }
-        UpdateActions();
+        finally { updatingSelectors = false; }
     }
-    private void AddResult(string key,string title)
-    {
-        results.RowDefinitions.Add(new RowDefinition {Height=GridLength.Auto});
-        results.RowDefinitions.Add(new RowDefinition {Height=new GridLength(1,GridUnitType.Star)});
-        var heading=new TextBlock {Text=title,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,
-            Margin=new Thickness(2,2,2,6)};
-        Grid.SetRow(heading,0);results.Children.Add(heading);
-        var output=new TextBox {AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,IsReadOnly=true,MinHeight=48,
-            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalAlignment=VerticalAlignment.Stretch};
-        output.Text=recognitionResults.GetValueOrDefault(key,"");
-        Grid.SetRow(output,1);results.Children.Add(output);serviceOutputs[key]=output;
-    }
+
     private void UpdateActions()
     {
-        retry.IsEnabled=pending==null && serviceSelector.SelectedItem is PluginInstance {Enabled:true,Kind:"recognize"};
-        translate.IsEnabled=copyText.IsEnabled=pending==null && !string.IsNullOrWhiteSpace(CombinedResults());
+        retry.IsEnabled = pending == null && preview.Source != null &&
+            serviceSelector.SelectedItem is PluginInstance { Enabled:true, Kind:"recognize" };
+        translate.IsEnabled = copyText.IsEnabled = pending == null && !string.IsNullOrWhiteSpace(output.Text);
     }
-    internal string CombinedResults()=>string.Join(Environment.NewLine+Environment.NewLine,
-        serviceOutputs.Values.Select(output=>output.Text.Trim()).Where(value=>!string.IsNullOrWhiteSpace(value)));
-    private async Task Identify()
+
+    internal string CombinedResults() => output.Text.Trim();
+
+    private async Task Identify(bool serviceChanged = false, bool modelChanged = false, HashSet<string>? failed = null)
     {
-        if(pending!=null)return;
-        if(serviceSelector.SelectedItem is not PluginInstance selected || !selected.Enabled || selected.Kind!="recognize")
-        {status.Text="没有启用的文字识别服务。请在外接服务中启用一个插件。";return;}
-        using var cancel=new CancellationTokenSource();pending=cancel;
-        language.IsEnabled=false;serviceSelector.IsEnabled=false;retry.IsEnabled=false;UpdateActions();
+        CancelRecognition();
+        output.Clear();
+        var requested = serviceChanged || modelChanged || failed != null
+            ? (serviceSelector.SelectedItem as PluginInstance)?.Key
+            : settings().OcrServiceKey;
+        var selectedModel = modelChanged ? (language.SelectedItem as ComboBoxItem)?.Tag as string : null;
+        RefreshSelectors(requested, selectedModel, failed);
+        UpdateActions();
+        if (preview.Source is not BitmapSource image || language.SelectedItem is not ComboBoxItem model) return;
+        if (serviceSelector.SelectedItem is not PluginInstance { Enabled:true, Kind:"recognize" } selected)
+        {
+            status.Text = catalog.Services.Any(s => s.Enabled && s.Kind == "recognize")
+                ? UiText.Get("插件资源缺失或损坏")
+                : UiText.Get("没有启用的文字识别服务。请在外接服务中启用一个插件。");
+            return;
+        }
+        if ((serviceChanged || modelChanged) && requested == selected.Key) RememberModel();
+        using var cancel = new CancellationTokenSource();
+        pending = cancel;
+        UpdateActions();
         try
         {
             var current=settings();
@@ -213,44 +249,47 @@ internal sealed class OcrWindow : Window
             {
                 MessageBoxResult answer;
                 confirmingRemote = true;
-                try { answer = MessageBox.Show(this,"将选区图片发送给已启用的远程 OCR 插件，继续？","文字识别",MessageBoxButton.YesNo); }
+                try { answer = MessageBox.Show(this,UiText.Get("将选区图片发送给已启用的远程 OCR 插件，继续？"),UiText.Get("文字识别"),MessageBoxButton.YesNo); }
                 finally { confirmingRemote = false; }
                 if (pending != cancel) return;
-                if (answer != MessageBoxResult.Yes) { status.Text="已取消远程服务";return; }
+                if (answer != MessageBoxResult.Yes) { status.Text=UiText.Get("已取消远程服务");return; }
             }
-            if(!serviceOutputs.TryGetValue(selected.Key,out var output))return;
-            try
-            {
-                output.Text="识别中…";
-                using var stream=new MemoryStream();var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create((BitmapSource)preview.Source));encoder.Save(stream);
-                var lang=(string)((ComboBoxItem)language.SelectedItem).Tag;
-                var text=await PotRuntime.InvokeAsync(selected,Convert.ToBase64String(stream.ToArray()),lang,"",current,cancel.Token);
-                if (pending != cancel) return;
-                output.Text=text;
-                status.Text="识别完成";
-            }
-            catch(OperationCanceledException) { throw; }
-            catch(Exception ex)
-            {
-                if (pending != cancel) return;
-                output.Text="识别失败："+ex.Message;status.Text="识别失败";
-            }
-            recognitionResults[selected.Key]=output.Text;
+            status.Text = UiText.Get("识别中…");
+            using var stream = new MemoryStream();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            encoder.Save(stream);
+            var text = await PotRuntime.InvokeAsync(selected, Convert.ToBase64String(stream.ToArray()),
+                (string)model.Tag, "", current, cancel.Token);
+            if (pending != cancel) return;
+            output.Text = text;
+            status.Text = UiText.Get("识别完成");
         }
-        catch(OperationCanceledException)
+        catch (OperationCanceledException)
         {
-            if (pending == cancel)
-            {
-                if (serviceOutputs.TryGetValue(selected.Key, out var output)) output.Text = "";
-                status.Text="识别已取消或超时";
-            }
+            if (pending == cancel) status.Text = UiText.Get("识别已取消或超时");
         }
-        catch(Exception ex){if (pending == cancel) status.Text="识别失败："+ex.Message;}
+        catch (Exception ex)
+        {
+            if (pending != cancel) return;
+            // Native dependencies can fail only when the worker runs. Never retry a
+            // cancellation or replay an ordinary remote request on a different service.
+            if (serviceSelector.Items.Count > 1 && (selected.LocalOnly || selected.CheckPackage(out _) == null))
+            {
+                failed ??= new();
+                failed.Add(selected.Key);
+                pending = null;
+                await Identify(failed: failed);
+                return;
+            }
+            status.Text = UiText.Get("识别失败：") + ex.Message;
+        }
         finally
         {
             if (pending == cancel)
             {
-                pending=null;language.IsEnabled=true;serviceSelector.IsEnabled=true;UpdateActions();
+                pending = null;
+                UpdateActions();
             }
         }
     }

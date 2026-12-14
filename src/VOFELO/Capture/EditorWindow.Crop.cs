@@ -25,7 +25,7 @@ public sealed partial class EditorWindow
     private void AddCropTool(Panel bar)
     {
         cropButton=Icons.Button("裁剪",true);
-        cropButton.ToolTip="裁剪：拖动边框调整范围，Enter 应用，Esc 取消";
+        cropButton.ToolTip=UiText.Get("裁剪：拖动边框调整范围，Enter 应用，Esc 取消");
         bar.Children.Add(cropButton);
         cropButton.Click+=(_,_)=>{
             if(Cropping) { ConfirmCrop();return; }

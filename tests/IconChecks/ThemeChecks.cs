@@ -70,9 +70,10 @@ internal static class ThemeChecks
         CheckTranslationResize();
         var main = new MainWindow();
         Render(main.CreateSettingsWindow(), "settings", 864, 580);
+        CheckPluginDialog();
         CheckAppearance();
         CheckShortcutReset();
-        CheckPluginDialog();
+
         Render(new TranslationWindow(new PluginCatalog(), () => new Settings(), new SpeechPlayback()), "translation", (int)compact.Width, (int)compact.Height);
         Render(new OcrWindow(() => new Settings(), new PluginCatalog(), _ => { }), "ocr", 630, 310);
         Console.WriteLine("Theme and DPI checks passed");
@@ -108,7 +109,11 @@ internal static class ThemeChecks
         tabs.SelectedItem = general;
         var page = (StackPanel)((ScrollViewer)general.Content).Content;
         var appearance = (StackPanel)page.Children.OfType<Border>().First().Child;
-        var picker = appearance.Children.OfType<DockPanel>().Single().Children.OfType<ComboBox>().Single();
+        var pickers = appearance.Children.OfType<DockPanel>().SelectMany(row => row.Children.OfType<ComboBox>());
+        var language = pickers.Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "软件语言");
+        if (language.Items.Count != 9 || !Equals(language.SelectedValue, "zh-CN"))
+            throw new InvalidOperationException("Expected nine UI languages and Simplified Chinese by default");
+        var picker = pickers.Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == "主题模式");
         if (!Equals(picker.SelectedValue, "System"))
             throw new InvalidOperationException("Existing profiles must follow the system by default");
         foreach (string mode in new[] { "Light", "Dark", "System" })
@@ -120,6 +125,120 @@ internal static class ThemeChecks
                 throw new InvalidOperationException($"Theme selection failed: {mode}");
         }
         Render(window, "appearance", 864, 580);
+        foreach (ComboBoxItem option in language.Items)
+        {
+            var code = (string)option.Tag;
+            UiText.Language = code;
+            var localized = new MainWindow(new Settings { UiLanguage = code }).CreateSettingsWindow(2);
+            var navigation = ((DockPanel)localized.Content).Children.OfType<TabControl>().Single();
+            var selected = (TabItem)navigation.SelectedItem;
+            var body = (StackPanel)((ScrollViewer)selected.Content).Content;
+            var section = (StackPanel)body.Children.OfType<Border>().First().Child;
+            var selector = section.Children.OfType<DockPanel>().SelectMany(row => row.Children.OfType<ComboBox>())
+                .Single(box => System.Windows.Automation.AutomationProperties.GetName(box) == UiText.Get("软件语言"));
+            if (!Equals(selector.SelectedValue, code) || (localized.FlowDirection == FlowDirection.RightToLeft) != (code == "ar"))
+                throw new InvalidOperationException($"Incorrect settings language or direction for {code}");
+            Render(localized, $"settings-{code}", 864, 580);
+            CheckLocalizedLayout(code);
+        }
+        UiText.Language = "zh-CN";
+    }
+
+    private static void CheckLocalizedLayout(string code)
+    {
+        var settings = new Settings { UiLanguage = code, CaptureHotkey = "Ctrl+F8" };
+        foreach (int index in new[] { 0, 1, 2, 3 })
+        {
+            var window = new MainWindow(settings).CreateSettingsWindow(index);
+            Inspect(window, $"tab-{index}", 804, 440);
+        }
+        var page = new PluginServicesPage(new PluginCatalog(), () => settings);
+        Inspect(page.CreatePluginDialog(new PluginInstance { Name = "Example", Directory = "form-test", Kind = "collection" }),
+            "plugin", 540, 440);
+        Inspect(new TranslationWindow(new PluginCatalog(), () => settings, new SpeechPlayback()), "translate", 360, 360);
+        Inspect(new OcrWindow(() => settings, new PluginCatalog(), _ => { }), "ocr", 630, 310);
+
+        void Inspect(Window window, string name, int width, int height)
+        {
+            var content = (UIElement)window.Content;
+            window.Content = null;
+            var host = new Border { Child = content, FlowDirection = window.FlowDirection };
+            TextBlock.SetFontFamily(host, window.FontFamily);
+            TextBlock.SetFontSize(host, window.FontSize);
+            void Layout()
+            {
+                host.Measure(new Size(width, height));
+                host.Arrange(new Rect(0, 0, width, height));
+                host.UpdateLayout();
+            }
+            Layout();
+            CheckLabels(host, name);
+            if (window is TranslationWindow)
+            {
+                var selectors = Descendants(host).OfType<ComboBox>().ToArray();
+                var source = selectors.Single(box => box.Items.Count == 36);
+                var target = selectors.Single(box => box.Items.Count == 35);
+                var names = target.Items.Cast<System.Collections.Generic.KeyValuePair<string,string>>()
+                    .ToDictionary(pair => pair.Key, pair => pair.Value);
+                if (!Equals(source.SelectedValue, "auto") || names["en"] != "English" ||
+                    names["zh_tw"] != "繁體中文" || names["ja"] != "日本語" ||
+                    !source.Items.Cast<object>().Skip(1).SequenceEqual(target.Items.Cast<object>()))
+                    throw new InvalidOperationException($"Incorrect translation language list for {code}");
+                if (name == "reopened")
+                {
+                    if (!Equals(target.SelectedValue, "pt_br"))
+                        throw new InvalidOperationException("Translation target was not restored");
+                    return;
+                }
+                if (!Equals(target.SelectedValue, "zh_cn"))
+                    throw new InvalidOperationException("Unexpected default translation target");
+                for (int i = 0; i < selectors.Max(box => box.Items.Count); i++)
+                {
+                    foreach (var box in selectors) box.SelectedIndex = i % box.Items.Count;
+                    Layout();
+                    CheckLabels(host, name);
+                }
+                target.SelectedValue = "pt_br";
+                source.SelectedValue = "ja";
+                var saved = Storage.Load();
+                if (saved.TranslationTarget != "pt_br" || saved.UiLanguage != code || saved.CaptureHotkey != "Ctrl+F8")
+                    throw new InvalidOperationException("Changing target must preserve app language and shortcuts");
+                Inspect(new TranslationWindow(new PluginCatalog(), () => saved, new SpeechPlayback()), "reopened", 360, 360);
+            }
+        }
+
+        void CheckLabels(Border host, string name)
+        {
+            foreach (var label in Descendants(host).OfType<TextBlock>())
+            {
+                if (string.IsNullOrWhiteSpace(label.Text)) continue;
+                var bounds = new Rect(label.RenderSize);
+                for (Visual? node = label; node != null; node = VisualTreeHelper.GetParent(node) as Visual)
+                {
+                    // Content below the fold is reachable by scrolling.
+                    if (node is ScrollContentPresenter) break;
+                    var clip = VisualTreeHelper.GetClip(node);
+                    if (clip == null && node != host) continue;
+                    var rect = clip?.Bounds ?? new Rect(host.RenderSize);
+                    rect.Inflate(1, 1);
+                    var area = label.TransformToVisual(node).TransformBounds(bounds);
+                    if (rect.Contains(area)) continue;
+                    throw new InvalidOperationException(
+                        $"Clipped {code} {name} label '{label.Text}' in {node.GetType().Name}: {area} vs {rect}");
+                }
+            }
+        }
+
+        static System.Collections.Generic.IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is UIElement { Visibility: not Visibility.Visible }) continue;
+                yield return child;
+                foreach (var nested in Descendants(child)) yield return nested;
+            }
+        }
     }
 
     private static void CheckShortcutReset()
@@ -198,7 +317,7 @@ internal static class ThemeChecks
         // Exercise real templates without showing windows or starting OCR and global hotkeys.
         var content = (UIElement)window.Content;
         window.Content = null;
-        var host = new Border { Child = content, Background = Palette.Canvas };
+        var host = new Border { Child = content, Background = Palette.Canvas, FlowDirection = window.FlowDirection };
         TextBlock.SetForeground(host, Palette.Text);
         TextBlock.SetFontFamily(host, window.FontFamily);
         TextBlock.SetFontSize(host, window.FontSize);

@@ -11,7 +11,7 @@ internal sealed partial class PluginServicesPage
     private Button DynamicChoice(PluginInstance service, string field, string label, string value,
         Func<(Dictionary<string,string> Config, bool LocalOnly)> draft)
     {
-        var button = Icons.MenuButton(label, value.Length == 0 ? "请选择" : value);
+        var button = Icons.MenuButton(label, value.Length == 0 ? UiText.Get("请选择") : value);
         button.Tag = value;
         button.Focusable = true;
         var menu = button.ContextMenu;
@@ -21,13 +21,13 @@ internal sealed partial class PluginServicesPage
             menu.Items.Clear();
             menu.Items.Add(new MenuItem { Header = text, IsEnabled = false });
         }
-        Message("正在读取…");
+        Message(UiText.Get("正在读取…"));
         menu.Closed += (_, _) => loading?.Cancel();
         menu.Opened += async (_, _) =>
         {
             using var cancel = new CancellationTokenSource();
             loading = cancel;
-            Message("正在读取…");
+            Message(UiText.Get("正在读取…"));
             try
             {
                 var (config, localOnly) = draft();
@@ -36,7 +36,7 @@ internal sealed partial class PluginServicesPage
                 var json = await PotRuntime.InvokeAsync(probe, "", "", "", currentSettings(), cancel.Token, configField:field);
                 var names = JsonSerializer.Deserialize<string[]>(json);
                 if (cancel.IsCancellationRequested) return;
-                if (names is not { Length: > 0 }) { Message("没有可选项"); return; }
+                if (names is not { Length: > 0 }) { Message(UiText.Get("没有可选项")); return; }
                 menu.Items.Clear();
                 foreach (var name in names)
                 {

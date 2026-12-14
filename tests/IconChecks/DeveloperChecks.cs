@@ -135,6 +135,11 @@ internal static class DeveloperChecks
                 var file = WritePackage(root.FullName, kind, script);
                 var package = PotPackage.Install(file);
                 var item = catalog.Add(package);
+                var fallback = new PluginCatalog();
+                fallback.Services.Add(new PluginInstance { Kind = kind, Directory = "missing" });
+                fallback.Services.Add(new PluginInstance { Kind = kind, Directory = item.Directory, Enabled = false });
+                fallback.Services.Add(item);
+                Equal(item, fallback.Available(kind).Single().Service, kind + " skips missing and disabled services");
                 catalog.Save();
                 Equal(item.Key, PluginCatalog.Load().Services.Single(entry => entry.Kind == kind).Key, kind + " installation persists");
                 var call = new PluginCall(package.DirectoryPath, cache, kind, kind=="recognize" ? "AA==" : "text",

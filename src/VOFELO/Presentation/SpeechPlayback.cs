@@ -38,7 +38,7 @@ internal sealed class SpeechPlayback
     internal static async Task PlayAudioAsync(byte[] bytes,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if(bytes.Length==0)throw new InvalidDataException("语音插件没有返回音频。");
+        if(bytes.Length==0)throw new InvalidDataException(UiText.Get("语音插件没有返回音频。"));
 
         string extension=bytes.AsSpan().StartsWith("RIFF"u8)?".wav":".mp3";
         string path=Path.Combine(Path.GetTempPath(),"vofelo-speech-"+Guid.NewGuid()+extension);

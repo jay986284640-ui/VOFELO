@@ -46,7 +46,7 @@ internal static class Icons
     }
     internal static object Label(string text,bool compact=false)
     {
-        var name=Name(text);if(name==null)return text;
+        var name=Name(text);text=UiText.Get(text);if(name==null)return text;
         var row=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center };
         row.Children.Add(Glyph(name));
         if(!compact)row.Children.Add(new TextBlock { Text=text,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center });
@@ -70,9 +70,9 @@ internal static class Icons
         return label;
     }    internal static Button Button(string text,bool compact=false)
     {
-        var button=new Button { Content=Label(text,compact),ToolTip=text };
+        var button=new Button { Content=Label(text,compact),ToolTip=UiText.Get(text) };
         if(compact) { button.Padding=new Thickness(8);button.MinWidth=36; }
-        System.Windows.Automation.AutomationProperties.SetName(button,text);
+        System.Windows.Automation.AutomationProperties.SetName(button,UiText.Get(text));
         return button;
     }
 }

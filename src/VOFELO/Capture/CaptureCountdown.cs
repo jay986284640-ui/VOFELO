@@ -20,7 +20,7 @@ internal static class CaptureCountdown
 
     internal static async Task WaitAsync(Screen screen,int seconds,CancellationToken token)
     {
-        var label=CaptureKeys.Description($"{seconds} 秒后截图");
+        var label=CaptureKeys.Description(UiText.Format("{0} 秒后截图", seconds));
         label.FontSize=24;
         label.HorizontalAlignment=HorizontalAlignment.Right;
         label.VerticalAlignment=VerticalAlignment.Bottom;
@@ -48,7 +48,7 @@ internal static class CaptureCountdown
                 double remaining=seconds*1000-clock.Elapsed.TotalMilliseconds;
                 if(remaining<=0)break;
                 int shown=(int)Math.Ceiling(remaining/1000);
-                label.Text=$"{shown} 秒后截图";
+                label.Text=UiText.Format("{0} 秒后截图", shown);
                 await Task.Delay((int)Math.Ceiling(remaining-(shown-1)*1000),token);
             }
         }

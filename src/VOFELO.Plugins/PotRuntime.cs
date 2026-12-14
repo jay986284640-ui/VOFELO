@@ -33,7 +33,8 @@ public static class PotRuntime
             var start=new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"VOFELO.exe"),"--plugin-worker") {
                 UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,
                 StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=Encoding.UTF8 };
-            using var process=Process.Start(start) ?? throw new IOException("插件进程启动失败");
+            start.Environment["VOFELO_UI_LANGUAGE"] = UiText.Language;
+            using var process=Process.Start(start) ?? throw new IOException(UiText.Get("插件进程启动失败"));
             using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromSeconds(90));
             using var stop=timeout.Token.Register(()=> { try {process.Kill(true);} catch(InvalidOperationException){} });
@@ -45,7 +46,7 @@ public static class PotRuntime
                 await process.WaitForExitAsync();
                 string response=await output;
                 timeout.Token.ThrowIfCancellationRequested();
-                if(process.ExitCode!=0)throw new InvalidOperationException(string.IsNullOrWhiteSpace(response)?"插件执行失败":response);
+                if(process.ExitCode!=0)throw new InvalidOperationException(string.IsNullOrWhiteSpace(response)?UiText.Get("插件执行失败"):response);
                 return response;
             }
             finally { if(!process.HasExited){process.Kill(true);await process.WaitForExitAsync();} }
@@ -56,14 +57,14 @@ public static class PotRuntime
     public static string Execute(PluginCall call)
     {
         var package=PotPackage.Read(call.Directory);
-        if(package.Kind!=call.Kind)throw new InvalidDataException("插件服务类型不匹配");
+        if(package.Kind!=call.Kind)throw new InvalidDataException(UiText.Get("插件服务类型不匹配"));
         if(call.Kind=="recognize")File.WriteAllBytes(Path.Combine(call.Cache,"pot_screenshot_cut.png"),Convert.FromBase64String(call.Input));
         using var client=call.LocalOnly?null:Services.CreateClient(new Settings {ProxyMode=call.ProxyMode, ProxyUrl=call.ProxyUrl,
             ProxyUsername=call.ProxyUsername, ProtectedProxyPassword=call.ProtectedProxyPassword});
         using var engine=new Engine(o=>o.LimitMemory(192L*1024*1024).TimeoutInterval(TimeSpan.FromSeconds(85)));
         engine.SetValue("URL", TypeReference.CreateTypeReference<PluginUrl>(engine));
         engine.SetValue("nativeRun",(string path,string args)=>Run(package.DirectoryPath,path,args));
-        engine.SetValue("nativeFetch",(string url,string init)=>Fetch(client??throw new InvalidOperationException("此实例已禁用脚本网络请求"),url,init));
+        engine.SetValue("nativeFetch",(string url,string init)=>Fetch(client??throw new InvalidOperationException(UiText.Get("此实例已禁用脚本网络请求")),url,init));
         engine.SetValue("encodeAudio",(string json)=>Convert.ToBase64String(JsonSerializer.Deserialize<int[]>(json)!.Select(Convert.ToByte).ToArray()));
         engine.SetValue("requestJson",JsonSerializer.Serialize(new {config=call.Config,pluginDir=call.Directory,cacheDir=call.Cache,
             entry=call.Entry,target=call.CollectionTarget,detect=call.From,field=call.ConfigField},new JsonSerializerOptions {PropertyNamingPolicy=JsonNamingPolicy.CamelCase}));
@@ -105,15 +106,15 @@ public static class PotRuntime
             "tts"=>"Promise.resolve(tts(inputValue,sourceLang,options)).then(a=>encodeAudio(JSON.stringify(Array.from(a))))",
             "collection" when call.ConfigField!=null=>"Promise.resolve(listOptions(request.field,options)).then(v=>JSON.stringify(v))",
             "collection"=>"collection(inputValue,request.target,options)",
-            _=>throw new InvalidOperationException("不支持的插件类型")
+            _=>throw new InvalidOperationException(UiText.Get("不支持的插件类型"))
         }).UnwrapIfPromise();
         if(call.Kind=="collection" && call.ConfigField==null)
         {
             if(result.IsUndefined())return "unconfirmed";
             if(result.IsBoolean() && result.AsBoolean())return "confirmed";
-            throw new InvalidDataException("单词本插件未确认添加成功");
+            throw new InvalidDataException(UiText.Get("单词本插件未确认添加成功"));
         }
-        if(!result.IsString())throw new InvalidDataException("当前版本支持文本译文、识别文本和音频字节");
+        if(!result.IsString())throw new InvalidDataException(UiText.Get("当前版本支持文本译文、识别文本和音频字节"));
         return result.AsString();
     }
 
@@ -122,11 +123,11 @@ public static class PotRuntime
         string root=Path.GetFullPath(directory)+Path.DirectorySeparatorChar;
         string path=Path.GetFullPath(executable,directory);
         if(!path.StartsWith(root,StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("插件仅可启动包内程序");
+            throw new InvalidOperationException(UiText.Get("插件仅可启动包内程序"));
         var start=new ProcessStartInfo(path) {WorkingDirectory=directory,UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8};
         foreach(var arg in JsonSerializer.Deserialize<string[]>(args)!)start.ArgumentList.Add(arg);
-        using var process=Process.Start(start) ?? throw new IOException("无法运行插件程序");
+        using var process=Process.Start(start) ?? throw new IOException(UiText.Get("无法运行插件程序"));
         var output=process.StandardOutput.ReadToEndAsync();
         var error=process.StandardError.ReadToEndAsync();
         process.WaitForExit();
@@ -153,7 +154,7 @@ public static class PotRuntime
             VersionPolicy=HttpVersionPolicy.RequestVersionOrLower
         };
         if(req.RequestUri is not {IsAbsoluteUri:true} uri || (uri.Scheme!="https" && !(uri.IsLoopback && uri.Scheme=="http")))
-            throw new InvalidOperationException("需要 HTTPS 或本机 HTTP 地址");
+            throw new InvalidOperationException(UiText.Get("需要 HTTPS 或本机 HTTP 地址"));
         if(opt.TryGetProperty("body",out var body))
         {
             var payload=body.GetProperty("payload");
@@ -161,7 +162,7 @@ public static class PotRuntime
                 "Json"=>new StringContent(payload.GetRawText(),Encoding.UTF8,"application/json"),
                 "Text"=>new StringContent(payload.GetString()??""),
                 "Form"=>new FormUrlEncodedContent(payload.EnumerateObject().Select(p=>KeyValuePair.Create(p.Name,p.Value.ToString()))),
-                _=>throw new NotSupportedException("不支持的 HTTP 请求体")
+                _=>throw new NotSupportedException(UiText.Get("不支持的 HTTP 请求体"))
             };
         }
         if(opt.TryGetProperty("headers",out var headers)||opt.TryGetProperty("header",out headers))
@@ -173,7 +174,7 @@ public static class PotRuntime
         catch(HttpRequestException ex)
         {
             var detail=ex.GetBaseException().Message;
-            throw new HttpRequestException($"请求 {uri.Host} 失败：{detail}",ex);
+            throw new HttpRequestException(UiText.Format("请求 {0} 失败：{1}", uri.Host, detail),ex);
         }
         using(response)
         {

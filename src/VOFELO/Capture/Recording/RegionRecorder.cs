@@ -122,7 +122,7 @@ internal sealed class RegionRecorder
             finalized=true;
             try { File.Move(temp,path,true); }
             catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
-            {throw new IOException($"录制已完成，无法替换目标文件。成片保存在 {temp}",ex);}
+            {throw new IOException(UiText.Format("录制已完成，无法替换目标文件。成片保存在 {0}", temp),ex);}
         }
         finally
         {

@@ -29,11 +29,11 @@ internal sealed partial class PluginServicesPage : DockPanel
     internal PluginServicesPage(PluginCatalog catalog, Func<Settings> currentSettings)
     {
         this.catalog=catalog;this.currentSettings=currentSettings;Margin=new Thickness(8);
-        var tabs=new StackPanel {Orientation=Orientation.Horizontal};
+        var tabs=new WrapPanel {Orientation=Orientation.Horizontal};
         tabs.HorizontalAlignment=HorizontalAlignment.Center;
         tabs.Margin=new Thickness(0,0,0,12);
         SetDock(tabs,Dock.Top);Children.Add(tabs);
-        foreach(var (id,title) in new[]{("translate","翻译"),("recognize","文字识别"),("tts","语音合成"),("collection","单词本")})
+        foreach(var (id,title) in new[]{("translate",UiText.Get("翻译")),("recognize",UiText.Get("文字识别")),("tts",UiText.Get("语音合成")),("collection",UiText.Get("单词本"))})
         {
             var tab=new Button {Content=title,Padding=new Thickness(14,6,14,6),Margin=new Thickness(1)};
             AutomationProperties.SetName(tab,title);categories.Add(id,tab);tabs.Children.Add(tab);tab.Click+=(_,_)=>SelectCategory(id);
@@ -43,8 +43,8 @@ internal sealed partial class PluginServicesPage : DockPanel
         body.Children.Add(new Border {Background=Palette.Card,CornerRadius=new CornerRadius(10),Child=card});
         Panel.SetZIndex(dragOverlayCanvas,1);body.Children.Add(dragOverlayCanvas);Children.Add(body);
         var add=Icons.Button("添加插件");add.Content=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,
-            Children={Icons.Glyph("plug_connected",18),new TextBlock {Text="添加插件",Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center}}};
-        add.ToolTip="导入插件；选择已安装插件的新版本时会替换旧版本并保留配置";add.HorizontalAlignment=HorizontalAlignment.Stretch;
+            Children={Icons.Glyph("plug_connected",18),new TextBlock {Text=UiText.Get("添加插件"),Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center}}};
+        add.ToolTip=UiText.Get("导入插件；选择已安装插件的新版本时会替换旧版本并保留配置");add.HorizontalAlignment=HorizontalAlignment.Stretch;
         add.Click+=(_,_)=>Run(Install);SetDock(add,Dock.Bottom);card.Children.Add(add);
         SetDock(status,Dock.Bottom);card.Children.Add(status);
         pluginViewport.Content = rows;
@@ -71,7 +71,11 @@ internal sealed partial class PluginServicesPage : DockPanel
             if(card.Tag is PluginInstance previous)
                 oldPositions[previous]=card.TransformToAncestor(rows).Transform(new Point(0,0)).Y;
         rows.Children.Clear();status.Text=string.Join(Environment.NewLine,catalog.LoadErrors);
-        foreach(var item in catalog.Services.Where(s=>s.Kind==kind))AddRow(item,item.Name);
+        foreach(var item in catalog.Services.Where(s=>s.Kind==kind))
+        {
+            item.CheckPackage(out var error);
+            AddRow(item, item.Name, error);
+        }
         if(oldPositions.Count==0 || !IsLoaded)return;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>
         {
@@ -90,7 +94,7 @@ internal sealed partial class PluginServicesPage : DockPanel
             }
         }));
     }
-    private void AddRow(PluginInstance? item,string label)
+    private void AddRow(PluginInstance? item,string label,string? error)
     {
         var row=new DockPanel {LastChildFill=true,Margin=new Thickness(9,4,9,4)};
         var rowCard=new Border {Child=row,Tag=item,Background=Palette.Field,CornerRadius=new CornerRadius(6),MinHeight=52,Margin=new Thickness(0,0,0,7)};
@@ -107,12 +111,12 @@ internal sealed partial class PluginServicesPage : DockPanel
         {
             var toggle=new Button {Content=new Border {Width=32,Height=18,CornerRadius=new CornerRadius(9),Background=item.Enabled?Palette.Accent:Palette.Grip,
                 Child=new Border {Width=12,Height=12,Margin=new Thickness(3),CornerRadius=new CornerRadius(6),Background=item.Enabled?Palette.OnAccent:Palette.Card,
-                    HorizontalAlignment=item.Enabled?HorizontalAlignment.Right:HorizontalAlignment.Left}},ToolTip=item.Enabled?"禁用":"启用",
+                    HorizontalAlignment=item.Enabled?HorizontalAlignment.Right:HorizontalAlignment.Left}},ToolTip=item.Enabled?UiText.Get("禁用"):UiText.Get("启用"),
                 Padding=new Thickness(2),Margin=new Thickness(2)};
-            AutomationProperties.SetName(toggle,(item.Enabled?"禁用 ":"启用 ")+label);
+            AutomationProperties.SetName(toggle,(item.Enabled?UiText.Get("禁用 "):UiText.Get("启用 "))+label);
             toggle.Click+=(_,_)=>Run(()=>{item.Enabled=!item.Enabled;catalog.Save();});actions.Children.Add(toggle);
         }
-        if(item!=null)ActionButton("配置插件 "+label,"settings",()=>Edit(item));
+        if(item!=null)ActionButton(UiText.Get("配置插件 ")+label,"settings",()=>Edit(item),error == null);
         if(item!=null)
         {
             var peers=catalog.Services.Where(s=>s.Kind==kind).ToList();int index=peers.IndexOf(item);
@@ -128,16 +132,23 @@ internal sealed partial class PluginServicesPage : DockPanel
                 button.MinWidth=28;button.Padding=new Thickness(5);button.Margin=new Thickness(2);
                 button.Click+=(_,_)=>Run(()=>Move(step));actions.Children.Add(button);
             }
-            MoveButton("上移","arrow_upload",-1,index>0);MoveButton("下移","arrow_download",1,index<peers.Count-1);
+            MoveButton(UiText.Get("上移"),"arrow_upload",-1,index>0);MoveButton(UiText.Get("下移"),"arrow_download",1,index<peers.Count-1);
 
             rowCard.PreviewMouseLeftButtonDown += BeginRowDrag;
         }
-        if(item!=null)ActionButton("删除 "+label,"delete",()=>{
+        if(item!=null)ActionButton(UiText.Get("删除 ")+label,"delete",()=>{
             catalog.Services.Remove(item);catalog.Save();
         });
         var glyph=new ContentControl {Content=Icons.Glyph(kind switch {"tts"=>"speaker_2","translate"=>"translate","collection"=>"grid",_=>"scan_text"},19),
             Foreground=Palette.AccentText,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,7,0)};
         row.Children.Add(glyph);
+        if (error != null)
+        {
+            var warning = new TextBlock { Text="⚠", Foreground=Palette.Danger, VerticalAlignment=VerticalAlignment.Center,
+                ToolTip=new TextBlock { Text=error, TextWrapping=TextWrapping.Wrap, MaxWidth=360 } };
+            AutomationProperties.SetName(warning, error);
+            row.Children.Add(warning);
+        }
         row.Children.Add(new TextBlock {Text=label,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=label,VerticalAlignment=VerticalAlignment.Center,
             FontWeight=FontWeights.SemiBold,Opacity=item?.Enabled==false?0.55:1});
     }
@@ -153,7 +164,7 @@ internal sealed partial class PluginServicesPage : DockPanel
     }
     private void Install()
     {
-        var file=new OpenFileDialog {Filter="Pot 插件 (*.potext)|*.potext"};
+        var file=new OpenFileDialog {Filter=UiText.Get("Pot 插件 (*.potext)|*.potext")};
         if(file.ShowDialog(Owner)!=true)return;
         SelectCategory(catalog.Install(file.FileName).Kind);
     }
@@ -161,8 +172,8 @@ internal sealed partial class PluginServicesPage : DockPanel
 
     internal Window CreatePluginDialog(PluginInstance item)
     {
-        string heading="配置插件 · "+item.Name;
-        var dialog=new Window {Title=heading,Owner=Owner,
+        string heading=UiText.Get("配置插件 · ")+item.Name;
+        var dialog=new Window {FlowDirection=FlowDirection,Title=heading,Owner=Owner,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Width=620,Height=600,MinWidth=540,MinHeight=440,
             WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false};
         var shell=new Border {Background=Palette.Canvas,BorderBrush=Palette.Line,
@@ -174,15 +185,15 @@ internal sealed partial class PluginServicesPage : DockPanel
         var titleBar=new DockPanel {Margin=new Thickness(6,2,2,6),LastChildFill=true};
         var close=Icons.Button("关闭",true);close.Content=Icons.Glyph("dismiss",18);close.Padding=new Thickness(7);close.Click+=(_,_)=>dialog.Close();
         SetDock(close,Dock.Right);titleBar.Children.Add(close);
-        titleBar.Children.Add(new TextBlock {Text=heading,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,8,0)});
+        titleBar.Children.Add(new TextBlock {Text=heading,TextWrapping=TextWrapping.Wrap,FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,8,0)});
         titleBar.MouseLeftButtonDown+=(_,e)=>{if(e.ButtonState==MouseButtonState.Pressed && e.OriginalSource is not Button)dialog.DragMove();};
         Grid.SetRow(titleBar,0);layout.Children.Add(titleBar);
         var contentLayout = new StackPanel { Margin = new Thickness(4,8,4,4) };
         var fields = new StackPanel { Margin = new Thickness(12) };
         var pluginFields = new StackPanel { Margin = new Thickness(12) };
-        fields.Children.Add(new TextBlock {Text="常规设置",FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
-        pluginFields.Children.Add(new TextBlock {Text="插件配置",FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
-        pluginFields.Children.Add(new TextBlock {Text="配置项由插件声明，保存后会加密存储，并在运行时传给插件。",TextWrapping=TextWrapping.Wrap,Opacity=0.7,Margin=new Thickness(0,0,0,10)});
+        fields.Children.Add(new TextBlock {Text=UiText.Get("常规设置"),FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        pluginFields.Children.Add(new TextBlock {Text=UiText.Get("插件配置"),FontSize=15,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,8)});
+        pluginFields.Children.Add(new TextBlock {Text=UiText.Get("配置项由插件声明，保存后会加密存储，并在运行时传给插件。"),TextWrapping=TextWrapping.Wrap,Opacity=0.7,Margin=new Thickness(0,0,0,10)});
         contentLayout.Children.Add(new Border { Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Margin=new Thickness(0,0,0,8),Child=fields });
         contentLayout.Children.Add(new Border { Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Child=pluginFields });
         var viewport = new ScrollViewer
@@ -191,15 +202,16 @@ internal sealed partial class PluginServicesPage : DockPanel
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
         Grid.SetRow(viewport,1);layout.Children.Add(viewport);
-        var footer=new DockPanel {LastChildFill=false,Margin=new Thickness(4,8,4,2)};
-        var local=new CheckBox {Content="禁止此插件发起网络请求",IsChecked=item.LocalOnly,Height=32,Padding=new Thickness(0),VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
-        SetDock(local,Dock.Left);footer.Children.Add(local);
+        var footer=new DockPanel {Margin=new Thickness(4,8,4,2)};
+        var local=new CheckBox {Content=new TextBlock { Text=UiText.Get("禁止此插件发起网络请求"), TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0) },IsChecked=item.LocalOnly,MinHeight=32,Padding=new Thickness(0),VerticalAlignment=VerticalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
+        AutomationProperties.SetName(local,UiText.Get("禁止此插件发起网络请求"));
         var footerButtons=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
         Action commit=()=>{};
         var save=Icons.Button("保存配置");var cancel=Icons.Button("取消");
-        save.Click+=(_,_)=>{try{commit();dialog.DialogResult=true;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,"保存失败");}};
+        save.Click+=(_,_)=>{try{commit();dialog.DialogResult=true;}catch(Exception ex){MessageBox.Show(dialog,ex.Message,UiText.Get("保存失败"));}};
         cancel.Click+=(_,_)=>dialog.DialogResult=false;footerButtons.Children.Add(cancel);footerButtons.Children.Add(save);
         SetDock(footerButtons,Dock.Right);footer.Children.Add(footerButtons);
+        footer.Children.Add(local);
         Grid.SetRow(footer,2);layout.Children.Add(footer);
         dialog.KeyDown+=(_,e)=>{if(e.Key==Key.Escape){dialog.DialogResult=false;e.Handled=true;}};
         void AddField(string title, Control input)
@@ -242,8 +254,8 @@ internal sealed partial class PluginServicesPage : DockPanel
                 JsonSerializer.Deserialize<Dictionary<string,string>>(WindowsSecrets.Unprotect(item.ProtectedConfig))??new();
         }
         catch(Exception ex) when(ex is System.Security.Cryptography.CryptographicException or JsonException or FormatException)
-        {throw new InvalidOperationException("插件配置无法读取，请重新填写配置项。",ex);}
-        var name=Field("VOFELO 中显示的名称",item.Name);
+        {throw new InvalidOperationException(UiText.Get("插件配置无法读取，请重新填写配置项。"),ex);}
+        var name=Field(UiText.Get("VOFELO 中显示的名称"),item.Name);
         var values=new Dictionary<string,Func<string>>();
         fields = pluginFields;
         foreach(var field in package.Needs)
@@ -279,7 +291,7 @@ internal sealed partial class PluginServicesPage : DockPanel
                 values[field.Key]=Field(display,value,secret);
             }
         }
-        if(package.Needs.Count==0)fields.Children.Add(new TextBlock {Text="此插件没有声明额外配置项。",Opacity=0.7,Margin=new Thickness(0,6,0,0)});
+        if(package.Needs.Count==0)fields.Children.Add(new TextBlock {Text=UiText.Get("此插件没有声明额外配置项。"),Opacity=0.7,Margin=new Thickness(0,6,0,0)});
         commit=()=>{
             foreach(var value in values)config[value.Key]=value.Value();
             item.ProtectedConfig=WindowsSecrets.Protect(JsonSerializer.Serialize(config));

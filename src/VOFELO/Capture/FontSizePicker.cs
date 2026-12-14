@@ -17,7 +17,7 @@ internal sealed class FontSizePicker : Button
     public FontSizePicker()
     {
         Style=(Style)Application.Current.FindResource(typeof(Button));
-        Padding=new Thickness(7);Margin=new Thickness(2);Focusable=false;ToolTip="文字 / 编号字号";
+        Padding=new Thickness(7);Margin=new Thickness(2);Focusable=false;ToolTip=UiText.Get("文字 / 编号字号");
         ContextMenu=new ContextMenu { ItemContainerStyle=(Style)Application.Current.FindResource("DropdownMenuItem") };
         foreach(int size in new[] {12,16,20,24,28,32,40,48,64})
         {
@@ -25,7 +25,7 @@ internal sealed class FontSizePicker : Button
             item.Click+=(_,_)=>SelectedSize=size;ContextMenu.Items.Add(item);
         }
         Click+=(_,_)=> { ContextMenu.PlacementTarget=this;ContextMenu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;ContextMenu.IsOpen=true; };
-        System.Windows.Automation.AutomationProperties.SetName(this,"字号");Refresh();
+        System.Windows.Automation.AutomationProperties.SetName(this,UiText.Get("字号"));Refresh();
     }
     private void Refresh()
     {

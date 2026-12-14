@@ -40,8 +40,14 @@ internal static class PluginChecks
             if(!Shows("测试翻译插件") || Shows("LLM 翻译"))throw new Exception("Wrong translation list");
             Click("文字识别");
             if(!Shows("测试识别插件") || Shows("测试翻译插件"))throw new Exception("Wrong category contents");
+            if (!Shows("⚠") || Find("配置插件 测试识别插件").IsEnabled)
+                throw new Exception("Missing plugin should show a warning and prevent opening a broken form");
             Click("禁用 测试识别插件");
             if(PluginCatalog.Load().Services.Single(service=>service.Kind=="recognize").Enabled)throw new Exception("Row action did not persist");
+            Click("删除 测试识别插件");
+            if (PluginCatalog.Load().Services.Any(service => service.Kind == "recognize"))
+                throw new Exception("Unavailable plugin could not be removed");
+            Console.WriteLine("PASS missing plugin warning and disable/remove actions");
             Click("语音合成");
             if(!Shows("测试语音插件") || Shows("Windows 系统语音") || !Find("添加插件").IsVisible)throw new Exception("Wrong speech list or missing import action");
             window.Close();

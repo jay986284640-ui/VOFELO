@@ -11,7 +11,7 @@ public sealed record VocabularyTranslation(string Meaning, string Phonetic = "",
     {
         var value = JsonSerializer.Deserialize<JsonElement>(json);
         if (value.ValueKind == JsonValueKind.String) return new(value.GetString()!);
-        if (value.ValueKind != JsonValueKind.Object) throw new InvalidDataException("翻译插件返回了无效的词典结果");
+        if (value.ValueKind != JsonValueKind.Object) throw new InvalidDataException(UiText.Get("翻译插件返回了无效的词典结果"));
         static IEnumerable<JsonElement> Items(JsonElement obj, string name) =>
             obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
                 ? list.EnumerateArray() : Enumerable.Empty<JsonElement>();

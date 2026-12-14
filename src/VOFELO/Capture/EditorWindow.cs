@@ -71,11 +71,11 @@ public sealed partial class EditorWindow : Window
     private SelectionOutline? selectionOutline;
     private readonly ComboBox tools = new() { Width = 85, ItemsSource = new[] { "矩形", "椭圆", "箭头", "直线", "虚线", "书写", "文字", "标号", "马赛克" }, SelectedIndex = 0 };
     private SolidColorBrush ColorBrush { get; set; }=Brushes.Red;
-    private static readonly (string Name,Color Color)[] AnnotationColors={
-        ("红色",Colors.Red),("橙色",Colors.DarkOrange),("金色",Colors.Gold),("黄色",Colors.Yellow),("嫩绿",Colors.GreenYellow),
-        ("绿色",Colors.LimeGreen),("墨绿",Colors.DarkGreen),("青色",Colors.Cyan),("湖蓝",Colors.Turquoise),("天蓝",Colors.DeepSkyBlue),
-        ("蓝色",Colors.DodgerBlue),("藏蓝",Colors.Navy),("紫色",Colors.BlueViolet),("洋红",Colors.Magenta),("粉色",Colors.HotPink),
-        ("棕色",Colors.SaddleBrown),("黑色",Colors.Black),("灰色",Colors.Gray),("白色",Colors.White)
+    private readonly (string Name,Color Color)[] AnnotationColors={
+        (UiText.Get("红色"),Colors.Red),(UiText.Get("橙色"),Colors.DarkOrange),(UiText.Get("金色"),Colors.Gold),(UiText.Get("黄色"),Colors.Yellow),(UiText.Get("嫩绿"),Colors.GreenYellow),
+        (UiText.Get("绿色"),Colors.LimeGreen),(UiText.Get("墨绿"),Colors.DarkGreen),(UiText.Get("青色"),Colors.Cyan),(UiText.Get("湖蓝"),Colors.Turquoise),(UiText.Get("天蓝"),Colors.DeepSkyBlue),
+        (UiText.Get("蓝色"),Colors.DodgerBlue),(UiText.Get("藏蓝"),Colors.Navy),(UiText.Get("紫色"),Colors.BlueViolet),(UiText.Get("洋红"),Colors.Magenta),(UiText.Get("粉色"),Colors.HotPink),
+        (UiText.Get("棕色"),Colors.SaddleBrown),(UiText.Get("黑色"),Colors.Black),(UiText.Get("灰色"),Colors.Gray),(UiText.Get("白色"),Colors.White)
     };
     private readonly ComboBox widths = new() { Width=50, ItemsSource=new[] { "2", "4", "8", "16" }, SelectedIndex=1 };
     private Point start;
@@ -99,17 +99,17 @@ public sealed partial class EditorWindow : Window
     private System.Windows.Controls.Primitives.Popup toolSettingsPopup=null!;
     public EditorWindow(BitmapSource image, Action<BitmapSource> completed, Action<BitmapSource> ocr, IReadOnlyList<BitmapSource>? history=null, bool longImage=false)
     {
-        original=image; Title="截图编辑 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做"; Width=1050; Height=750;
+        original=image; Title=UiText.Get("截图编辑 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做"); Width=1050; Height=750;
         WindowLayout.Track(this);
         Style=(Style)Application.Current.FindResource(typeof(Window));
         var hint=CaptureKeys.Tip();
         var root=new DockPanel(); DockPanel.SetDock(hint,Dock.Bottom);root.Children.Add(hint); var bar=new WrapPanel(); var toolbar=new StackPanel();toolbar.Children.Add(bar); DockPanel.SetDock(toolbar,Dock.Top); root.Children.Add(toolbar); InlineBar=toolbar;
         BuildAnnotationTools(bar,toolbar);
-        void Button(string name, Action action) { var b=Icons.Button(name,true); b.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"操作失败"); } }; bar.Children.Add(b); }
+        void Button(string name, Action action) { var b=Icons.Button(name,true); b.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,UiText.Get("操作失败")); } }; bar.Children.Add(b); }
         Button("撤回",Undo); Button("重做",Redo);
         AddCropTool(bar);
-        Button("保存",()=> { var dialog=new SaveFileDialog { Filter="PNG 图片|*.png|JPEG 图片|*.jpg", FileName="截图_"+DateTime.Now.ToString("yyyyMMdd_HHmmss"), OverwritePrompt=true }; if(dialog.ShowDialog()!=true)return; var result=Render(); BitmapEncoder encoder=dialog.FilterIndex==2?new JpegBitmapEncoder():new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(result)); using var stream=File.Create(dialog.FileName); encoder.Save(stream); completed(result); Dismiss(); });
-        InlineLongScreenshotButton=Icons.Button("截长图模式",true) as Button ?? throw new InvalidOperationException("截长图按钮创建失败");
+        Button("保存",()=> { var dialog=new SaveFileDialog { Filter=UiText.Get("PNG 图片|*.png|JPEG 图片|*.jpg"), FileName=UiText.Get("截图_")+DateTime.Now.ToString("yyyyMMdd_HHmmss"), OverwritePrompt=true }; if(dialog.ShowDialog()!=true)return; var result=Render(); BitmapEncoder encoder=dialog.FilterIndex==2?new JpegBitmapEncoder():new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(result)); using var stream=File.Create(dialog.FileName); encoder.Save(stream); completed(result); Dismiss(); });
+        InlineLongScreenshotButton=Icons.Button("截长图模式",true) as Button ?? throw new InvalidOperationException(UiText.Get("截长图按钮创建失败"));
         InlineLongScreenshotButton.Visibility=Visibility.Collapsed;
         InlineLongScreenshotButton.Click+=(_,_)=> { ConfirmCrop(); InlineLongScreenshot?.Invoke(); };
         bar.Children.Add(InlineLongScreenshotButton);
@@ -151,7 +151,7 @@ public sealed partial class EditorWindow : Window
                 RefreshToolSettingsPosition();
             };
             viewport.Content=frame;
-            viewport.ToolTip="Ctrl + 滚轮缩放";
+            viewport.ToolTip=UiText.Get("Ctrl + 滚轮缩放");
             viewport.PreviewMouseWheel+=(_,e)=>{
                 if(Keyboard.Modifiers!=ModifierKeys.Control)return;
                 zoom.ScaleX=zoom.ScaleY=Math.Clamp(zoom.ScaleX*Math.Pow(1.2,e.Delta/120d),0.05,4);
@@ -276,13 +276,13 @@ public sealed partial class EditorWindow : Window
         for(int i=0;i<names.Length;i++)
         {
             int index=i;
-            var button=new Button { Content=Icons.Glyph(glyphs[i]),ToolTip=names[i],Padding=new Thickness(7),Margin=new Thickness(2),MinWidth=34,Tag=names[i],Focusable=false };
+            var button=new Button { Content=Icons.Glyph(glyphs[i]),ToolTip=UiText.Get(names[i]),Padding=new Thickness(7),Margin=new Thickness(2),MinWidth=34,Tag=names[i],Focusable=false };
             if(names[i]=="虚线")
             {
                 var line=new Line { X1=1,Y1=10,X2=21,Y2=10,StrokeThickness=2,StrokeDashArray=new DoubleCollection {2,2},Width=22,Height=20 };
                 line.SetBinding(Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground") { Source=button });button.Content=line;
             }
-            System.Windows.Automation.AutomationProperties.SetName(button,names[i]);
+            System.Windows.Automation.AutomationProperties.SetName(button,UiText.Get(names[i]));
             button.Click+=(_,_)=> { DrawingToolSelected=true;tools.SelectedIndex=index;UpdateSelection();if(index>=5)ShowSettings(button,2); };
             selected.Add(button);if(i<5) { secondary.Add(button);types.Children.Add(button); } else group.Children.Add(button);
         }
@@ -303,12 +303,12 @@ public sealed partial class EditorWindow : Window
             control.Foreground=selected?Palette.Accent:Palette.Text;
         }
         fillToggle=new StackPanel { Orientation=Orientation.Horizontal };
-        var fill=new Button { Content=Icons.Glyph("paint_bucket"),ToolTip="使用当前颜色填充内部",Margin=new Thickness(2),Padding=new Thickness(8,5,8,5),Focusable=false };
-        void FillSelection(bool value) { fillShapes=value;Highlight(fill,value);System.Windows.Automation.AutomationProperties.SetHelpText(fill,value?"填充已开启":"填充已关闭"); }
-        System.Windows.Automation.AutomationProperties.SetName(fill,"填充");
+        var fill=new Button { Content=Icons.Glyph("paint_bucket"),ToolTip=UiText.Get("使用当前颜色填充内部"),Margin=new Thickness(2),Padding=new Thickness(8,5,8,5),Focusable=false };
+        void FillSelection(bool value) { fillShapes=value;Highlight(fill,value);System.Windows.Automation.AutomationProperties.SetHelpText(fill,value?UiText.Get("填充已开启"):UiText.Get("填充已关闭")); }
+        System.Windows.Automation.AutomationProperties.SetName(fill,UiText.Get("填充"));
         fill.Click+=(_,_)=>FillSelection(!fillShapes);FillSelection(fillShapes);
         fillToggle.Children.Add(fill);options.Children.Add(fillToggle);        var swatch=new Border { Width=19,Height=19,CornerRadius=new CornerRadius(3),Background=ColorBrush,BorderBrush=Brushes.Gray,BorderThickness=new Thickness(1) };
-        colorButton=MenuButton("标注颜色",swatch);
+        colorButton=MenuButton(UiText.Get("标注颜色"),swatch);
         var menu=colorButton.ContextMenu!;
         var grid=new FrameworkElementFactory(typeof(System.Windows.Controls.Primitives.UniformGrid));
         grid.SetValue(System.Windows.Controls.Primitives.UniformGrid.ColumnsProperty,5);
@@ -338,7 +338,7 @@ public sealed partial class EditorWindow : Window
             item.IsChecked=value==ColorBrush.Color;
             item.Click+=(_,_)=>ApplyColor(value);
         }
-        var picker=ColorOption("屏幕取色（单击选取，Esc 取消）",Icons.Glyph("color",20));
+        var picker=ColorOption(UiText.Get("屏幕取色（单击选取，Esc 取消）"),Icons.Glyph("color",20));
         picker.Click+=(_,_)=>{
             var owner=Window.GetWindow(InlineBar);
             if(owner==null) owner=Window.GetWindow(canvas);
@@ -351,13 +351,13 @@ public sealed partial class EditorWindow : Window
                 {
                     if(ScreenColorPicker.Pick(owner) is Color color)ApplyColor(color);
                 }
-                catch(Exception ex) { MessageBox.Show(owner,ex.Message,"屏幕取色失败"); }
+                catch(Exception ex) { MessageBox.Show(owner,ex.Message,UiText.Get("屏幕取色失败")); }
                 finally { if(owner.IsVisible && InlineBar.IsLoaded)toolSettingsPopup.IsOpen=true; }
             },System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         };
         var widthLabel=new StackPanel { Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center };
         var widthPreview=new Grid { Width=20,Height=16 };var widthLine=new Line { X1=1,Y1=8,X2=19,Y2=8,StrokeThickness=2 };widthPreview.Children.Add(widthLine);widthLabel.Children.Add(widthPreview);
-        widthButton=MenuButton("线条粗细",widthLabel);
+        widthButton=MenuButton(UiText.Get("线条粗细"),widthLabel);
         widthLine.SetBinding(Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground") { Source=widthButton });
         var widthValue=Icons.ButtonText(widthButton,"4 px");widthValue.Margin=new Thickness(5,0,0,0);widthLabel.Children.Add(widthValue);
         var widthItems=new List<MenuItem>();
@@ -370,7 +370,7 @@ public sealed partial class EditorWindow : Window
         fontSizePicker=new FontSizePicker();fontLabel.Children.Add(fontSizePicker);
         fontButton=fontLabel;options.Children.Add(fontLabel);
         fontSizePicker.SelectionChanged+=(_,_)=> { if(fontSizePicker.SelectedSize is int size) { if(tools.SelectedItem?.ToString()=="标号")numberFontSize=size;else { annotationFontSize=size;if(textEditor!=null)textEditor.FontSize=size; } } };        var familyLabel=new TextBlock { Text=annotationFontFamily.Source,MaxWidth=145,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0) };
-        familyButton=MenuButton("标注字体",familyLabel);
+        familyButton=MenuButton(UiText.Get("标注字体"),familyLabel);
         familyButton.ContextMenu!.Opened+=(_,_)=>
         {
             if(familyButton.ContextMenu.Items.Count>0)return;
@@ -390,13 +390,13 @@ public sealed partial class EditorWindow : Window
             if(caption!="描边") { button.Content=Icons.ButtonText(button,caption);button.Width=48; }
             if(caption=="B")button.FontWeight=FontWeights.Bold;if(caption=="I")button.FontStyle=FontStyles.Italic;
             System.Windows.Automation.AutomationProperties.SetName(button,tooltip);
-            void Refresh() { Highlight(button,get());System.Windows.Automation.AutomationProperties.SetHelpText(button,get()?"已开启":"已关闭"); }
+            void Refresh() { Highlight(button,get());System.Windows.Automation.AutomationProperties.SetHelpText(button,get()?UiText.Get("已开启"):UiText.Get("已关闭")); }
             button.Click+=(_,_)=> { set(!get());Refresh();if(textEditor!=null) { textEditor.FontWeight=annotationBold?FontWeights.Bold:FontWeights.Normal;textEditor.FontStyle=annotationItalic?FontStyles.Italic:FontStyles.Normal; } };
             Refresh();textStyles.Children.Add(button);
         }
-        TextStyle("B","加粗",()=>annotationBold,value=>annotationBold=value);
-        TextStyle("I","斜体",()=>annotationItalic,value=>annotationItalic=value);
-        TextStyle("描边","文字描边",()=>annotationOutline,value=>annotationOutline=value);
+        TextStyle("B",UiText.Get("加粗"),()=>annotationBold,value=>annotationBold=value);
+        TextStyle("I",UiText.Get("斜体"),()=>annotationItalic,value=>annotationItalic=value);
+        TextStyle("描边",UiText.Get("文字描边"),()=>annotationOutline,value=>annotationOutline=value);
         mosaicOptions=new StackPanel { Orientation=Orientation.Horizontal };
         void MosaicChoices(string heading,string[] values,Func<string> get,Action<string> set)
         {
@@ -405,10 +405,10 @@ public sealed partial class EditorWindow : Window
             foreach(var value in values)
             {
                 string icon=value switch {"画笔"=>"pen","矩形"=>"rectangle_landscape","椭圆"=>"circle","像素化"=>"grid","模糊"=>"blur",_=>"square_filled"};
-                var choice=new Button {Content=Icons.Glyph(icon),ToolTip="马赛克"+heading+"："+value,Tag=value,Padding=new Thickness(7),Margin=new Thickness(2),MinWidth=34,Focusable=false};
-                System.Windows.Automation.AutomationProperties.SetName(choice,"马赛克"+heading+"："+value);
-                choice.Click+=(_,_)=> {set(value);foreach(var button in choices) {bool active=(string)button.Tag==get();Highlight(button,active);System.Windows.Automation.AutomationProperties.SetHelpText(button,active?"已选中":"点击选择");}};
-                Highlight(choice,value==get());System.Windows.Automation.AutomationProperties.SetHelpText(choice,value==get()?"已选中":"点击选择");choices.Add(choice);mosaicOptions.Children.Add(choice);
+                var choice=new Button {Content=Icons.Glyph(icon),ToolTip=UiText.Get("马赛克")+" "+UiText.Get(heading)+" · "+UiText.Get(value),Tag=value,Padding=new Thickness(7),Margin=new Thickness(2),MinWidth=34,Focusable=false};
+                System.Windows.Automation.AutomationProperties.SetName(choice,UiText.Get("马赛克")+" "+UiText.Get(heading)+" · "+UiText.Get(value));
+                choice.Click+=(_,_)=> {set(value);foreach(var button in choices) {bool active=(string)button.Tag==get();Highlight(button,active);System.Windows.Automation.AutomationProperties.SetHelpText(button,active?UiText.Get("已选中"):UiText.Get("点击选择"));}};
+                Highlight(choice,value==get());System.Windows.Automation.AutomationProperties.SetHelpText(choice,value==get()?UiText.Get("已选中"):UiText.Get("点击选择"));choices.Add(choice);mosaicOptions.Children.Add(choice);
             }
         }
         MosaicChoices("形状",new[] {"画笔","矩形","椭圆"},()=>mosaicMode,value=>mosaicMode=value);
@@ -419,7 +419,7 @@ public sealed partial class EditorWindow : Window
             {
                 bool active=DrawingToolSelected && i==tools.SelectedIndex;
                 System.Windows.Controls.Primitives.Selector.SetIsSelected(selected[i],active);
-                System.Windows.Automation.AutomationProperties.SetHelpText(selected[i],active?"已选中":"点击选择工具");
+                System.Windows.Automation.AutomationProperties.SetHelpText(selected[i],active?UiText.Get("已选中"):UiText.Get("点击选择工具"));
             }
             void Primary(Button button,bool active)=>System.Windows.Controls.Primitives.Selector.SetIsSelected(button,active);
             Primary(shapeButton,DrawingToolSelected && tools.SelectedIndex<2);Primary(lineButton,DrawingToolSelected && tools.SelectedIndex>=2 && tools.SelectedIndex<=4);
@@ -474,7 +474,7 @@ public sealed partial class EditorWindow : Window
     private void StartText(Point position)
     {
         double x=Math.Clamp(position.X,0,Math.Max(0,canvas.Width-24)),y=Math.Clamp(position.Y,0,Math.Max(0,canvas.Height-24));
-        var editor=new TextBox { Text="",FontFamily=annotationFontFamily,FontSize=annotationFontSize,Foreground=ColorBrush,FontWeight=annotationBold?FontWeights.Bold:FontWeights.Normal,FontStyle=annotationItalic?FontStyles.Italic:FontStyles.Normal,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Background=new SolidColorBrush(Color.FromArgb(90,25,25,25)),BorderBrush=Brushes.DeepSkyBlue,BorderThickness=new Thickness(1),Margin=new Thickness(0),Padding=new Thickness(0),MinWidth=Math.Min(120,canvas.Width-x),MaxWidth=canvas.Width-x,ToolTip="输入文字；Enter 确认，Shift+Enter 换行，Esc 取消" };
+        var editor=new TextBox { Text="",FontFamily=annotationFontFamily,FontSize=annotationFontSize,Foreground=ColorBrush,FontWeight=annotationBold?FontWeights.Bold:FontWeights.Normal,FontStyle=annotationItalic?FontStyles.Italic:FontStyles.Normal,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,Background=new SolidColorBrush(Color.FromArgb(90,25,25,25)),BorderBrush=Brushes.DeepSkyBlue,BorderThickness=new Thickness(1),Margin=new Thickness(0),Padding=new Thickness(0),MinWidth=Math.Min(120,canvas.Width-x),MaxWidth=canvas.Width-x,ToolTip=UiText.Get("输入文字；Enter 确认，Shift+Enter 换行，Esc 取消") };
         textEditor=editor;Canvas.SetLeft(editor,x);Canvas.SetTop(editor,y);canvas.Children.Add(editor);
         editor.PreviewKeyDown+=(_,e)=>
         {
@@ -727,7 +727,7 @@ public sealed partial class EditorWindow : Window
         var chrome=new PinnedChrome(picture);const double padding=PinnedChrome.Inset*2;
         var work=SystemParameters.WorkArea;
         double factor=Math.Min(1,Math.Min(work.Width*0.75/image.PixelWidth,work.Height*0.75/image.PixelHeight));
-        var window=new Window { Title="截图贴图 · 方向键微调 · 拖动移动 · 滚轮缩放 · 右键菜单 · Esc 关闭", Content=chrome,AllowsTransparency=true,Background=Brushes.Transparent, Width=Math.Max(40,image.PixelWidth*factor)+padding, Height=Math.Max(40,image.PixelHeight*factor)+padding, MinWidth=40+padding,MinHeight=40+padding,Topmost=true,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.CenterScreen };
+        var window=new Window { Title=UiText.Get("截图贴图 · 方向键微调 · 拖动移动 · 滚轮缩放 · 右键菜单 · Esc 关闭"), Content=chrome,AllowsTransparency=true,Background=Brushes.Transparent, Width=Math.Max(40,image.PixelWidth*factor)+padding, Height=Math.Max(40,image.PixelHeight*factor)+padding, MinWidth=40+padding,MinHeight=40+padding,Topmost=true,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.CenterScreen };
         System.Drawing.Point? dragOffset=null;
         void BeginPinDrag()
         {
@@ -885,12 +885,12 @@ public sealed partial class EditorWindow : Window
         };
         window.Closed+=(_,_)=> { resizeTimer.Stop();qualityTimer.Stop();zoomTimer.Stop();CloseEditing(); };
         var menu=new ContextMenu();
-        void Item(string title,Action action) { var item=new MenuItem { Header=title, Icon=Icons.Glyph(Icons.Name(title) ?? "info",16) }; item.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,"贴图操作失败"); } }; menu.Items.Add(item); }
+        void Item(string title,Action action) { var item=new MenuItem { Header=UiText.Get(title), Icon=Icons.Glyph(Icons.Name(title) ?? "info",16) }; item.Click+=(_,_)=> { try { action(); } catch(Exception ex) { MessageBox.Show(ex.Message,UiText.Get("贴图操作失败")); } }; menu.Items.Add(item); }
         Item("复制图片",()=>Clipboard.SetImage(currentImage));
-        editingItem=new MenuItem { Header="显示编辑操作栏",ToolTip="按 Esc 退出标注，再拖动贴图移动位置。",Icon=Icons.Glyph(Icons.Name("编辑") ?? "edit",16),IsCheckable=true };editingItem.Click+=(_,_)=> { if(editingItem.IsChecked)OpenEditing();else CloseEditing(); };menu.Items.Add(editingItem);
-        var topmost=new MenuItem { Header="保持置顶",IsCheckable=true,IsChecked=true };topmost.Checked+=(_,_)=>window.Topmost=true;topmost.Unchecked+=(_,_)=>window.Topmost=false;menu.Items.Add(topmost);
-        var shadow=new MenuItem { Header="显示边框和阴影",IsCheckable=true,IsChecked=true };shadow.Checked+=(_,_)=>chrome.SetVisible(true);shadow.Unchecked+=(_,_)=>chrome.SetVisible(false);menu.Items.Add(shadow);
-        var opacityMenu=new MenuItem { Header="透明度", Icon=Icons.Glyph("blur",16) };
+        editingItem=new MenuItem { Header=UiText.Get("显示编辑操作栏"),ToolTip=UiText.Get("按 Esc 退出标注，再拖动贴图移动位置。"),Icon=Icons.Glyph(Icons.Name("编辑") ?? "edit",16),IsCheckable=true };editingItem.Click+=(_,_)=> { if(editingItem.IsChecked)OpenEditing();else CloseEditing(); };menu.Items.Add(editingItem);
+        var topmost=new MenuItem { Header=UiText.Get("保持置顶"),IsCheckable=true,IsChecked=true };topmost.Checked+=(_,_)=>window.Topmost=true;topmost.Unchecked+=(_,_)=>window.Topmost=false;menu.Items.Add(topmost);
+        var shadow=new MenuItem { Header=UiText.Get("显示边框和阴影"),IsCheckable=true,IsChecked=true };shadow.Checked+=(_,_)=>chrome.SetVisible(true);shadow.Unchecked+=(_,_)=>chrome.SetVisible(false);menu.Items.Add(shadow);
+        var opacityMenu=new MenuItem { Header=UiText.Get("透明度"), Icon=Icons.Glyph("blur",16) };
         var opacityOptions=new List<(double Value,Border Row)>();
         var opacityPopup=new System.Windows.Controls.Primitives.Popup { PlacementTarget=opacityMenu, Placement=System.Windows.Controls.Primitives.PlacementMode.Right, AllowsTransparency=true, StaysOpen=true };
         TransientPopup.Track(opacityPopup, window, menu:menu);

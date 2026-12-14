@@ -1,0 +1,354 @@
+zh-CN	zh-TW	en	ja	ko	fr	es	ar	ru
+插件进程启动失败	外掛程式進程啟動失敗	Plugin startup failed	起動失敗	플러그인 시작 실패	Échec du démarrage du module	Error al iniciar complemento	فشل تشغيل الإضافة	Ошибка запуска модуля
+插件执行失败	外掛程式執行失敗	Plugin failed	実行失敗	플러그인 실행 실패	Échec du module	Error de complemento	فشلت الإضافة	Ошибка модуля
+插件服务类型不匹配	外掛程式服務類型不匹配	Service type mismatch	サービス種別不一致	서비스 유형 불일치	Type incompatible	Tipo incompatible	نوع خدمة غير مطابق	Тип сервиса не совпадает
+此实例已禁用脚本网络请求	此實例已禁用腳本網路請求	Network requests disabled	通信禁止	네트워크 요청 차단됨	Requêtes réseau bloquées	Solicitudes de red bloqueadas	طلبات الشبكة معطلة	Сетевые запросы запрещены
+不支持的插件类型	不支持的外掛程式類型	Unsupported plugin type	非対応の種類	지원하지 않는 유형	Type non pris en charge	Tipo no compatible	نوع غير مدعوم	Тип не поддерживается
+单词本插件未确认添加成功	單詞本外掛程式未確認添加成功	Vocabulary entry unconfirmed	単語追加未確認	단어 추가 미확인	Ajout non confirmé	Entrada sin confirmar	لم تتأكد الإضافة	Запись не подтверждена
+当前版本支持文本译文、识别文本和音频字节	當前版本支持文字譯文、辨識文字和音頻字節	Only text and audio results supported	テキストと音声のみ対応	텍스트와 오디오만 지원	Texte et audio uniquement	Solo texto y audio	النص والصوت فقط	Только текст и аудио
+插件仅可启动包内程序	外掛程式僅可啟動包內程序	Only bundled executables allowed	同梱プログラムのみ許可	내장 프로그램만 허용	Exécutables inclus uniquement	Solo ejecutables incluidos	البرامج المرفقة فقط	Только программы из пакета
+无法运行插件程序	無法運行外掛程式程序	Cannot launch plugin	起動不可	실행 불가	Lancement impossible	No se puede ejecutar	تعذر التشغيل	Запуск невозможен
+需要 HTTPS 或本机 HTTP 地址	需要 HTTPS 或本機 HTTP 地址	HTTPS or local HTTP required	HTTPS またはローカル HTTP が必要	HTTPS 또는 로컬 HTTP 필요	HTTPS ou HTTP local requis	Se requiere HTTPS o HTTP local	يلزم HTTPS أو HTTP محلي	Нужен HTTPS или локальный HTTP
+不支持的 HTTP 请求体	不支持的 HTTP 請求體	Unsupported HTTP body	非対応の HTTP 本文	HTTP 본문 미지원	Corps HTTP non pris en charge	Cuerpo HTTP no admitido	محتوى HTTP غير مدعوم	Тело HTTP не поддерживается
+请求 {0} 失败：{1}	請求 {0} 失敗：{1}	Request to {0} failed: {1}	{0} への要求失敗：{1}	{0} 요청 실패: {1}	Échec de la requête {0} : {1}	Error de solicitud a {0}: {1}	فشل طلب {0}: {1}	Ошибка запроса к {0}: {1}
+翻译插件返回了无效的词典结果	翻譯外掛程式返回了無效的詞典結果	Invalid dictionary result	辞書結果が無効	잘못된 사전 결과	Résultat de dictionnaire invalide	Resultado de diccionario no válido	نتيجة قاموس غير صالحة	Неверный ответ словаря
+插件清单为空	外掛程式清單為空	Empty manifest	マニフェストが空	빈 매니페스트	Manifeste vide	Manifiesto vacío	ملف تعريف فارغ	Пустой манифест
+插件 ID、服务类型或 main.js 无效	外掛程式 ID、服務類型或 main.js 無效	Invalid ID, service type or main.js	ID、サービス種別または main.js が無効	ID, 서비스 유형 또는 main.js 오류	ID, type ou main.js invalide	ID, tipo o main.js no válido	معرف أو نوع أو main.js غير صالح	Ошибка ID, типа или main.js
+插件包过大	外掛程式包過大	Package too large	パッケージ過大	패키지 크기 초과	Paquet trop volumineux	Paquete demasiado grande	الحزمة كبيرة جدًا	Пакет слишком велик
+插件资源路径无效	外掛程式資源路徑無效	Invalid resource path	リソースパスが無効	잘못된 리소스 경로	Chemin de ressource invalide	Ruta de recurso no válida	مسار مورد غير صالح	Неверный путь ресурса
+插件 ID 无效	外掛程式 ID 無效	Invalid plugin ID	無効な ID	잘못된 ID	ID invalide	ID no válido	معرف غير صالح	Неверный ID
+插件目录无效	外掛程式目錄無效	Invalid plugin folder	無効なフォルダー	잘못된 폴더	Dossier invalide	Carpeta no válida	مجلد غير صالح	Неверная папка
+目标版本目录无效	目標版本目錄無效	Invalid version folder	無効なバージョンフォルダー	잘못된 버전 폴더	Dossier de version invalide	Carpeta de versión no válida	مجلد إصدار غير صالح	Неверная папка версии
+服务配置无效	服務配置無效	Invalid service settings	無効なサービス設定	잘못된 서비스 설정	Réglages de service invalides	Ajustes de servicio no válidos	إعدادات خدمة غير صالحة	Неверные настройки сервиса
+目录和插件 ID 不匹配	目錄和外掛程式 ID 不匹配	Folder and ID mismatch	フォルダーと ID が不一致	폴더와 ID 불일치	Dossier et ID incompatibles	Carpeta e ID no coinciden	المجلد والمعرف لا يتطابقان	Папка не совпадает с ID
+同一插件 ID 的服务类型不一致	同一外掛程式 ID 的服務類型不一致	Conflicting service types for one ID	同じ ID の種類が不一致	동일 ID의 유형 충돌	Types différents pour le même ID	Tipos distintos para el mismo ID	أنواع متعارضة لنفس المعرف	Конфликт типов одного ID
+ECDICT 仅支持包内词典的单词查询。	ECDICT 僅支持包內詞典的單詞查詢。	ECDICT only supports word lookup in its bundled dictionary	ECDICT は同梱辞書の単語検索のみ対応	ECDICT 내장 사전 단어 검색만 지원	ECDICT recherche uniquement dans son dictionnaire intégré	ECDICT solo busca palabras en su diccionario incluido	يدعم ECDICT البحث في قاموسه المرفق فقط	ECDICT ищет слова только во встроенном словаре
+未找到 ECDICT 词典数据库。	未找到 ECDICT 詞典數據庫。	ECDICT database missing	ECDICT 辞書なし	ECDICT 사전 없음	Base ECDICT introuvable	Falta la base ECDICT	قاعدة ECDICT مفقودة	Нет базы ECDICT
+ECDICT 词典中没有找到该词条。	ECDICT 詞典中沒有找到該詞條。	No entry in ECDICT	ECDICT に項目なし	ECDICT에 항목 없음	Absent du dictionnaire ECDICT	Sin entrada en ECDICT	لا مدخل في ECDICT	Нет записи в ECDICT
+无法读取 ECDICT 词典（SQLite {0}）：{1}	無法讀取 ECDICT 詞典（SQLite {0}）：{1}	Cannot read ECDICT (SQLite {0}): {1}	ECDICT 読込失敗 (SQLite {0})：{1}	ECDICT 읽기 실패 (SQLite {0}): {1}	Lecture ECDICT impossible (SQLite {0}) : {1}	Error al leer ECDICT (SQLite {0}): {1}	تعذرت قراءة ECDICT (SQLite {0}): {1}	Ошибка чтения ECDICT (SQLite {0}): {1}
+打开	打開	Open	開く	열기	Ouvrir	Abrir	فتح	Открыть
+配置	配置	Settings	設定	설정	Paramètres	Ajustes	الإعدادات	Настройки
+截图	截圖	Capture	撮影	캡처	Capture	Capturar	التقاط	Снимок
+退出	退出	Quit	終了	종료	Quitter	Salir	خروج	Выход
+启动失败	啟動失敗	Startup failed	起動失敗	시작 실패	Échec du démarrage	Error de inicio	فشل التشغيل	Ошибка запуска
+重新识别	重新辨識	Retry OCR	再認識	다시 인식	Relancer OCR	Repetir OCR	إعادة التعرف	Повторить OCR
+翻译	翻譯	Translate	翻訳	번역	Traduire	Traducir	ترجمة	Перевести
+复制文本	複製文字	Copy text	テキストをコピー	텍스트 복사	Copier le texte	Copiar texto	نسخ النص	Копировать текст
+置顶窗口	置頂視窗	Always on top	最前面に固定	항상 위	Toujours au premier plan	Siempre visible	دائمًا في المقدمة	Поверх окон
+已置顶，点击取消置顶	已置頂，點擊取消置頂	Click to unpin	クリックで固定解除	클릭하여 고정 해제	Cliquer pour détacher	Pulse para desfijar	انقر لإلغاء التثبيت	Нажмите для открепления
+关闭	關閉	Close	閉じる	닫기	Fermer	Cerrar	إغلاق	Закрыть
+识别语言	辨識語言	OCR language	認識言語	인식 언어	Langue OCR	Idioma OCR	لغة التعرف	Язык OCR
+选择文字识别插件	選擇文字辨識外掛程式	Select OCR plugin	OCR プラグインを選択	OCR 플러그인 선택	Choisir le module OCR	Elegir complemento OCR	اختر إضافة OCR	Выбрать модуль OCR
+复制图片	複製圖片	Copy image	画像をコピー	이미지 복사	Copier l’image	Copiar imagen	نسخ الصورة	Копировать изображение
+中文模型	中文模型	Chinese model	中国語モデル	중국어 모델	Modèle chinois	Modelo chino	نموذج صيني	Китайская модель
+自动	自動	Auto	自動	자동	Auto	Auto	تلقائي	Авто
+简体中文	簡體中文	Simplified Chinese	中国語（簡体字）	중국어 간체	Chinois simplifié	Chino simplificado	الصينية المبسطة	Китайский упрощённый
+繁体中文	繁體中文	Traditional Chinese	中国語（繁体字）	중국어 번체	Chinois traditionnel	Chino tradicional	الصينية التقليدية	Китайский традиционный
+英语	英語	English	英語	영어	Anglais	Inglés	الإنجليزية	Английский
+日语	日語	Japanese	日本語	일본어	Japonais	Japonés	اليابانية	Японский
+韩语	韓語	Korean	韓国語	한국어	Coréen	Coreano	الكورية	Корейский
+服务默认	服務預設	Service default	サービス既定	서비스 기본값	Par défaut	Predeterminado	افتراضي الخدمة	По умолчанию
+识别结果来自所选本地服务	辨識結果來自所選本地服務	Result from selected local service	選択したローカルサービスの結果	선택한 로컬 서비스 결과	Résultat du service local choisi	Resultado del servicio local elegido	نتيجة الخدمة المحلية المحددة	Результат локального сервиса
+识别结果来自所选服务	辨識結果來自所選服務	Result from selected service	選択したサービスの結果	선택한 서비스 결과	Résultat du service choisi	Resultado del servicio elegido	نتيجة الخدمة المحددة	Результат выбранного сервиса
+没有启用的文字识别服务。请在外接服务中启用一个插件。	沒有啟用的文字辨識服務。請在外接服務中啟用一個外掛程式。	Enable an OCR plugin in Services.	外部サービスで OCR を有効にしてください。	외부 서비스에서 OCR 플러그인을 켜세요.	Activez un module OCR dans Services.	Active un complemento OCR en Servicios.	فعّل إضافة OCR في الخدمات.	Включите модуль OCR в разделе «Сервисы».
+将选区图片发送给已启用的远程 OCR 插件，继续？	將選區圖片發送給已啟用的遠程 OCR 外掛程式，繼續？	Send the selected image to the remote OCR plugin?	選択画像をリモート OCR に送信しますか？	선택한 이미지를 원격 OCR로 보낼까요?	Envoyer l’image sélectionnée au module OCR distant ?	¿Enviar la imagen seleccionada al complemento OCR remoto?	إرسال الصورة المحددة إلى إضافة OCR البعيدة؟	Отправить изображение удалённому модулю OCR?
+文字识别	文字辨識	OCR	文字認識	문자 인식	OCR	OCR	التعرف على النص	Распознавание
+已取消远程服务	已取消遠程服務	Remote request canceled	リモート処理を中止	원격 요청 취소됨	Requête distante annulée	Solicitud remota cancelada	أُلغي الطلب البعيد	Запрос отменён
+识别中…	辨識中…	Recognizing…	認識中…	인식 중…	Reconnaissance…	Reconociendo…	جارٍ التعرف…	Распознавание…
+识别完成	辨識完成	OCR complete	認識完了	인식 완료	OCR terminé	OCR completado	اكتمل التعرف	Распознано
+识别失败：	辨識失敗：	OCR failed: 	認識失敗: 	인식 실패: 	Échec OCR: 	Error de OCR: 	فشل التعرف: 	Ошибка OCR:\s
+识别失败	辨識失敗	OCR failed	認識失敗	인식 실패	Échec OCR	Error de OCR	فشل التعرف	Ошибка OCR
+识别已取消或超时	辨識已取消或超時	OCR canceled or timed out	認識中止または時間切れ	인식 취소 또는 시간 초과	OCR annulé ou délai dépassé	OCR cancelado o agotado	أُلغي التعرف أو انتهت المهلة	OCR отменён или время истекло
+无效快捷键修饰键。	無效快捷鍵修飾鍵。	Invalid modifier key	無効な修飾キー	잘못된 보조 키	Modificateur invalide	Modificador no válido	مفتاح تعديل غير صالح	Неверный модификатор
+无效快捷键按键。	無效快捷鍵按鍵。	Invalid shortcut key	無効なキー	잘못된 단축키	Touche invalide	Tecla no válida	مفتاح غير صالح	Неверная клавиша
+快捷键 {0} 注册失败，请修改设置以避免冲突。	快捷鍵 {0} 注冊失敗，請修改設定以避免沖突。	Cannot register {0}. Choose another shortcut.	{0} を登録できません。別のキーを選択してください。	{0} 등록 실패. 다른 키를 선택하세요.	Impossible d’enregistrer {0}. Changez de raccourci.	No se pudo registrar {0}. Elija otro atajo.	تعذر تسجيل {0}. اختر اختصارًا آخر.	Не удалось назначить {0}. Выберите другое сочетание.
+法语	法語	French	フランス語	프랑스어	Français	Francés	الفرنسية	Французский
+德语	德語	German	ドイツ語	독일어	Allemand	Alemán	الألمانية	Немецкий
+西班牙语	西班牙語	Spanish	スペイン語	스페인어	Espagnol	Español	الإسبانية	Испанский
+葡萄牙语（葡萄牙）	葡萄牙語（葡萄牙）	Portuguese (Portugal)	ポルトガル語（ポルトガル）	포르투갈어(포르투갈)	Portugais (Portugal)	Portugués (Portugal)	البرتغالية (البرتغال)	Португальский (Португалия)
+葡萄牙语（巴西）	葡萄牙語（巴西）	Portuguese (Brazil)	ポルトガル語（ブラジル）	포르투갈어(브라질)	Portugais (Brésil)	Portugués (Brasil)	البرتغالية (البرازيل)	Португальский (Бразилия)
+意大利语	意大利語	Italian	イタリア語	이탈리아어	Italien	Italiano	الإيطالية	Итальянский
+俄语	俄語	Russian	ロシア語	러시아어	Russe	Ruso	الروسية	Русский
+阿拉伯语	阿拉伯語	Arabic	アラビア語	아랍어	Arabe	Árabe	العربية	Арабский
+印地语	印地語	Hindi	ヒンディー語	힌디어	Hindi	Hindi	الهندية	Хинди
+印度尼西亚语	印度尼西亞語	Indonesian	インドネシア語	인도네시아어	Indonésien	Indonesio	الإندونيسية	Индонезийский
+马来语	馬來語	Malay	マレー語	말레이어	Malais	Malayo	الملايوية	Малайский
+越南语	越南語	Vietnamese	ベトナム語	베트남어	Vietnamien	Vietnamita	الفيتنامية	Вьетнамский
+泰语	泰語	Thai	タイ語	태국어	Thaï	Tailandés	التايلاندية	Тайский
+土耳其语	土耳其語	Turkish	トルコ語	튀르키예어	Turc	Turco	التركية	Турецкий
+波斯语	波斯語	Persian	ペルシャ語	페르시아어	Persan	Persa	الفارسية	Персидский
+荷兰语	荷蘭語	Dutch	オランダ語	네덜란드어	Néerlandais	Neerlandés	الهولندية	Нидерландский
+波兰语	波蘭語	Polish	ポーランド語	폴란드어	Polonais	Polaco	البولندية	Польский
+乌克兰语	烏克蘭語	Ukrainian	ウクライナ語	우크라이나어	Ukrainien	Ucraniano	الأوكرانية	Украинский
+瑞典语	瑞典語	Swedish	スウェーデン語	스웨덴어	Suédois	Sueco	السويدية	Шведский
+丹麦语	丹麥語	Danish	デンマーク語	덴마크어	Danois	Danés	الدنماركية	Датский
+芬兰语	芬蘭語	Finnish	フィンランド語	핀란드어	Finnois	Finés	الفنلندية	Финский
+挪威语（书面语）	挪威語（書面語）	Norwegian (Bokmål)	ノルウェー語（ブークモール）	노르웨이어(보크몰)	Norvégien (bokmål)	Noruego (bokmål)	النرويجية (بوكمول)	Норвежский (букмол)
+希腊语	希臘語	Greek	ギリシャ語	그리스어	Grec	Griego	اليونانية	Греческий
+希伯来语	希伯來語	Hebrew	ヘブライ語	히브리어	Hébreu	Hebreo	العبرية	Иврит
+孟加拉语	孟加拉語	Bengali	ベンガル語	벵골어	Bengali	Bengalí	البنغالية	Бенгальский
+乌尔都语	烏爾都語	Urdu	ウルドゥー語	우르두어	Ourdou	Urdu	الأردية	Урду
+泰米尔语	泰米爾語	Tamil	タミル語	타밀어	Tamoul	Tamil	التاميلية	Тамильский
+菲律宾语	菲律賓語	Filipino	フィリピン語	필리핀어	Filipino	Filipino	الفلبينية	Филиппинский
+斯瓦希里语	斯瓦希里語	Swahili	スワヒリ語	스와힐리어	Swahili	Suajili	السواحيلية	Суахили
+高棉语	高棉語	Khmer	クメール語	크메르어	Khmer	Jemer	الخميرية	Кхмерский
+自动检测	自動檢測	Detect language	自動検出	자동 감지	Détection auto	Detectar idioma	كشف تلقائي	Автоопределение
+VOFELO 翻译	VOFELO 翻譯	VOFELO Translate	VOFELO 翻訳	VOFELO 번역	Traduction VOFELO	Traducción VOFELO	ترجمة VOFELO	Перевод VOFELO
+朗读原文	朗讀原文	Read source aloud	原文を読み上げる	원문 듣기	Lire l’original	Leer original	قراءة الأصل	Озвучить оригинал
+复制原文	複製原文	Copy source	原文をコピー	원문 복사	Copier l’original	Copiar original	نسخ الأصل	Копировать оригинал
+添加到单词本	添加到單詞本	Add to vocabulary	単語帳に追加	단어장에 추가	Ajouter au lexique	Añadir al vocabulario	إضافة إلى المفردات	Добавить в словарь
+交换语言	交換語言	Swap languages	言語を入れ替える	언어 전환	Inverser les langues	Intercambiar idiomas	تبديل اللغتين	Поменять языки
+请在「外接服务 → 单词本」添加并启用一个插件。	請在「外接服務 → 單詞本」添加并啟用一個外掛程式。	Enable a plugin in Services → Vocabulary.	外部サービス → 単語帳でプラグインを有効にしてください。	외부 서비스 → 단어장에서 플러그인을 켜세요.	Activez un module dans Services → Lexique.	Active un complemento en Servicios → Vocabulario.	فعّل إضافة في الخدمات ← المفردات.	Включите модуль в разделе «Сервисы → Словарь».
+正在添加到 {0}…	正在添加到 {0}…	Adding to {0}…	{0} に追加中…	{0}에 추가 중…	Ajout à {0}…	Añadiendo a {0}…	جارٍ الإضافة إلى {0}…	Добавление в {0}…
+已添加到 {0}	已添加到 {0}	Added to {0}	{0} に追加しました	{0}에 추가됨	Ajouté à {0}	Añadido a {0}	تمت الإضافة إلى {0}	Добавлено в {0}
+{0} 未确认写入，请先核对单词本再重试。	{0} 未確認寫入，請先核對單詞本再重試。	Unconfirmed. Check {0} before retrying.	未確認。再試行前に {0} を確認してください。	미확인. 재시도 전에 {0} 확인.	Non confirmé. Vérifiez {0} avant de réessayer.	Sin confirmar. Revise {0} antes de reintentar.	لم يتم التأكيد. تحقق من {0} قبل المحاولة مجددًا.	Нет подтверждения. Проверьте {0} перед повтором.
+提交超时，请先核对 {0} 再重试。	提交超時，請先核對 {0} 再重試。	Timed out. Check {0} before retrying.	時間切れ。再試行前に {0} を確認してください。	시간 초과. 재시도 전에 {0} 확인.	Délai dépassé. Vérifiez {0} avant de réessayer.	Tiempo agotado. Revise {0} antes de reintentar.	انتهت المهلة. تحقق من {0} قبل المحاولة مجددًا.	Время истекло. Проверьте {0} перед повтором.
+{0} 添加失败：{1}	{0} 添加失敗：{1}	Cannot add to {0}: {1}	{0} に追加できません：{1}	{0} 추가 실패: {1}	Échec de l’ajout à {0} : {1}	Error al añadir a {0}: {1}	فشلت الإضافة إلى {0}: {1}	Ошибка добавления в {0}: {1}
+没有启用的翻译插件，请先到外接服务中启用插件。	沒有啟用的翻譯外掛程式，請先到外接服務中啟用外掛程式。	Enable a translation plugin in Services.	外部サービスで翻訳を有効にしてください。	외부 서비스에서 번역 플러그인을 켜세요.	Activez un module de traduction dans Services.	Active un complemento de traducción en Servicios.	فعّل إضافة ترجمة في الخدمات.	Включите модуль перевода в разделе «Сервисы».
+收起译文	收起譯文	Collapse translation	訳文を折りたたむ	번역 접기	Réduire la traduction	Contraer traducción	طي الترجمة	Свернуть перевод
+展开译文	展開譯文	Expand translation	訳文を展開	번역 펼치기	Développer la traduction	Expandir traducción	توسيع الترجمة	Развернуть перевод
+翻译中…	翻譯中…	Translating…	翻訳中…	번역 중…	Traduction…	Traduciendo…	جارٍ الترجمة…	Перевод…
+朗读译文	朗讀譯文	Read translation aloud	訳文を読み上げる	번역 듣기	Lire la traduction	Leer traducción	قراءة الترجمة	Озвучить перевод
+复制译文	複製譯文	Copy translation	訳文をコピー	번역 복사	Copier la traduction	Copiar traducción	نسخ الترجمة	Копировать перевод
+正在调用已启用的翻译插件…	正在調用已啟用的翻譯外掛程式…	Calling translation plugins…	翻訳プラグインを呼び出し中…	번역 플러그인 호출 중…	Appel des modules de traduction…	Llamando a los complementos…	جارٍ استدعاء إضافات الترجمة…	Вызов модулей перевода…
+翻译失败：	翻譯失敗：	Translation failed: 	翻訳失敗: 	번역 실패: 	Échec de traduction: 	Error de traducción: 	فشلت الترجمة: 	Ошибка перевода:\s
+翻译完成	翻譯完成	Translation complete	翻訳完了	번역 완료	Traduction terminée	Traducción completada	اكتملت الترجمة	Перевод завершён
+已取消	已取消	Canceled	キャンセル済み	취소됨	Annulé	Cancelado	أُلغي	Отменено
+没有启用的语音合成插件。	沒有啟用的語音合成外掛程式。	No speech plugin enabled	音声合成が無効です	활성 음성 플러그인 없음	Aucun module vocal actif	Ningún complemento de voz activo	لا توجد إضافة صوت مفعلة	Нет активных модулей речи
+朗读失败：	朗讀失敗：	Playback failed: 	読み上げ失敗: 	읽기 실패: 	Échec de lecture: 	Error de reproducción: 	فشل النطق: 	Ошибка озвучивания:\s
+语音插件没有返回音频。	語音外掛程式沒有返回音頻。	No audio returned	音声がありません	오디오 없음	Aucun son reçu	No se recibió audio	لم يُستلم صوت	Нет аудио
+区域截图	區域截圖	Region capture	範囲撮影	영역 캡처	Capturer une zone	Capturar región	التقاط منطقة	Снимок области
+选中文字翻译	選中文字翻譯	Translate selection	選択テキストを翻訳	선택 항목 번역	Traduire la sélection	Traducir selección	ترجمة التحديد	Перевод выделения
+截图 OCR	截圖 OCR	Screen OCR	画面 OCR	화면 OCR	OCR écran	OCR de pantalla	التعرف على الشاشة	OCR экрана
+延时截图	延時截圖	Delayed capture	遅延撮影	지연 캡처	Capture différée	Captura diferida	التقاط مؤجل	С задержкой
+配置文件内容为空。	配置檔案內容為空。	Empty configuration	設定が空です	빈 설정	Configuration vide	Configuración vacía	إعدادات فارغة	Пустые настройки
+不使用代理	不使用代理	No proxy	プロキシなし	프록시 없음	Sans proxy	Sin proxy	بلا وكيل	Без прокси
+网络代理	網路代理	Network proxy	プロキシ	네트워크 프록시	Proxy réseau	Proxy de red	وكيل الشبكة	Прокси
+系统代理	系統代理	System proxy	システム設定	시스템 프록시	Proxy système	Proxy del sistema	وكيل النظام	Системный
+连接方式	連接方式	Connection	接続方法	연결 방식	Connexion	Conexión	الاتصال	Подключение
+协议	協議	Protocol	プロトコル	프로토콜	Protocole	Protocolo	البروتوكول	Протокол
+主机地址	主機地址	Host	ホスト	호스트	Hôte	Servidor	المضيف	Хост
+端口	端口	Port	ポート	포트	Port	Puerto	المنفذ	Порт
+用户名（可选）	用戶名（可選）	Username (optional)	ユーザー名（任意）	사용자명(선택)	Identifiant (facultatif)	Usuario (opcional)	المستخدم (اختياري)	Логин (необяз.)
+密码（可选）	密碼（可選）	Password (optional)	パスワード（任意）	비밀번호(선택)	Mot de passe (facultatif)	Contraseña (opcional)	كلمة المرور (اختيارية)	Пароль (необяз.)
+原密码无法解密，请重新输入。	原密碼無法解密，請重新輸入。	Cannot decrypt password. Re-enter it.	復号できません。再入力してください。	암호 해독 실패. 다시 입력하세요.	Déchiffrement impossible. Ressaisissez le mot de passe.	No se pudo descifrar. Vuelva a escribir la contraseña.	تعذر فك التشفير. أعد إدخال كلمة المرور.	Повторите ввод пароля. Ошибка расшифровки.
+主机地址请填写域名或 IP，协议和端口请分别设置。	主機地址請填寫域名或 IP，協議和端口請分別設定。	Enter a domain or IP. Set protocol and port separately.	ドメインか IP を入力し、プロトコルとポートは別に指定してください。	도메인 또는 IP를 입력하고 프로토콜과 포트는 따로 설정하세요.	Saisissez un domaine ou une IP. Séparez protocole et port.	Indique dominio o IP. Separe protocolo y puerto.	أدخل نطاقًا أو IP وحدد البروتوكول والمنفذ منفصلين.	Введите домен или IP. Укажите протокол и порт отдельно.
+代理端口必须是 1 到 65535 之间的整数。	代理端口必須是 1 到 65535 之間的整數。	Enter a port from 1 to 65535.	ポートは 1～65535 です。	포트는 1~65535입니다.	Port entre 1 et 65535 requis.	Puerto entre 1 y 65535.	أدخل منفذًا بين 1 و65535.	Введите порт от 1 до 65535.
+请选择代理协议。	請選擇代理協議。	Select a proxy protocol.	プロトコルを選択してください。	프로토콜 선택	Choisissez le protocole.	Elija un protocolo.	اختر البروتوكول.	Выберите протокол.
+请填写代理用户名，或清空密码以使用匿名代理。	請填寫代理用戶名，或清空密碼以使用匿名代理。	Enter a username or clear the password for anonymous access.	ユーザー名を入力するか匿名ならパスワードを消去してください。	사용자명을 입력하거나 익명 사용 시 암호를 지우세요.	Saisissez un identifiant ou effacez le mot de passe pour un accès anonyme.	Indique usuario o borre la contraseña para acceso anónimo.	أدخل اسم المستخدم أو امسح كلمة المرور للدخول المجهول.	Введите логин или очистите пароль для анонимного доступа.
+请选择	請選擇	Select	選択	선택	Choisir	Elegir	اختر	Выбрать
+正在读取…	正在讀取…	Loading…	読込中…	불러오는 중…	Chargement…	Cargando…	جارٍ التحميل…	Загрузка…
+没有可选项	沒有可選項	No options	選択肢なし	옵션 없음	Aucune option	Sin opciones	لا خيارات	Нет вариантов
+裁剪	裁剪	Crop	切り抜き	자르기	Recadrer	Recortar	اقتصاص	Обрезать
+裁剪：拖动边框调整范围，Enter 应用，Esc 取消	裁剪：拖動邊框調整范圍，Enter 應用，Esc 取消	Drag edges · Enter to crop · Esc to cancel	枠をドラッグ · Enter で適用 · Esc で中止	테두리 드래그 · Enter 적용 · Esc 취소	Glisser les bords · Entrée appliquer · Échap annuler	Arrastre bordes · Enter aplicar · Esc cancelar	اسحب الحواف · Enter للتطبيق · Esc للإلغاء	Тяните края · Enter применить · Esc отменить
+语音合成	語音合成	Text to speech	音声合成	음성 합성	Synthèse vocale	Síntesis de voz	تحويل النص إلى كلام	Синтез речи
+单词本	單詞本	Vocabulary	単語帳	단어장	Lexique	Vocabulario	المفردات	Словарь
+添加插件	添加外掛程式	Add plugin	プラグイン追加	플러그인 추가	Ajouter un module	Añadir complemento	إضافة ملحق	Добавить модуль
+导入插件；选择已安装插件的新版本时会替换旧版本并保留配置	導入外掛程式；選擇已安裝外掛程式的新版本時會替換舊版本并保留配置	Import or update a plugin, keeping existing settings.	既存の設定を保持してプラグインを追加・更新	설정을 유지하며 플러그인 설치 또는 업데이트	Importer ou mettre à jour en conservant les réglages.	Importar o actualizar conservando los ajustes.	استيراد أو تحديث مع حفظ الإعدادات	Импорт или обновление с сохранением настроек
+禁用	禁用	Disable	無効化	끄기	Désactiver	Desactivar	تعطيل	Отключить
+启用	啟用	Enable	有効化	켜기	Activer	Activar	تفعيل	Включить
+禁用 	禁用 	Disable 	無効化 	끄기 	Désactiver 	Desactivar 	تعطيل 	Отключить\s
+启用 	啟用 	Enable 	有効化 	켜기 	Activer 	Activar 	تفعيل 	Включить\s
+配置插件 	配置外掛程式 	Configure 	設定 	설정 	Configurer 	Configurar 	إعداد 	Настроить\s
+上移	上移	Move up	上へ	위로	Monter	Subir	أعلى	Вверх
+下移	下移	Move down	下へ	아래로	Descendre	Bajar	أسفل	Вниз
+删除 	刪除 	Delete 	削除 	삭제 	Supprimer 	Eliminar 	حذف 	Удалить\s
+Pot 插件 (*.potext)|*.potext	Pot 外掛程式 (*.potext)|*.potext	Pot plugins (*.potext)|*.potext	Pot プラグイン (*.potext)|*.potext	Pot 플러그인 (*.potext)|*.potext	Modules Pot (*.potext)|*.potext	Complementos Pot (*.potext)|*.potext	إضافات Pot (*.potext)|*.potext	Модули Pot (*.potext)|*.potext
+配置插件 · 	配置外掛程式 · 	Configure plugin · 	プラグイン設定 · 	플러그인 설정 · 	Configurer le module · 	Configurar complemento · 	إعداد الإضافة · 	Настроить модуль ·\s
+常规设置	常規設定	General	一般設定	일반 설정	Général	General	عام	Общие
+插件配置	外掛程式配置	Plugin settings	プラグイン設定	플러그인 설정	Réglages du module	Ajustes del complemento	إعدادات الإضافة	Параметры модуля
+配置项由插件声明，保存后会加密存储，并在运行时传给插件。	配置項由外掛程式聲明，儲存后會加密存儲，并在運行時傳給外掛程式。	Plugin-defined fields are stored encrypted and passed to the plugin at runtime.	プラグイン定義の項目は暗号化して保存し、実行時に渡されます。	플러그인이 지정한 항목은 암호화하여 저장하고 실행 시 전달합니다.	Les champs définis par le module sont chiffrés et transmis au module à l’exécution.	Los campos del complemento se guardan cifrados y se le pasan al ejecutarse.	تُحفظ حقول الإضافة مشفرة وتُمرر إليها عند التشغيل.	Поля модуля хранятся в зашифрованном виде и передаются ему при запуске.
+禁止此插件发起网络请求	禁止此外掛程式發起網路請求	Block network requests from this plugin	このプラグインの通信を禁止	이 플러그인의 네트워크 요청 차단	Bloquer les requêtes réseau du module	Bloquear solicitudes de red del complemento	حظر طلبات الشبكة لهذه الإضافة	Запретить сетевые запросы модуля
+保存配置	儲存配置	Save settings	設定を保存	설정 저장	Enregistrer	Guardar ajustes	حفظ الإعدادات	Сохранить
+取消	取消	Cancel	キャンセル	취소	Annuler	Cancelar	إلغاء	Отмена
+保存失败	儲存失敗	Save failed	保存失敗	저장 실패	Échec de l’enregistrement	Error al guardar	فشل الحفظ	Ошибка сохранения
+插件配置无法读取，请重新填写配置项。	外掛程式配置無法讀取，請重新填寫配置項。	Cannot read settings. Enter them again.	読み込めません。再入力してください。	설정 읽기 실패. 다시 입력하세요.	Réglages illisibles. Ressaisissez-les.	No se pueden leer los ajustes. Vuelva a introducirlos.	تعذرت قراءة الإعدادات. أعد إدخالها.	Ошибка чтения настроек. Введите заново.
+VOFELO 中显示的名称	VOFELO 中顯示的名稱	Display name in VOFELO	VOFELO での表示名	VOFELO 표시 이름	Nom dans VOFELO	Nombre en VOFELO	الاسم في VOFELO	Имя в VOFELO
+此插件没有声明额外配置项。	此外掛程式沒有聲明額外配置項。	No additional settings	追加設定なし	추가 설정 없음	Aucun autre réglage	Sin ajustes adicionales	لا إعدادات إضافية	Нет дополнительных настроек
+文字 / 编号字号	文字 / 編號字號	Text / number size	文字・番号サイズ	문자 / 번호 크기	Taille du texte et des numéros	Tamaño de texto y números	حجم النص والأرقام	Размер текста и цифр
+字号	字號	Font size	文字サイズ	글꼴 크기	Taille de police	Tamaño de letra	حجم الخط	Размер шрифта
+屏幕取色	螢幕取色	Color picker	スポイト	색상 선택	Pipette	Cuentagotas	منتقي الألوان	Пипетка
+{0}  单击取色 · Esc 取消	{0}  單擊取色 · Esc 取消	{0}  Click to pick · Esc to cancel	{0}  クリックで取得 · Esc で中止	{0}  클릭 선택 · Esc 취소	{0}  Clic pour choisir · Échap annuler	{0}  Clic para elegir · Esc cancelar	{0}  انقر للاختيار · Esc للإلغاء	{0}  Щелчок для выбора · Esc отмена
+无法获取程序路径。	無法獲取程序路徑。	Cannot find executable	実行ファイルが見つかりません	실행 파일 없음	Exécutable introuvable	Ejecutable no encontrado	تعذر العثور على البرنامج	Программа не найдена
+请通过 VOFELO.exe 运行程序后配置开机启动。	請通過 VOFELO.exe 運行程序后配置開機啟動。	Run VOFELO.exe to configure startup	VOFELO.exe から起動して設定してください	VOFELO.exe로 실행해 자동 시작 설정	Lancez VOFELO.exe pour régler le démarrage	Ejecute VOFELO.exe para configurar el inicio	شغّل VOFELO.exe لإعداد بدء التشغيل	Запустите VOFELO.exe для настройки автозапуска
+录制已完成，无法替换目标文件。成片保存在 {0}	錄制已完成，無法替換目標檔案。成片儲存在 {0}	Cannot replace file. Recording saved to {0}	上書き不可。録画先 {0}	덮어쓰기 실패. 녹화 저장 위치 {0}	Remplacement impossible. Enregistrement dans {0}	No se pudo reemplazar. Grabación guardada en {0}	تعذر الاستبدال. حُفظ التسجيل في {0}	Ошибка замены. Запись сохранена в {0}
+代理地址需为 http://主机:端口、https://主机:端口 或 socks5://主机:端口，不含账号、路径及查询参数。	代理地址需為 http://主機:端口、https://主機:端口 或 socks5://主機:端口，不含賬號、路徑及查詢參數。	Use http, https or socks5 with host and port only	http、https、socks5 とホスト・ポートのみ指定	http, https, socks5와 호스트 및 포트만 사용	Utilisez http, https ou socks5 avec hôte et port uniquement	Use http, https o socks5 solo con servidor y puerto	استخدم http أو https أو socks5 مع المضيف والمنفذ فقط	Укажите http, https или socks5, хост и порт без других параметров
+请选择文字识别区域	請選擇文字辨識區域	Select OCR area	認識範囲を選択	인식 영역 선택	Sélectionnez la zone OCR	Seleccione área OCR	حدد منطقة التعرف	Выберите область OCR
+请选定截图区域	請選定截圖區域	Select capture area	撮影範囲を選択	캡처 영역 선택	Sélectionnez la zone	Seleccione área	حدد منطقة الالتقاط	Выберите область
+正在查看历史截图	正在查看歷史截圖	Viewing history	履歴を表示中	기록 보는 중	Historique	Historial	عرض السجل	Просмотр истории
+已选定截图区域	已選定截圖區域	Area selected	選択済み	영역 선택됨	Zone sélectionnée	Área seleccionada	تم التحديد	Область выбрана
+截长图和录制需要单屏选区	截長圖和錄制需要單屏選區	Scrolling and recording require one screen	スクロール撮影と録画は単一画面のみ	스크롤 및 녹화는 단일 화면만 가능	Défilement et vidéo sur un seul écran	Desplazamiento y grabación en una sola pantalla	التمرير والتسجيل على شاشة واحدة فقط	Прокрутка и запись на одном экране
+拖动截图操作栏	拖動截圖操作欄	Drag capture toolbar	撮影バーを移動	캡처 도구 모음 이동	Déplacer la barre	Mover barra	سحب الشريط	Переместить панель
+显示编辑操作栏	顯示編輯操作欄	Show editing tools	編集バーを表示	편집 도구 표시	Afficher les outils	Mostrar herramientas	عرض أدوات التحرير	Показать инструменты
+区域录制	區域錄制	Record region	範囲録画	영역 녹화	Filmer la zone	Grabar región	تسجيل منطقة	Запись области
+导出格式	導出格式	Format	形式	형식	Format	Formato	الصيغة	Формат
+录制帧率	錄制幀率	Frame rate	フレームレート	프레임 속도	Images par seconde	Fotogramas por segundo	معدل الإطارات	Частота кадров
+录入鼠标指针	錄入滑鼠指針	Include pointer	カーソルを含める	커서 포함	Inclure le curseur	Incluir cursor	تضمين المؤشر	Запись курсора
+开始录制	開始錄制	Start recording	録画開始	녹화 시작	Enregistrer	Iniciar grabación	بدء التسجيل	Начать запись
+暂停录制	暫停錄制	Pause recording	一時停止	녹화 일시 정지	Suspendre	Pausar	إيقاف مؤقت	Пауза
+开启 / 退出标注	開啟 / 退出標注	Toggle annotations	注釈切替	주석 전환	Basculer les annotations	Alternar anotaciones	تبديل التعليقات	Режим разметки
+撤销标注	撤銷標注	Undo annotation	注釈を元に戻す	주석 실행 취소	Annuler l’annotation	Deshacer anotación	تراجع عن التعليق	Отменить пометку
+重做标注	重做標注	Redo annotation	注釈をやり直す	주석 다시 실행	Rétablir l’annotation	Rehacer anotación	إعادة التعليق	Вернуть пометку
+关闭录制栏	關閉錄制欄	Close recording bar	録画バーを閉じる	녹화 도구 닫기	Fermer la barre	Cerrar barra	إغلاق شريط التسجيل	Закрыть панель записи
+VOFELO 区域录制	VOFELO 區域錄制	VOFELO Recorder	VOFELO 録画	VOFELO 녹화	Enregistreur VOFELO	Grabadora VOFELO	مسجل VOFELO	Запись VOFELO
+暂停 / 继续	暫停 / 繼續	Pause / resume	一時停止 / 再開	일시 정지 / 재개	Pause / Reprendre	Pausar / Reanudar	إيقاف مؤقت / متابعة	Пауза / Продолжить
+暂停并设置标注	暫停并設定標注	Pause and annotate	停止して注釈	일시 정지 후 주석	Pause et annotation	Pausar y anotar	إيقاف مؤقت وتعليق	Пауза и разметка
+停止并保存	停止并儲存	Stop and save	停止して保存	중지 및 저장	Arrêter et enregistrer	Detener y guardar	إيقاف وحفظ	Остановить и сохранить
+继续录制	繼續錄制	Resume recording	録画再開	녹화 재개	Reprendre	Reanudar	استئناف	Продолжить
+保存中 	儲存中 	Saving 	保存中 	저장 중 	Enregistrement 	Guardando 	جارٍ الحفظ 	Сохранение\s
+已暂停 	已暫停 	Paused 	一時停止 	일시 정지 	Pause 	Pausa 	متوقف مؤقتًا 	Пауза\s
+{0} 文件|*.{1}	{0} 檔案|*.{1}	{0} file|*.{1}	{0} ファイル|*.{1}	{0} 파일|*.{1}	Fichier {0}|*.{1}	Archivo {0}|*.{1}	ملف {0}|*.{1}	Файл {0}|*.{1}
+录制_{0}.{1}	錄制_{0}.{1}	Recording_{0}.{1}	録画_{0}.{1}	녹화_{0}.{1}	Enregistrement_{0}.{1}	Grabación_{0}.{1}	تسجيل_{0}.{1}	Запись_{0}.{1}
+当前格式为 {0}，请选择 .{1} 文件。	當前格式為 {0}，請選擇 .{1} 檔案。	Select a .{1} file ({0})	.{1} ファイルを選択 ({0})	.{1} 파일 선택 ({0})	Choisissez un fichier .{1} ({0})	Elija un archivo .{1} ({0})	اختر ملف .{1} ({0})	Выберите файл .{1} ({0})
+保存录制	儲存錄制	Save recording	録画を保存	녹화 저장	Enregistrer la vidéo	Guardar grabación	حفظ التسجيل	Сохранить запись
+录制失败	錄制失敗	Recording failed	録画失敗	녹화 실패	Échec de l’enregistrement	Error de grabación	فشل التسجيل	Ошибка записи
+长截图	長截圖	Scrolling capture	スクロール撮影	스크롤 캡처	Capture défilante	Captura con desplazamiento	لقطة مطولة	Снимок с прокруткой
+横向滚动	橫向滾動	Scroll horizontally	横スクロール	가로 스크롤	Défilement horizontal	Desplazamiento horizontal	تمرير أفقي	По горизонтали
+纵向滚动	縱向滾動	Scroll vertically	縦スクロール	세로 스크롤	Défilement vertical	Desplazamiento vertical	تمرير عمودي	По вертикали
+撤销上一段	撤銷上一段	Undo last section	直前の部分を削除	마지막 구간 취소	Annuler la section	Deshacer tramo	تراجع عن آخر جزء	Убрать последний участок
+完成	完成	Done	完了	완료	Terminer	Finalizar	تم	Готово
+未找到选区中的滚动窗口，可手动滚动	未找到選區中的滾動視窗，可手動滾動	No scroll target. Scroll manually.	対象なし。手動でスクロール	대상 없음. 직접 스크롤하세요	Aucune cible. Défilez manuellement.	Sin objetivo. Desplace manualmente.	لا هدف. مرر يدويًا	Нет окна. Прокрутите вручную
+页面稳定后仍无法对齐，请往回滚一点再继续	頁面穩定后仍無法對齊，請往回滾一點再繼續	Cannot align. Scroll back slightly.	位置が合いません。少し戻してください	정렬 실패. 조금 되돌리세요	Alignement impossible. Reculez un peu.	No se puede alinear. Retroceda un poco.	تعذرت المحاذاة. ارجع قليلًا	Нет совпадения. Вернитесь немного
+自动滚动已停止，已到边缘或页面未响应，可手动滚动	自動滾動已停止，已到邊緣或頁面未響應，可手動滾動	Auto-scroll stopped at edge or timeout. Scroll manually.	端または応答なし。手動でスクロール	끝 또는 응답 없음. 직접 스크롤하세요	Fin ou délai dépassé. Défilez manuellement.	Fin o tiempo agotado. Desplace manualmente.	النهاية أو انتهاء المهلة. مرر يدويًا	Край или нет ответа. Прокрутите вручную
+等待滚动画面稳定	等待滾動畫面穩定	Waiting for scrolling to settle	スクロール停止待ち	스크롤 정지 대기	Attente de stabilisation	Esperando estabilidad	بانتظار استقرار الصفحة	Ожидание остановки
+请滚回预览末段附近，再沿原方向滚动	請滾回預覽末段附近，再沿原方向滾動	Return to preview end and continue in the same direction	プレビュー末尾に戻り同じ方向に続行	미리보기 끝으로 돌아가 같은 방향으로 진행	Revenez à la fin de l’aperçu et continuez dans le même sens	Vuelva al final de la vista previa y siga en la misma dirección	عد إلى نهاية المعاينة وتابع بنفس الاتجاه	Вернитесь к концу просмотра и продолжайте в том же направлении
+请往回滚一点，让相邻画面有重叠	請往回滾一點，讓相鄰畫面有重疊	Scroll back slightly for overlap	少し戻して画像を重ねてください	겹치도록 조금 되돌리세요	Reculez un peu pour superposer	Retroceda para solapar	ارجع قليلًا لتتداخل الصور	Вернитесь немного для перекрытия
+已到达图像大小上限，可完成当前长图	已到達圖像大小上限，可完成當前長圖	Size limit reached. Finish capture.	上限です。撮影を完了してください	크기 한도 도달. 완료하세요	Taille limite atteinte. Terminez.	Tamaño máximo. Finalice.	بلغت الحد. أنهِ الالتقاط	Достигнут предел. Завершите снимок
+采集暂停：	采集暫停：	Capture paused: 	撮影一時停止: 	캡처 일시 정지: 	Capture suspendue: 	Captura pausada: 	توقف الالتقاط مؤقتًا: 	Захват приостановлен:\s
+已暂停	已暫停	Paused	一時停止	일시 정지	Pause	Pausa	متوقف مؤقتًا	Пауза
+正在自动向下滚动	正在自動向下滾動	Auto-scrolling down	下へ自動スクロール	자동 아래로 스크롤	Défilement auto vers le bas	Desplazamiento automático abajo	تمرير تلقائي لأسفل	Автопрокрутка вниз
+正在自动向右滚动	正在自動向右滾動	Auto-scrolling right	右へ自動スクロール	자동 오른쪽 스크롤	Défilement auto à droite	Desplazamiento automático a la derecha	تمرير تلقائي لليمين	Автопрокрутка вправо
+已回撤，滚动到与预览末段重叠即可续接	已回撤，滾動到與預覽末段重疊即可續接	Undone. Overlap the preview end to resume.	取消済み。末尾に重ねて再開	취소됨. 끝에 겹쳐 재개	Annulé. Rejoignez la fin de l’aperçu.	Deshecho. Solape el final para seguir.	تم التراجع. حاذِ نهاية المعاينة للمتابعة	Отменено. Совместите с концом просмотра
+继续向下滚动	繼續向下滾動	Continue down	さらに下へ	계속 아래로	Continuer vers le bas	Seguir hacia abajo	تابع لأسفل	Дальше вниз
+继续向右滚动	繼續向右滾動	Continue right	さらに右へ	계속 오른쪽으로	Continuer à droite	Seguir a la derecha	تابع لليمين	Дальше вправо
+向下或向右滚动	向下或向右滾動	Scroll down or right	下または右へ	아래 또는 오른쪽으로	Défiler en bas ou à droite	Desplace abajo o a la derecha	مرر لأسفل أو لليمين	Вниз или вправо
+移 动 鼠 标	移?動?鼠?標	Move pointer	カーソル移動	커서 이동	Déplacer le curseur	Mover cursor	نقل المؤشر	Сдвиг курсора
+移 动 选 区	移?動?選?區	Move selection	選択範囲移動	영역 이동	Déplacer la zone	Mover selección	نقل التحديد	Сдвиг области
+上 一 张 / 下 一 张 历 史	上?一?張 / 下?一?張?歷?史	Previous / next capture	前 / 次の画像	이전 / 다음 캡처	Capture préc. / suiv.	Captura ant. / sig.	السابقة / التالية	Назад / вперёд
+显 示 / 隐 藏 捕 获 鼠 标	顯?示 / 隱?藏?捕?獲?鼠?標	Toggle pointer	カーソル切替	커서 전환	Afficher le curseur	Alternar cursor	تبديل المؤشر	Вкл./выкл. курсор
+截长图/录制	截長圖/錄制	Scroll / record	スクロール / 録画	스크롤 / 녹화	Défiler / filmer	Desplazar / grabar	تمرير / تسجيل	Прокрутка / запись
+矩形	矩形	Rectangle	矩形	사각형	Rectangle	Rectángulo	مستطيل	Прямоугольник
+椭圆	橢圓	Ellipse	楕円	타원	Ellipse	Elipse	قطع ناقص	Эллипс
+箭头	箭頭	Arrow	矢印	화살표	Flèche	Flecha	سهم	Стрелка
+直线	直線	Line	直線	직선	Droite	Línea	خط	Линия
+虚线	虛線	Dashed line	破線	점선	Pointillés	Discontinua	خط متقطع	Пунктир
+书写	書寫	Freehand	手書き	자유 그리기	Main levée	Mano alzada	رسم حر	Рисование
+文字	文字	Text	文字	텍스트	Texte	Texto	نص	Текст
+标号	標號	Number	番号	번호	Numéro	Número	رقم	Номер
+马赛克	馬賽克	Mosaic	モザイク	모자이크	Mosaïque	Mosaico	فسيفساء	Мозаика
+红色	紅色	Red	赤	빨강	Rouge	Rojo	أحمر	Красный
+橙色	橙色	Orange	オレンジ	주황	Orange	Naranja	برتقالي	Оранжевый
+金色	金色	Gold	金	금색	Or	Dorado	ذهبي	Золотой
+黄色	黃色	Yellow	黄	노랑	Jaune	Amarillo	أصفر	Жёлтый
+嫩绿	嫩綠	Lime	黄緑	연두	Vert clair	Verde lima	ليموني	Салатовый
+绿色	綠色	Green	緑	초록	Vert	Verde	أخضر	Зелёный
+墨绿	墨綠	Dark green	深緑	진녹색	Vert foncé	Verde oscuro	أخضر داكن	Тёмно-зелёный
+青色	青色	Cyan	シアン	청록	Cyan	Cian	سماوي	Бирюзовый
+湖蓝	湖藍	Azure	淡青	하늘색	Azur	Celeste	أزرق فاتح	Лазурный
+天蓝	天藍	Sky blue	空色	연파랑	Bleu ciel	Azul cielo	أزرق سماوي	Голубой
+蓝色	藍色	Blue	青	파랑	Bleu	Azul	أزرق	Синий
+藏蓝	藏藍	Navy	紺	남색	Bleu marine	Azul marino	كحلي	Тёмно-синий
+紫色	紫色	Purple	紫	보라	Violet	Morado	بنفسجي	Фиолетовый
+洋红	洋紅	Magenta	マゼンタ	자홍	Magenta	Magenta	أرجواني	Пурпурный
+粉色	粉色	Pink	ピンク	분홍	Rose	Rosa	وردي	Розовый
+棕色	棕色	Brown	茶	갈색	Marron	Marrón	بني	Коричневый
+黑色	黑色	Black	黒	검정	Noir	Negro	أسود	Чёрный
+灰色	灰色	Gray	灰色	회색	Gris	Gris	رمادي	Серый
+白色	白色	White	白	흰색	Blanc	Blanco	أبيض	Белый
+像素化	像素化	Pixelate	ピクセル化	픽셀화	Pixéliser	Pixelar	بكسلة	Пикселизация
+截图编辑 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做	截圖編輯 · Esc 取消 · Ctrl+Z 撤回 · Ctrl+Y 重做	Edit · Esc cancel · Ctrl+Z undo · Ctrl+Y redo	編集 · Esc 中止 · Ctrl+Z 戻す · Ctrl+Y やり直す	편집 · Esc 취소 · Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행	Édition · Échap quitter · Ctrl+Z annuler · Ctrl+Y rétablir	Editar · Esc cancelar · Ctrl+Z deshacer · Ctrl+Y rehacer	تحرير · Esc إلغاء · Ctrl+Z تراجع · Ctrl+Y إعادة	Редактор · Esc выход · Ctrl+Z отмена · Ctrl+Y повтор
+操作失败	操作失敗	Action failed	操作失敗	작업 실패	Échec de l’action	Error de operación	فشل الإجراء	Ошибка операции
+撤回	撤回	Undo	元に戻す	실행 취소	Annuler	Deshacer	تراجع	Отменить
+重做	重做	Redo	やり直す	다시 실행	Rétablir	Rehacer	إعادة	Повторить
+保存	儲存	Save	保存	저장	Enregistrer	Guardar	حفظ	Сохранить
+PNG 图片|*.png|JPEG 图片|*.jpg	PNG 圖片|*.png|JPEG 圖片|*.jpg	PNG Image|*.png|JPEG Image|*.jpg	PNG 画像|*.png|JPEG 画像|*.jpg	PNG 이미지|*.png|JPEG 이미지|*.jpg	PNG Image|*.png|JPEG Image|*.jpg	PNG Imagen|*.png|JPEG Imagen|*.jpg	PNG صورة|*.png|JPEG صورة|*.jpg	PNG Изображение|*.png|JPEG Изображение|*.jpg
+截图_	截圖_	Capture_	撮影_	캡처_	Capture_	Captura_	لقطة_	Снимок_
+截长图模式	截長圖模式	Scrolling capture mode	スクロール撮影モード	스크롤 캡처 모드	Mode défilement	Modo desplazamiento	وضع التمرير	Режим прокрутки
+截长图按钮创建失败	截長圖按鈕創建失敗	Button creation failed	ボタン作成失敗	버튼 생성 실패	Échec du bouton	Error al crear botón	فشل إنشاء الزر	Ошибка создания кнопки
+贴图置顶	貼圖置頂	Pin image	画像を固定	이미지 고정	Épingler	Fijar imagen	تثبيت الصورة	Закрепить
+复制	複製	Copy	コピー	복사	Copier	Copiar	نسخ	Копировать
+Ctrl + 滚轮缩放	Ctrl + 滾輪縮放	Ctrl + wheel to zoom	Ctrl + ホイールで拡大縮小	Ctrl + 휠 확대/축소	Ctrl + molette pour zoomer	Ctrl + rueda para zoom	Ctrl + العجلة للتكبير	Ctrl + колесо для масштаба
+形状	形狀	Shape	図形	도형	Forme	Forma	شكل	Фигура
+线条	線條	Lines	線	선	Traits	Líneas	خطوط	Линии
+使用当前颜色填充内部	使用當前顏色填充內部	Fill with current color	現在の色で塗る	현재 색으로 채우기	Remplir avec la couleur active	Rellenar con color actual	تعبئة باللون الحالي	Залить текущим цветом
+填充已开启	填充已開啟	Fill on	塗りあり	채우기 켬	Remplissage actif	Relleno activo	تعبئة مفعلة	Заливка включена
+填充已关闭	填充已關閉	Fill off	塗りなし	채우기 끔	Sans remplissage	Sin relleno	بلا تعبئة	Без заливки
+填充	填充	Fill	塗り	채우기	Remplissage	Relleno	تعبئة	Заливка
+标注颜色	標注顏色	Annotation color	注釈色	주석 색	Couleur	Color	لون التعليق	Цвет разметки
+屏幕取色（单击选取，Esc 取消）	螢幕取色（單擊選取，Esc 取消）	Pick color · Esc to cancel	色を取得 · Esc で中止	색 선택 · Esc 취소	Pipette · Échap annuler	Cuentagotas · Esc cancelar	اختر اللون · Esc للإلغاء	Пипетка · Esc отмена
+屏幕取色失败	螢幕取色失敗	Color selection failed	色取得失敗	색 선택 실패	Échec de la pipette	Error al elegir color	فشل اختيار اللون	Ошибка выбора цвета
+线条粗细	線條粗細	Line width	線幅	선 두께	Épaisseur	Grosor	سمك الخط	Толщина линии
+标注字体	標注字體	Font	フォント	글꼴	Police	Fuente	الخط	Шрифт
+描边	描邊	Outline	縁取り	윤곽	Contour	Contorno	حدود	Контур
+已开启	已開啟	On	オン	켜짐	Activé	Activado	مفعّل	Вкл.
+已关闭	已關閉	Off	オフ	꺼짐	Désactivé	Desactivado	معطّل	Выкл.
+加粗	加粗	Bold	太字	굵게	Gras	Negrita	عريض	Жирный
+斜体	斜體	Italic	斜体	기울임	Italique	Cursiva	مائل	Курсив
+文字描边	文字描邊	Text outline	文字の縁取り	글자 윤곽	Contour du texte	Contorno del texto	حدود النص	Обводка текста
+画笔	畫筆	Brush	ブラシ	브러시	Pinceau	Pincel	فرشاة	Кисть
+模糊	模糊	Blur	ぼかし	흐림	Flou	Desenfoque	تمويه	Размытие
+已选中	已選中	Selected	選択中	선택됨	Sélectionné	Seleccionado	محدد	Выбрано
+点击选择	點擊選擇	Click to select	クリックで選択	클릭하여 선택	Cliquer pour choisir	Pulse para elegir	انقر للاختيار	Нажмите для выбора
+样式	樣式	Style	スタイル	스타일	Style	Estilo	نمط	Стиль
+纯色遮挡	純色遮擋	Solid mask	単色で隠す	단색 가리기	Masque uni	Máscara sólida	حجب بلون	Сплошной цвет
+点击选择工具	點擊選擇工具	Click to select tool	ツールを選択	도구 선택	Choisir l’outil	Elegir herramienta	اختر أداة	Выбрать инструмент
+输入文字；Enter 确认，Shift+Enter 换行，Esc 取消	輸入文字；Enter 確認，Shift+Enter 換行，Esc 取消	Enter to apply · Shift+Enter new line · Esc cancel	Enter 確定 · Shift+Enter 改行 · Esc 中止	Enter 적용 · Shift+Enter 줄 바꿈 · Esc 취소	Entrée valider · Maj+Entrée ligne · Échap annuler	Enter aplicar · Mayús+Enter nueva línea · Esc cancelar	Enter تأكيد · Shift+Enter سطر جديد · Esc إلغاء	Enter применить · Shift+Enter перенос · Esc отмена
+截图贴图 · 方向键微调 · 拖动移动 · 滚轮缩放 · 右键菜单 · Esc 关闭	截圖貼圖 · 方向鍵微調 · 拖動移動 · 滾輪縮放 · 右鍵菜單 · Esc 關閉	Pinned · Arrows or drag to move · Wheel to zoom · Right-click menu · Esc close	固定 · 矢印かドラッグで移動 · ホイールでズーム · 右クリックでメニュー · Esc 閉じる	고정 · 방향키 또는 드래그 이동 · 휠 확대 · 우클릭 메뉴 · Esc 닫기	Épinglé · Flèches ou glisser pour déplacer · Molette zoom · Clic droit menu · Échap fermer	Fijada · Flechas o arrastre para mover · Rueda zoom · Clic derecho menú · Esc cerrar	مثبتة · الأسهم أو السحب للتحريك · العجلة للتكبير · زر أيمن للقائمة · Esc إغلاق	Закреплено · Стрелки или перетаскивание · Колесо масштаб · ПКМ меню · Esc закрыть
+贴图操作失败	貼圖操作失敗	Pin action failed	固定操作失敗	고정 작업 실패	Échec de l’épinglage	Error al fijar	فشل التثبيت	Ошибка закрепления
+按 Esc 退出标注，再拖动贴图移动位置。	按 Esc 退出標注，再拖動貼圖移動位置。	Press Esc to stop editing, then drag to move.	Esc で編集を終了しドラッグで移動	Esc로 편집을 끝내고 드래그하세요	Échap pour quitter l’édition puis glisser.	Esc para salir de edición y arrastre para mover.	اضغط Esc لإنهاء التحرير ثم اسحب للتحريك	Нажмите Esc для выхода из редактора и перетащите
+编辑	編輯	Edit	編集	편집	Modifier	Editar	تحرير	Изменить
+保持置顶	保持置頂	Always on top	最前面に固定	항상 위	Toujours au premier plan	Siempre visible	دائمًا في المقدمة	Поверх окон
+显示边框和阴影	顯示邊框和陰影	Border and shadow	枠と影	테두리 및 그림자	Bordure et ombre	Borde y sombra	حد وظل	Рамка и тень
+透明度	透明度	Opacity	不透明度	불투명도	Opacité	Opacidad	العتامة	Непрозрачность
+恢复原始大小	恢復原始大小	Original size	元のサイズ	원래 크기	Taille d’origine	Tamaño original	الحجم الأصلي	Исходный размер
+关闭贴图（Esc）	關閉貼圖（Esc）	Close (Esc)	閉じる (Esc)	닫기 (Esc)	Fermer (Esc)	Cerrar (Esc)	إغلاق (Esc)	Закрыть (Esc)
+缺少 GIF 图像块	缺少 GIF 圖像塊	Missing GIF image block	GIF 画像ブロックなし	GIF 이미지 블록 없음	Bloc GIF manquant	Falta bloque GIF	كتلة GIF مفقودة	Нет блока GIF
+就绪	就緒	Ready	準備完了	준비	Prêt	Listo	جاهز	Готово
+VOFELO · 翻译与 OCR	VOFELO · 翻譯與 OCR	VOFELO · Translation & OCR	VOFELO · 翻訳と OCR	VOFELO · 번역 및 OCR	VOFELO · Traduction et OCR	VOFELO · Traducción y OCR	VOFELO · الترجمة و OCR	VOFELO · Перевод и OCR
+全屏截图	全屏截圖	Full screen	全画面	전체 화면	Plein écran	Pantalla completa	كامل الشاشة	Весь экран
+配置外接服务与快捷键	配置外接服務與快捷鍵	Services and shortcuts	サービスとキー設定	서비스 및 단축키	Services et raccourcis	Servicios y atajos	الخدمات والاختصارات	Сервисы и клавиши
+读取选中文字失败：	讀取選中文字失敗：	Cannot read selection: 	選択範囲を読み取れません: 	선택 영역 읽기 실패: 	Lecture de la sélection impossible: 	Error al leer la selección: 	تعذرت قراءة التحديد: 	Ошибка чтения выделения:\s
+截图失败	截圖失敗	Capture failed	撮影失敗	캡처 실패	Échec de la capture	Error de captura	فشل الالتقاط	Ошибка захвата
+截图 {0} · {1} × {2}	截圖 {0} · {1} × {2}	Capture {0} · {1} × {2}	撮影 {0} · {1} × {2}	캡처 {0} · {1} × {2}	Capture {0} · {1} × {2}	Captura {0} · {1} × {2}	لقطة {0} · {1} × {2}	Снимок {0} · {1} × {2}
+清空	清空	Clear	クリア	지우기	Effacer	Borrar	مسح	Очистить
+截图历史（本次运行）	截圖歷史（本次運行）	Session captures	今回の撮影履歴	세션 캡처 기록	Captures de la session	Capturas de esta sesión	لقطات الجلسة	Снимки сеанса
+VOFELO 设置中心	VOFELO 設定中心	VOFELO Settings	VOFELO 設定	VOFELO 설정	Paramètres de VOFELO	Ajustes de VOFELO	إعدادات VOFELO	Настройки VOFELO
+外观	外觀	Appearance	外観	모양	Apparence	Apariencia	المظهر	Оформление
+开机启动	開機啟動	Startup	自動起動	자동 시작	Démarrage	Inicio	بدء التشغيل	Автозапуск
+翻译对接设置	翻譯對接設定	Translation settings	翻訳設定	번역 설정	Traduction	Traducción	الترجمة	Перевод
+OCR 设置	OCR 設定	OCR settings	OCR 設定	OCR 설정	Paramètres OCR	Ajustes OCR	إعدادات OCR	Настройки OCR
+外接服务	外接服務	Services	外部サービス	외부 서비스	Services	Servicios	الخدمات	Сервисы
+检查更新	檢查更新	Check for updates	更新を確認	업데이트 확인	Rechercher des mises à jour	Buscar actualizaciones	التحقق من التحديثات	Проверить обновления
+关于应用	關于應用	About	このアプリについて	앱 정보	À propos	Acerca de	حول التطبيق	О программе
+快捷键	快捷鍵	Shortcuts	ショートカット	단축키	Raccourcis	Atajos	الاختصارات	Горячие клавиши
+快捷键设置	快捷鍵設定	Shortcut settings	ショートカット設定	단축키 설정	Raccourcis	Atajos	إعدادات الاختصارات	Настройка клавиш
+{0} 秒	{0} 秒	{0} s	{0} 秒	{0}초	{0} s	{0} s	{0} ث	{0} с
+截图倒计时	截圖倒計時	Capture countdown	撮影カウントダウン	캡처 카운트다운	Compte à rebours	Cuenta atrás	العد التنازلي	Обратный отсчёт
+截图延迟时间	截圖延遲時間	Capture delay	撮影の遅延	캡처 지연	Délai de capture	Retardo de captura	تأخير الالتقاط	Задержка снимка
+启用此快捷功能；关闭后保留键位	啟用此快捷功能；關閉后保留鍵位	Uncheck to disable and keep the key	オフでもキーを保持	해제해도 키 유지	Décocher pour désactiver sans effacer	Desmarcar para desactivar sin borrar	أزل العلامة للتعطيل مع حفظ المفتاح	Снимите флажок для отключения с сохранением клавиш
+快捷键异常，悬停查看原因	快捷鍵異常，懸停查看原因	Hover for shortcut error details	エラーの詳細はマウスを合わせて確認	마우스를 올려 오류 확인	Survoler pour voir l’erreur	Pase el cursor para ver el error	مرر المؤشر لعرض الخطأ	Наведите курсор для просмотра ошибки
+直接输入组合键，或聚焦后按下快捷键；Delete 清空禁用	直接輸入組合鍵，或聚焦后按下快捷鍵；Delete 清空禁用	Type or press a key combination. Delete clears it.	キーを入力または押してください。Delete で解除。	키 조합을 입력하거나 누르세요. Delete로 삭제합니다.	Saisissez ou pressez la combinaison. Suppr pour effacer.	Escriba o pulse la combinación. Supr para borrar.	اكتب الاختصار أو اضغطه. للحذف اضغط Delete.	Введите или нажмите сочетание. Delete для очистки.
+截图快捷键	截圖快捷鍵	Capture shortcut	撮影キー	캡처 단축키	Capture	Captura	اختصار الالتقاط	Снимок экрана
+截图 OCR 快捷键	截圖 OCR 快捷鍵	OCR shortcut	OCR キー	OCR 단축키	Capture OCR	Captura OCR	اختصار OCR	Снимок OCR
+恢复默认	恢復預設	Restore defaults	既定に戻す	기본값 복원	Réinitialiser	Restablecer	استعادة الافتراضيات	Сбросить
+仅恢复默认键位和截图延迟时间，保留当前勾选状态	僅恢復預設鍵位和截圖延遲時間，保留當前勾選狀態	Reset keys and delay only. Keep checkboxes.	キーと遅延のみリセットし、チェック状態は保持	키와 지연만 초기화하고 체크 상태 유지	Réinitialiser les touches et le délai en gardant les cases cochées.	Restablecer teclas y retardo sin cambiar las casillas.	استعادة المفاتيح والتأخير مع إبقاء التحديد	Сбросить клавиши и задержку, сохранив флажки
+全部禁用	全部禁用	Disable all	すべて無効	모두 끄기	Tout désactiver	Desactivar todo	تعطيل الكل	Отключить все
+勾选启用快捷功能 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · ⚠ 悬停查看异常	勾選啟用快捷功能 · 留空禁用 · 取消勾選保留鍵位 · 儲存后生效 · ? 懸停查看異常	Check to enable. Leave blank to disable or uncheck to keep the keys. Save to apply. Hover over ⚠ for details.	チェックで有効、空欄で無効。チェックを外すとキーを保持。保存で適用。⚠ にカーソルを合わせて詳細を確認。	체크하면 활성화됩니다. 비우면 꺼지고 체크 해제 시 키가 유지됩니다. 저장 후 적용됩니다. ⚠에 마우스를 올려 확인하세요.	Cochez pour activer. Videz pour désactiver ou décochez pour conserver les touches. Enregistrez pour appliquer. Survolez ⚠ pour les détails.	Marque para activar. Deje en blanco para desactivar o desmarque para conservar las teclas. Guarde para aplicar. Pase el cursor sobre ⚠ para más detalles.	حدد للتفعيل. اترك الحقل فارغًا للتعطيل أو أزل التحديد لحفظ المفاتيح. احفظ للتطبيق ومرر المؤشر على ⚠ للتفاصيل.	Отметьте для включения. Очистите для отключения или снимите флажок для сохранения клавиш. Сохраните изменения. Наведите курсор на ⚠ для подробностей.
+跟随系统	跟隨系統	System	システムに従う	시스템 설정	Système	Sistema	النظام	Системная
+浅色	淺色	Light	ライト	밝게	Clair	Claro	فاتح	Светлая
+深色	深色	Dark	ダーク	어둡게	Sombre	Oscuro	داكن	Тёмная
+主题模式	主題模式	Theme	テーマ	테마	Thème	Tema	السمة	Тема
+主题保存失败	主題儲存失敗	Could not save theme	テーマを保存できません	테마 저장 실패	Échec de l’enregistrement du thème	Error al guardar el tema	تعذر حفظ السمة	Ошибка сохранения темы
+切换后立即生效并自动保存	切換后立即生效并自動儲存	Applied and saved immediately	変更は即時適用され自動保存されます	즉시 적용 및 자동 저장	Application et enregistrement immédiats	Se aplica y guarda al instante	تُطبّق وتُحفظ فورًا	Применяется и сохраняется сразу
+登录 Windows 时自动启动（驻留托盘）	登錄 Windows 時自動啟動（駐留托盤）	Start in the tray at Windows sign-in	Windows ログイン時にトレイで起動	Windows 로그인 시 트레이에서 시작	Démarrer dans la zone de notification à l’ouverture de session Windows	Iniciar en la bandeja al entrar en Windows	التشغيل في علبة النظام عند تسجيل الدخول إلى Windows	Запускать в трее при входе в Windows
+已启用开机启动时，移动目录后从新位置运行一次 VOFELO 即可更新启动路径。	已啟用開機啟動時，移動目錄后從新位置運行一次 VOFELO 即可更新啟動路徑。	If startup is enabled and you move VOFELO, run it once from its new folder to update the path.	自動起動が有効な場合、移動後に新しい場所から一度起動するとパスが更新されます。	자동 시작을 사용 중이라면 이동 후 새 폴더에서 한 번 실행하여 경로를 갱신하세요.	Si le démarrage automatique est activé, lancez VOFELO une fois depuis son nouveau dossier pour actualiser le chemin.	Si el inicio automático está activo, ejecute VOFELO una vez desde la nueva carpeta para actualizar la ruta.	عند تفعيل التشغيل التلقائي، شغّل VOFELO مرة من المجلد الجديد بعد نقله لتحديث المسار.	При включённом автозапуске после переноса запустите VOFELO из новой папки для обновления пути.
+保存本次运行最近 30 张截图	儲存本次運行最近 30 張截圖	Keep the last 30 captures this session	今回の最新 30 枚を保持	현재 세션의 최근 캡처 30개 유지	Conserver les 30 dernières captures de la session	Conservar las últimas 30 capturas de la sesión	حفظ آخر 30 لقطة في هذه الجلسة	Хранить последние 30 снимков сеанса
+当前版本：	當前版本：	Current version: 	現在のバージョン: 	현재 버전: 	Version actuelle: 	Versión actual: 	الإصدار الحالي: 	Текущая версия:\s
+开发版	開發版	Development build	開発版	개발 버전	Version de développement	En desarrollo	نسخة تطوير	В разработке
+当前为开发预览版，尚未配置更新发布源，暂时无法在线检查更新。	當前為開發預覽版，尚未配置更新發布源，暫時無法在線檢查更新。	This preview has no update source configured. Online checks are unavailable.	プレビュー版では更新元が未設定のため、オンラインで更新を確認できません。	미리 보기 버전에는 업데이트 원본이 없어 온라인 확인이 불가능합니다.	Cette préversion ne dispose pas de source pour rechercher des mises à jour en ligne.	Esta versión preliminar no tiene una fuente configurada para buscar actualizaciones en línea.	لم يُضبط مصدر للتحديثات في هذه النسخة التجريبية، لذا يتعذر التحقق عبر الإنترنت.	В предварительной версии источник обновлений не настроен. Проверка через интернет недоступна.
+第三方许可声明	第三方許可聲明	Third-party licenses	サードパーティライセンス	타사 라이선스	Licences tierces	Licencias de terceros	تراخيص الجهات الخارجية	Сторонние лицензии
+保存全部配置	儲存全部配置	Save all settings	すべて保存	모든 설정 저장	Tout enregistrer	Guardar todo	حفظ كل الإعدادات	Сохранить всё
+设置已保存	設定已儲存	Settings saved	保存しました	저장됨	Paramètres enregistrés	Ajustes guardados	تم الحفظ	Настройки сохранены
+设置已保存，部分快捷键异常	設定已儲存，部分快捷鍵異常	Saved with shortcut errors	保存済み。一部のキーにエラーがあります	저장됨. 일부 단축키 오류	Enregistré avec des erreurs de raccourcis	Guardado con errores de atajos	تم الحفظ مع أخطاء في الاختصارات	Сохранено с ошибками клавиш
+软件语言	軟體語言	App language	表示言語	앱 언어	Langue de l’application	Idioma de la aplicación	لغة التطبيق	Язык приложения
+插件资源缺失或损坏	外掛程式資源遺失或損毀	Missing or damaged plugin files	プラグインファイルがないか破損しています	플러그인 파일이 없거나 손상되었습니다	Fichiers du module absents ou endommagés	Archivos del complemento ausentes o dañados	ملفات الإضافة مفقودة أو تالفة	Файлы модуля отсутствуют или повреждены

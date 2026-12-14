@@ -11,6 +11,16 @@ try
     File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
     Check(Storage.Load().ProxyMode=="Direct","read settings from the executable directory and ignore retired service settings");
     Check(Storage.Load().ThemeMode=="System","profiles without a theme follow Windows");
+    Check(Storage.Load().UiLanguage=="zh-CN" && new Settings {UiLanguage="unknown"}.UiLanguage=="zh-CN","default UI language");
+    foreach (var code in new[] {"zh-CN","zh-TW","en","ja","ko","fr","es","ar","ru"})
+    {
+        Storage.Save(new Settings { UiLanguage=code });
+        UiText.Language=Storage.Load().UiLanguage;
+        Check(UiText.Language==code && (code=="zh-CN" || UiText.Get("软件语言")!="软件语言")
+            && UiText.Format("{0} 秒后截图",5).Contains('5')
+            && Storage.Load().ShortcutEnabled.ContainsKey("延时截图"),"language round trip "+code);
+    }
+    UiText.Language="zh-CN";
     File.WriteAllText(Path.Combine(directory,"settings.json"), """{"ThemeMode":"unknown","ProxyMode":"Direct"}""");
     Check(Storage.Load().ThemeMode=="System","unrecognized theme falls back to Windows");
     File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);

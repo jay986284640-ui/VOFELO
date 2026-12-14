@@ -34,7 +34,7 @@ internal sealed class GifWriter : IDisposable
             while(data[pos]!=0)pos+=1+data[pos];
             pos++;
         }
-        if(data[pos]!=0x2c)throw new InvalidDataException("缺少 GIF 图像块");
+        if(data[pos]!=0x2c)throw new InvalidDataException(UiText.Get("缺少 GIF 图像块"));
         int flags=data[pos+9], imageData=pos+10;
         if((flags&128)!=0){palette=imageData;tableFlags=flags;imageData+=3*(2<<(flags&7));}
         int delay=(int)((time+duration+50000)/100000-(time+50000)/100000);

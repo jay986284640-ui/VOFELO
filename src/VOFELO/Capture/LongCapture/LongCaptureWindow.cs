@@ -57,7 +57,7 @@ internal sealed class LongCaptureWindow : Window
         else if (region.Top - h >= work.Top) y = region.Top - h - 2;
         var panelBounds = new Rectangle(Math.Clamp(x,work.Left,work.Right-w), Math.Clamp(y,work.Top,work.Bottom-h), w,h);
 
-        Title = "长截图";
+        Title = UiText.Get("长截图");
         if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -115,16 +115,16 @@ internal sealed class LongCaptureWindow : Window
             actions.Children.Add(button);
             return button;
         }
-        right=DirectionButton("横向滚动",ScrollAxis.Horizontal,45);
-        down=DirectionButton("纵向滚动",ScrollAxis.Vertical,135);
-        pause=ActionButton("暂停 / 继续","stop",()=>SetPaused(!paused));
-        undo=ActionButton("撤销上一段","arrow_undo",()=>{
+        right=DirectionButton(UiText.Get("横向滚动"),ScrollAxis.Horizontal,45);
+        down=DirectionButton(UiText.Get("纵向滚动"),ScrollAxis.Vertical,135);
+        pause=ActionButton(UiText.Get("暂停 / 继续"),"stop",()=>SetPaused(!paused));
+        undo=ActionButton(UiText.Get("撤销上一段"),"arrow_undo",()=>{
             StopAutomatic();
             stitcher.Undo(waitForScroll:true);
             realigning=true;
             Refresh();
         });
-        ActionButton("完成","checkmark",()=>{
+        ActionButton(UiText.Get("完成"),"checkmark",()=>{
             if (!paused) Sample(true);
             StopAutomatic();
             timer.Stop();
@@ -153,7 +153,7 @@ internal sealed class LongCaptureWindow : Window
                 Math.Clamp(region.Top,work.Top,work.Bottom-editHeight),editWidth,editHeight,0);
             Activate();
         });
-        ActionButton("取消","dismiss",Close);
+        ActionButton(UiText.Get("取消"),"dismiss",Close);
         PreviewKeyDown+=(_,e)=>{ if(Content==root && e.Key==System.Windows.Input.Key.Escape)Close(); };
         timer.Tick+=(_,_)=>{ Sample(false); StepAutomatic(); };
         Loaded+=(_,_)=>{
@@ -180,7 +180,7 @@ internal sealed class LongCaptureWindow : Window
         if(automaticAxis==axis) { StopAutomatic(); UpdateStatus(); return; }
         StopAutomatic();
         scrollTarget=ScrollTarget.Find(region,new WindowInteropHelper(this).Handle,new WindowInteropHelper(outline).Handle,PreferredScrollPoint);
-        if(scrollTarget==null) { status.Text="未找到选区中的滚动窗口，可手动滚动"; return; }
+        if(scrollTarget==null) { status.Text=UiText.Get("未找到选区中的滚动窗口，可手动滚动"); return; }
         automaticAxis=axis;
         paused=false;
         pause.ClearValue(BackgroundProperty);
@@ -216,14 +216,14 @@ internal sealed class LongCaptureWindow : Window
             if(Environment.TickCount64>=alignmentDeadline)
             {
                 StopAutomatic();
-                status.Text="页面稳定后仍无法对齐，请往回滚一点再继续";
+                status.Text=UiText.Get("页面稳定后仍无法对齐，请往回滚一点再继续");
             }
             return;
         }
         if(stepsWithoutAdvance>=3 || !scrollTarget.Scroll(automaticAxis))
         {
             StopAutomatic();
-            status.Text="自动滚动已停止，已到边缘或页面未响应，可手动滚动";
+            status.Text=UiText.Get("自动滚动已停止，已到边缘或页面未响应，可手动滚动");
             return;
         }
         stepsWithoutAdvance++;
@@ -255,15 +255,15 @@ internal sealed class LongCaptureWindow : Window
                     if(scrollTarget!=null && stepsWithoutAdvance>0)
                     {
                         if(alignmentDeadline==0)alignmentDeadline=Environment.TickCount64+1800;
-                        status.Text="等待滚动画面稳定";
+                        status.Text=UiText.Get("等待滚动画面稳定");
                     }
-                    else status.Text=realigning?"请滚回预览末段附近，再沿原方向滚动":"请往回滚一点，让相邻画面有重叠";
+                    else status.Text=realigning?UiText.Get("请滚回预览末段附近，再沿原方向滚动"):UiText.Get("请往回滚一点，让相邻画面有重叠");
                     break;
-                case StitchResult.Limit: SetPaused(true); status.Text="已到达图像大小上限，可完成当前长图"; break;
+                case StitchResult.Limit: SetPaused(true); status.Text=UiText.Get("已到达图像大小上限，可完成当前长图"); break;
                 default: alignmentDeadline=0; realigning=false; UpdateStatus(); break;
             }
         }
-        catch(Exception ex) { SetPaused(true); status.Text="采集暂停："+ex.Message; }
+        catch(Exception ex) { SetPaused(true); status.Text=UiText.Get("采集暂停：")+ex.Message; }
     }
     private BitmapSource GrabFrame()
     {
@@ -287,8 +287,8 @@ internal sealed class LongCaptureWindow : Window
 
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")] private static extern int GetWindowLong(IntPtr hwnd,int index);
     [DllImport("user32.dll",EntryPoint="SetWindowLongW")] private static extern int SetWindowLong(IntPtr hwnd,int index,int style);
-    private void UpdateStatus() => status.Text=$"{stitcher.Width} × {stitcher.Height}  ·  "+(paused?"已暂停":automaticAxis==ScrollAxis.Vertical?"正在自动向下滚动":automaticAxis==ScrollAxis.Horizontal?"正在自动向右滚动":realigning?"已回撤，滚动到与预览末段重叠即可续接":stitcher.Axis switch {
-        ScrollAxis.Vertical=>"继续向下滚动", ScrollAxis.Horizontal=>"继续向右滚动", _=>"向下或向右滚动" });
+    private void UpdateStatus() => status.Text=$"{stitcher.Width} × {stitcher.Height}  ·  "+(paused?UiText.Get("已暂停"):automaticAxis==ScrollAxis.Vertical?UiText.Get("正在自动向下滚动"):automaticAxis==ScrollAxis.Horizontal?UiText.Get("正在自动向右滚动"):realigning?UiText.Get("已回撤，滚动到与预览末段重叠即可续接"):stitcher.Axis switch {
+        ScrollAxis.Vertical=>UiText.Get("继续向下滚动"), ScrollAxis.Horizontal=>UiText.Get("继续向右滚动"), _=>UiText.Get("向下或向右滚动") });
     private void Refresh()
     {
         var bitmap=stitcher.Snapshot();

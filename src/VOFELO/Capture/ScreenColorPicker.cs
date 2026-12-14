@@ -15,6 +15,8 @@ internal sealed class ScreenColorPicker : Forms.Form
     private MediaColor? picked;
     private Rectangle badge;
     private Color hovered;
+    private string badgeText = "";
+    private const Forms.TextFormatFlags BadgeFlags = Forms.TextFormatFlags.VerticalCenter | Forms.TextFormatFlags.SingleLine;
 
     private ScreenColorPicker(Bitmap snapshot, Rectangle desktop)
     {
@@ -28,7 +30,7 @@ internal sealed class ScreenColorPicker : Forms.Form
         Bounds=desktop;
         DoubleBuffered=true;
         Cursor=Forms.Cursors.Cross;
-        AccessibleName="屏幕取色";
+        AccessibleName=UiText.Get("屏幕取色");
         Shown+=(_,_)=> { Bounds=desktop; Preview(PointToClient(Forms.Cursor.Position)); };
     }
 
@@ -70,7 +72,10 @@ internal sealed class ScreenColorPicker : Forms.Form
         Invalidate(badge);
         hovered=snapshot.GetPixel(point.X,point.Y);
         var monitor=RectangleToClient(Forms.Screen.FromPoint(PointToScreen(point)).Bounds);
-        const int width=214,height=32;
+        badgeText = UiText.Format("{0}  单击取色 · Esc 取消", $"#{hovered.R:X2}{hovered.G:X2}{hovered.B:X2}");
+        var size = Forms.TextRenderer.MeasureText(badgeText, Font, Size.Empty, BadgeFlags);
+        int width = Math.Max(214, size.Width + 36);
+        int height = Math.Max(32, size.Height + 8);
         int x=point.X+16+width<=monitor.Right?point.X+16:point.X-width-16;
         int y=point.Y+16+height<=monitor.Bottom?point.Y+16:point.Y-height-16;
         badge=new Rectangle(Math.Max(monitor.Left,x),Math.Max(monitor.Top,y),width,height);
@@ -93,8 +98,8 @@ internal sealed class ScreenColorPicker : Forms.Form
         e.Graphics.FillRectangle(swatch,badge.X+7,badge.Y+7,18,18);
         e.Graphics.DrawRectangle(Pens.Gray,badge.X+7,badge.Y+7,18,18);
         var text=new Rectangle(badge.X+30,badge.Y,badge.Width-30,badge.Height);
-        Forms.TextRenderer.DrawText(e.Graphics,$"#{hovered.R:X2}{hovered.G:X2}{hovered.B:X2}  单击取色 · Esc 取消",Font,text,Color.White,
-            Forms.TextFormatFlags.VerticalCenter|Forms.TextFormatFlags.SingleLine);
+        Forms.TextRenderer.DrawText(e.Graphics,badgeText,Font,text,Color.White,
+            BadgeFlags);
     }
 
     protected override void OnMouseUp(Forms.MouseEventArgs e)
