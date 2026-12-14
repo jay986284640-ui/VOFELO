@@ -105,7 +105,6 @@ public static class PotRuntime
             "translate"=>"translate(inputValue,sourceLang,targetLang,options)",
             "tts"=>"Promise.resolve(tts(inputValue,sourceLang,options)).then(a=>encodeAudio(JSON.stringify(Array.from(a))))",
             "collection" when call.ConfigField!=null=>"Promise.resolve(listOptions(request.field,options)).then(v=>JSON.stringify(v))",
-            "collection" when package.Id=="plugin.com.pot-app.anki"=>LegacyAnkiCollection,
             "collection"=>"collection(inputValue,request.target,options)",
             _=>throw new InvalidOperationException(UiText.Get("不支持的插件类型"))
         }).UnwrapIfPromise();
@@ -118,28 +117,6 @@ public static class PotRuntime
         if(!result.IsString())throw new InvalidDataException(UiText.Get("当前版本支持文本译文、识别文本和音频字节"));
         return result.AsString();
     }
-
-    // The original Pot plugin discards addNote's reply. Setup calls (including
-    // createModel for an existing model) cannot establish whether a note was saved.
-    private const string LegacyAnkiCollection = """
-        (async () => {
-            let receipt;
-            options.utils.http.fetch = async (url, init) => {
-                const body = init?.body?.payload;
-                if (body?.action !== 'addNote') return fetchPot(url, init);
-                const note = body.params?.note;
-                // A pronunciation without a recording would serialize as audio: [null].
-                if (Array.isArray(note?.audio)) note.audio = note.audio.filter(Boolean);
-                receipt = await fetchPot(url, init);
-                return receipt;
-            };
-            const result = await collection(inputValue, request.target, options);
-            if (!receipt) return result;
-            const { error, result: id } = receipt.data ?? {};
-            if (error) throw new Error('AnkiConnect: ' + error);
-            if (receipt.ok && error === null && Number.isSafeInteger(id) && id > 0) return true;
-        })()
-        """;
 
     private static string Run(string directory,string executable,string args)
     {

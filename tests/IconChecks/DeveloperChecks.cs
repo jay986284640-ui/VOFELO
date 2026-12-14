@@ -197,29 +197,6 @@ internal static class DeveloperChecks
             try { _ = PotRuntime.Execute(callCollection with { LocalOnly=true }); }
             catch (Exception ex) when (ex.Message.Contains("禁止") || ex.Message.Contains("禁用")) { denied = true; }
             Equal(true, denied, "LocalOnly blocks plugin network access");
-
-            var legacy = PotPackage.Install(WritePackage(root.FullName, "collection", """
-                async function collection(url, note, {utils}) {
-                    note.audio = [undefined];
-                    await utils.http.fetch(url, {
-                        method:'POST', body:Body.json({action:'addNote', version:6, params:{note}})
-                    });
-                }
-                """, "plugin.com.pot-app.anki"));
-            var legacyCall = callCollection with { Directory=legacy.DirectoryPath };
-            foreach (var (reply, expected) in new[] {
-                ("{\"result\":1700000000000,\"error\":null}", "confirmed"),
-                ("{\"result\":null,\"error\":null}", "unconfirmed"),
-                ("{\"result\":null,\"error\":\"duplicate note\"}", "duplicate note")
-            })
-            {
-                var served = ServeAnki(listener, reply, checkAudio:true);
-                string actual;
-                try { actual = PotRuntime.Execute(legacyCall); }
-                catch(Exception ex) when(ex.Message.Contains("duplicate note")) { actual = "duplicate note"; }
-                Equal(true, served.GetAwaiter().GetResult(), "Legacy Anki omits missing recordings");
-                Equal(expected, actual, "Legacy Anki addNote receipt");
-            }
         }
         finally
         {
@@ -228,7 +205,7 @@ internal static class DeveloperChecks
         }
     }
 
-    private static async Task<bool> ServeAnki(TcpListener listener,string response,bool checkAudio=false)
+    private static async Task<bool> ServeAnki(TcpListener listener,string response)
     {
         using var timeout = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
         using var connection = await listener.AcceptTcpClientAsync(timeout.Token);
@@ -249,20 +226,19 @@ internal static class DeveloperChecks
         await stream.WriteAsync(headers, timeout.Token);
         await stream.WriteAsync(payload, timeout.Token);
         return request == "POST / HTTP/1.1" && data.GetProperty("action").GetString() == "addNote" &&
-            data.GetProperty("params").GetProperty("note").GetProperty("deckName").GetString() == "friends" &&
-            (!checkAudio || data.GetProperty("params").GetProperty("note").GetProperty("audio").GetArrayLength()==0);
+            data.GetProperty("params").GetProperty("note").GetProperty("deckName").GetString() == "friends";
     }
 
-    internal static string WritePackage(string root, string kind, string script, string? pluginId=null)
+    internal static string WritePackage(string root, string kind, string script)
     {
-        string path = Path.Combine(root, (pluginId ?? kind) + ".potext");
+        string path = Path.Combine(root, kind + ".potext");
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         void Write(string name, string text)
         {
             using var writer = new StreamWriter(zip.CreateEntry(name).Open());
             writer.Write(text);
         }
-        Write("info.json", JsonSerializer.Serialize(new {id=pluginId ?? "plugin.test."+kind, plugin_type=kind, display="Test "+kind, language=new {en="en"}}));
+        Write("info.json", JsonSerializer.Serialize(new {id="plugin.test."+kind, plugin_type=kind, display="Test "+kind, language=new {en="en"}}));
         Write("main.js", script);
         return path;
     }
