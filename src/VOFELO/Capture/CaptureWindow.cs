@@ -165,16 +165,17 @@ public sealed class CaptureWindow : Window
             var region=WindowRegions.Recommend(windows,pixel,monitor);
             Place(new Rect(region.X,region.Y,region.Width,region.Height));
         }
-        Rect HistoricalBounds(BitmapSource image)
+        Rect historyArea=Rect.Empty;
+        Rect ImageBounds(BitmapSource image,bool live)
         {
-            double width=image.PixelWidth,height=image.PixelHeight;
+            var size=new Size(image.PixelWidth,image.PixelHeight);
             if(CaptureData.Items.TryGetValue(image,out var data))
             {
-            var recorded=new Rect((data.ScreenX+data.X-virtualBounds.Left),
-                    (data.ScreenY+data.Y-virtualBounds.Top),width,height);
-                if(recorded.IntersectsWith(new Rect(0,0,canvas.Width,canvas.Height)))return recorded;
+                var recorded=new Rect(new Point(data.ScreenX+data.X-virtualBounds.Left,
+                    data.ScreenY+data.Y-virtualBounds.Top),size);
+                if(live || historyArea.Contains(recorded))return recorded;
             }
-            return new Rect((canvas.Width-width)/2,(canvas.Height-height)/2,width,height);
+            return live ? Frame() : SelectionGeometry.HistoryPreview(historyArea,size);
         }
         BitmapSource? CropDesktop()
         {
@@ -236,7 +237,9 @@ public sealed class CaptureWindow : Window
             }
             else
             {
-                editor.InlineCropChanged=(dx,dy,w,h)=>Place(new Rect(result.Bounds.X+dx,result.Bounds.Y+dy,w,h));
+                double scale=bounds.Width/image.PixelWidth;
+                editor.InlineCropChanged=(dx,dy,w,h)=>Place(SelectionGeometry.HistoryPreview(historyArea,
+                    new Size(w*scale,h*scale),new Point(result.Bounds.X+dx*scale,result.Bounds.Y+dy*scale)));
                 var toggle=new MenuItem { Header=UiText.Get("显示编辑操作栏"),IsCheckable=true,IsChecked=true,Icon=Icons.Glyph("edit",16) };
                 toggle.Click+=(_,_)=> {
                     toolbar.Visibility=toggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
@@ -290,7 +293,12 @@ public sealed class CaptureWindow : Window
                     return;
                 }
                 var image=history![index];
-                pages[index]=nextPage=CreatePage(image,HistoricalBounds(image),false);
+                if(historyArea.IsEmpty)
+                {
+                    var work=Forms.Screen.FromPoint(PhysicalCursorPosition).WorkingArea;
+                    historyArea=new Rect(work.Left-virtualBounds.Left,work.Top-virtualBounds.Top,work.Width,work.Height);
+                }
+                pages[index]=nextPage=CreatePage(image,ImageBounds(image,false),false);
             }
             ShowPage(nextPage);
         }
@@ -305,9 +313,7 @@ public sealed class CaptureWindow : Window
         void MoveHistory(double x,double y)
         {
             var bounds=Frame();
-            bounds.X=Math.Clamp(x,Math.Min(0,canvas.Width-bounds.Width),Math.Max(0,canvas.Width-bounds.Width));
-            bounds.Y=Math.Clamp(y,Math.Min(0,canvas.Height-bounds.Height),Math.Max(0,canvas.Height-bounds.Height));
-            Place(bounds);
+            Place(SelectionGeometry.HistoryPreview(historyArea,bounds.Size,new Point(x,y)));
         }
         void ConfirmSelection()
         {
@@ -319,7 +325,7 @@ public sealed class CaptureWindow : Window
                 finally { Close(); }
                 return;
             }
-            var selected=CreatePage(image,HistoricalBounds(image),true);
+            var selected=CreatePage(image,ImageBounds(image,true),true);
             pages[liveIndex]=selected;
             ShowPage(selected);
         }
