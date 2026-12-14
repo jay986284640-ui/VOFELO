@@ -67,6 +67,7 @@ internal static class ThemeChecks
             if (!area.Contains(bounds) || bounds.IntersectsWith(selection))
                 throw new InvalidOperationException("Translation placement escaped the destination or covered the selection");
         }
+        CheckTranslationResize();
         var main = new MainWindow();
         Render(main.CreateSettingsWindow(), "settings", 864, 580);
         CheckAppearance();
@@ -75,6 +76,26 @@ internal static class ThemeChecks
         Render(new TranslationWindow(new PluginCatalog(), () => new Settings(), new SpeechPlayback()), "translation", (int)compact.Width, (int)compact.Height);
         Render(new OcrWindow(() => new Settings(), new PluginCatalog(), _ => { }), "ocr", 630, 310);
         Console.WriteLine("Theme and DPI checks passed");
+    }
+
+    private static void CheckTranslationResize()
+    {
+        var area = new System.Drawing.Rectangle(0, 0, 1920, 1040);
+        var selection = new System.Drawing.Rectangle(760, 500, 320, 30);
+        var initial = TranslationPlacement.Place(area, selection, 410, 400, 1);
+        var bounds = initial;
+        foreach (int height in new[] { 490, 510, 650, 400, 650 })
+        {
+            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height, 1);
+            if (bounds.Location != initial.Location || bounds.Height != Math.Min(height, 502))
+                throw new InvalidOperationException("Translation jumped or exceeded the available space after a result update");
+        }
+        selection.Y = 750;
+        var above = TranslationPlacement.Place(area, selection, 410, 400, 1);
+        if (above.Bottom > selection.Top ||
+            TranslationPlacement.ResizeInPlace(area, above, selection, 650, 1) != above ||
+            TranslationPlacement.ResizeInPlace(area, above, null, 650, 1).Height != 650)
+            throw new InvalidOperationException("Translation must protect the selection until the window is dragged");
     }
 
     private static void CheckAppearance()

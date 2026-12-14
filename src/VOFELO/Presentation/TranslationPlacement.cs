@@ -174,11 +174,11 @@ internal sealed class TranslationPlacement
             SetWindowPos(handle, IntPtr.Zero, area.Left + area.Width / 4, area.Top + area.Height / 4,
                 area.Width / 2, area.Height / 2, 0x0014);
         }
-        Fit(handle, destination);
+        Fit(handle, destination, initial: true);
         Schedule();
     }
 
-    private void Fit(IntPtr handle, Forms.Screen screen)
+    private void Fit(IntPtr handle, Forms.Screen screen, bool initial = false)
     {
         var area = screen.WorkingArea;
         uint newDpi = CaptureWindow.GetDpi(screen);
@@ -197,14 +197,32 @@ internal sealed class TranslationPlacement
         if (!GetWindowRect(handle, out var rect)) return;
         int width = manual ? Math.Min(area.Width, rect.Right - rect.Left) : (int)Math.Round(size.Width * scale);
         int height = manual ? Math.Min(area.Height, rect.Bottom - rect.Top) : (int)Math.Round(size.Height * scale);
-        var target = anchor is Rectangle selection
-            ? Place(area, selection, width, height, scale)
-            : new Rectangle(dragging ? rect.Left : Math.Clamp(rect.Left, area.Left, area.Right - width),
+        var current = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
+        Rectangle target;
+        if ((initial || changed) && anchor is Rectangle selection)
+            target = Place(area, selection, width, height, scale);
+        else if (!changed && !manual && current.Width == width && area.Contains(current))
+            target = ResizeInPlace(area, current, anchor, height, scale);
+        else
+            target = new Rectangle(dragging ? rect.Left : Math.Clamp(rect.Left, area.Left, area.Right - width),
                 dragging ? rect.Top : Math.Clamp(rect.Top, area.Top, area.Bottom - height), width, height);
-        if (target == Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)) return;
+        if (target == current) return;
         fitting = true;
-        try { SetWindowPos(handle, IntPtr.Zero, target.X, target.Y, width, height, 0x0004 | 0x0010); }
+        try { SetWindowPos(handle, IntPtr.Zero, target.X, target.Y, target.Width, target.Height, 0x0004 | 0x0010); }
         finally { fitting = false; }
+    }
+
+    // Content updates must not move the title bar. The results viewer scrolls beyond this limit.
+    internal static Rectangle ResizeInPlace(Rectangle area, Rectangle current, Rectangle? anchor, int height, double scale)
+    {
+        int bottom = area.Bottom;
+        if (anchor is Rectangle selection && current.Bottom <= selection.Top &&
+            current.Left < selection.Right && current.Right > selection.Left)
+        {
+            int gap = (int)Math.Ceiling(8 * scale);
+            bottom = Math.Max(current.Bottom, selection.Top - gap);
+        }
+        return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, bottom - current.Top));
     }
 
     internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale)
