@@ -1,6 +1,8 @@
 name: Validate and publish Windows release
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -17,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-release
+  group: windows-release-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 jobs:
@@ -25,11 +27,19 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'release'
+        with:
+          ref: main
+          fetch-depth: 0
       - name: Validate release input
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
-          if ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Run this workflow from main.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'release') {
+            git merge-base --is-ancestor $env:GITHUB_SHA HEAD
+            if ($LASTEXITCODE -ne 0) { throw 'Release commit must be on main.' }
+          } elseif ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Run this workflow from main.' }
           if ($env:RELEASE_TAG -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+(?:-?[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)?\z') {
             throw 'Use a version such as v1.2.3 or v1.2.3-rc.1.'
           }
@@ -72,7 +82,6 @@ jobs:
 
   desktop:
     needs: package
-    if: github.ref == 'refs/heads/main'
     runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
     timeout-minutes: 35
     steps:
@@ -110,5 +119,5 @@ jobs:
       - name: Verify tag and publish tested packages
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: ./scripts/publish-tested-release.ps1 -Tag $env:RELEASE_TAG -Commit $env:GITHUB_SHA -CandidateDirectory dist
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: ./scripts/publish-tested-release.ps1 -Tag $env:RELEASE_TAG -Commit $env:GITHUB_SHA -CandidateDirectory dist -Published:($env:GITHUB_EVENT_NAME -eq 'release')
