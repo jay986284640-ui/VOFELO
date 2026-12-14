@@ -72,6 +72,17 @@ internal sealed class TranslationWindow : Window
         Style = (Style)Application.Current.FindResource("LanguageComboBox")
     };
     private readonly StackPanel cards=new() { VerticalAlignment=VerticalAlignment.Top };
+    private readonly ResultsViewer results = new();
+
+    // Read-only result text boxes have their own scroll viewers. Scroll the whole list first.
+    internal sealed class ResultsViewer : ScrollViewer
+    {
+        protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+        {
+            base.OnPreviewMouseWheel(e);
+            if (!e.Handled && ScrollableHeight > 0) base.OnMouseWheel(e);
+        }
+    }
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,4,8,4)};
     private CancellationTokenSource? request;
     private long requestVersion;
@@ -185,7 +196,9 @@ internal sealed class TranslationWindow : Window
         top.Children.Add(new Border {Background=Palette.Card,BorderBrush=Palette.Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(8),Padding=new Thickness(5),Margin=new Thickness(0,0,0,8),Child=languages});
         DockPanel.SetDock(status,Dock.Bottom);root.Children.Add(status);
         DockPanel.SetDock(collectionStatus,Dock.Bottom);root.Children.Add(collectionStatus);
-        root.Children.Add(new ScrollViewer {Content=cards,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        results.Content = cards;
+        results.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        root.Children.Add(results);
         placement = new TranslationPlacement(this, top, status, collectionStatus, cards);
         Closed+=(_,_)=>{requestVersion++;request?.Cancel();if(!dismissedOnDeactivation)speech.Stop();};
     }
@@ -279,6 +292,7 @@ internal sealed class TranslationWindow : Window
         long version=++requestVersion;
         request?.Cancel();
         cards.Children.Clear();
+        results.ScrollToTop();
         firstTranslation = null;
         if (string.IsNullOrWhiteSpace(source.Text)) { status.Text = ""; return; }
         var enabled=plugins.Available("translate").Select(pair => pair.Service).ToList();

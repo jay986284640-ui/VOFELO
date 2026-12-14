@@ -39,7 +39,9 @@ internal static class RecordingChecks
     [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint thread,Visit callback,nint data);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint SendMessage(nint window,uint msg,nint param,string text);
+    [DllImport("user32.dll")] private static extern nint SetFocus(nint window);
+    [DllImport("user32.dll")] private static extern nint SendMessageW(nint window,uint msg,nint param,nint data);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint window,System.Text.StringBuilder text,int length);
     [DllImport("user32.dll")] private static extern bool PostMessageW(nint window,uint msg,nint param,nint data);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags,int dx,int dy,uint data,nuint extra);
     private static string WindowClass(nint window)
@@ -86,6 +88,7 @@ internal static class RecordingChecks
             void Choose(bool cancel)
             {
                 bool handled=false;
+                var wait=System.Diagnostics.Stopwatch.StartNew();
                 var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(120)};
                 timer.Tick+=(_,_)=>{
                     nint dialog=0;
@@ -96,22 +99,52 @@ internal static class RecordingChecks
                     if(dialog==0)return;
                     if(!cancel)
                     {
-                        nint edit=0;
-                        EnumChildWindows(dialog,(wnd,_)=>{if(WindowClass(wnd)!="Edit")return true;edit=wnd;return false;},0);
-                        if(edit==0)return;
-                        SendMessage(edit,0x000c,0,path);
+                        // Let the shell finish selecting the initial folder and filename.
+                        if(wait.ElapsedMilliseconds<800)return;
+                        // The first Edit may be the search field. Find the suggested file
+                        // name and confirm the replacement on a later dispatcher tick.
+                        bool ready=false;
+                        EnumChildWindows(dialog,(wnd,_)=>{
+                            if(!IsWindowVisible(wnd) || WindowClass(wnd)!="Edit")return true;
+                            var value=new System.Text.StringBuilder(1024);
+                            GetWindowText(wnd,value,value.Capacity);
+                            string current=value.ToString();
+                            if(current==path)ready=true;
+                            else if(current.StartsWith("录制_",StringComparison.Ordinal) ||
+                                    current.EndsWith(".gif",StringComparison.OrdinalIgnoreCase))
+                            {
+                                // WM_SETTEXT can change the displayed text without updating
+                                // the shell's chosen path. Type into the focused edit instead.
+                                SetFocus(wnd);
+                                SendMessageW(wnd,0x00B1,0,-1); // EM_SETSEL
+                                foreach(char ch in path)SendMessageW(wnd,0x0102,ch,0); // WM_CHAR
+                            }
+                            else return true;
+                            return false;
+                        },0);
+                        if(!ready)
+                        {
+                            if(wait.Elapsed.TotalSeconds<10)return;
+                            timer.Stop();
+                            PostMessageW(dialog,0x0111,2,0);
+                            return;
+                        }
                     }
                     handled=true;timer.Stop();PostMessageW(dialog,0x0111,cancel?2:1,0);
                 };
                 timer.Start();Click("record");timer.Stop();
-                if(!handled)throw new Exception("Save dialog was not presented");
+                if(!handled)throw new Exception("Save dialog or its filename field was unavailable");
             }
-            Choose(true);
+            Console.WriteLine("Checking recording save dialogs");Choose(true);
             if(panel.GetType().GetField("recorder",Members)!.GetValue(panel)!=null)throw new Exception("Cancel started the recording");
             Choose(false);
-            Pump(800);
+            WaitUntil(()=>Read("recorder") is RegionRecorder active && active.Elapsed.TotalMilliseconds>=500,
+                "recording control to start capturing");
             Click("pause");
             var recorder=Read("recorder");
+            var destination=(string)typeof(RegionRecorder).GetField("path",Members)!.GetValue(recorder)!;
+            if(!String.Equals(destination,path,StringComparison.OrdinalIgnoreCase))
+                throw new Exception($"Unexpected recording destination: {destination}, expected {path}");
             TimeSpan Elapsed()=>(TimeSpan)recorder.GetType().GetProperty("Elapsed",Members)!.GetValue(recorder)!;
             var start=Elapsed();Pump(200);
             if(start!=Elapsed())throw new Exception("Pause button did not suspend the session");
@@ -122,16 +155,22 @@ internal static class RecordingChecks
             marker.HorizontalOffset=offset.X;marker.VerticalOffset=offset.Y;
             target.ToolTip=marker;
             ToolTipService.SetInitialShowDelay(target,30);
-            void Hover()
+            void Hover(Button button)
             {
-                var p=target.PointToScreen(new Point(target.ActualWidth/2,target.ActualHeight/2));
+                var p=button.PointToScreen(new Point(button.ActualWidth/2,button.ActualHeight/2));
                 Forms.Cursor.Position=new System.Drawing.Point((int)p.X,(int)p.Y);Pump(250);
             }
-            Hover();
+            Console.WriteLine("Checking paused tooltip");
+            Hover(target);
             if(!marker.IsOpen)throw new Exception("Paused tooltip did not open");
+            // Move off the annotation button before resuming, as a user clicking Pause would.
+            Console.WriteLine("Resuming from the pause button");
+            Hover((Button)Read("pause"));
+            if(marker.IsOpen)throw new Exception("Paused tooltip remained open after leaving the annotation button");
             Click("pause");
             Pump(150);
-            Forms.Cursor.Position=previous;Pump(150);Hover();
+            Console.WriteLine("Checking active recording tooltip");
+            Hover(target);
             if(!marker.IsOpen)throw new Exception("Recording tooltip is hidden while capturing");
             var editor=(EditorWindow)Read("annotations");
             var bar=(Panel)typeof(EditorWindow).GetField("InlineBar",Members)!.GetValue(editor)!;
@@ -139,6 +178,7 @@ internal static class RecordingChecks
             int y=12;
             foreach(string name in new[]{"形状","线条","书写","文字","标号","马赛克"})
             {
+                Console.WriteLine($"Checking recording annotation at y={y}");
                 buttons.Single(b=>Equals(b.ToolTip,name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Pump(150);
                 var point=ink.PointToScreen(new Point(32,y));
@@ -163,8 +203,8 @@ internal static class RecordingChecks
             Click("redo");
             if(ink.Children.Count!=6 || ink.Children[5] is not System.Windows.Shapes.Path { Fill: ImageBrush,Data: RectangleGeometry })
                 throw new Exception("Recording mosaic restoration failed");
-            Click("pen");Pump(200);Click("record");
-            for(int i=0;i<60 && panel.IsVisible;i++)Pump(100);
+            Console.WriteLine("Finishing annotated recording");Click("pen");Pump(200);Click("record");
+            WaitUntil(()=>!panel.IsVisible && File.Exists(path),"annotated GIF to finish saving");
             using var input=File.OpenRead(path);
             var frames=new GifBitmapDecoder(input,BitmapCreateOptions.None,BitmapCacheOption.OnLoad).Frames;
             var pixels=ScrollStitcher.Read(frames.Last());
@@ -203,10 +243,20 @@ internal static class RecordingChecks
         }
         await Task.WhenAll(Check(true),Check(false));
     }
+    private static void WaitUntil(Func<bool> ready,string expected)
+    {
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(!ready())
+        {
+            if(watch.Elapsed.TotalSeconds>=15)throw new TimeoutException($"Timed out waiting for {expected}");
+            Pump(50);
+        }
+    }
+
     private static void Pump(int ms)
     {
         var frame=new DispatcherFrame();
-        var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(ms) };
+        var timer=new DispatcherTimer(DispatcherPriority.Normal) { Interval=TimeSpan.FromMilliseconds(ms) };
         timer.Tick+=(_,_)=>{ timer.Stop();frame.Continue=false; };
         timer.Start();Dispatcher.PushFrame(frame);
     }
@@ -233,6 +283,9 @@ internal static class RecordingChecks
         var xaml=System.Xml.Linq.XDocument.Load("src/VOFELO/App.xaml").Root!;
         var resources=xaml.Elements().Single().Elements().Single();
         resources.SetAttributeValue(System.Xml.Linq.XNamespace.Xmlns+"x",xaml.GetNamespaceOfPrefix("x")!.NamespaceName);
+        // Loose XAML is parsed in IconChecks, so qualify the application's CLR namespace.
+        foreach(var element in resources.Descendants(System.Xml.Linq.XName.Get("Palette","clr-namespace:VOFELO")))
+            element.Name=System.Xml.Linq.XName.Get("Palette","clr-namespace:VOFELO;assembly=VOFELO");
         var context=new System.Windows.Markup.ParserContext { BaseUri=new Uri("pack://application:,,,/VOFELO;component/App.xaml") };
         app.Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Parse(resources.ToString(),context);
         var bounds=Forms.Screen.PrimaryScreen!.WorkingArea;
@@ -286,9 +339,21 @@ internal static class RecordingChecks
                 var task=(Task)Call("RunAsync")!;
                 try
                 {
-                    Pump(1200);Call("Pause",true);var paused=Time("Elapsed");Pump(300);
+                    // Encoder initialization can take longer than the clip on a cold runner.
+                    void RecordUntil(double seconds)
+                    {
+                        WaitUntil(()=>task.IsCompleted || Time("Elapsed").TotalSeconds>=seconds,"active recording time");
+                        if(task.IsCompleted)
+                        {
+                            task.GetAwaiter().GetResult();
+                            throw new InvalidOperationException("Recording ended before Stop");
+                        }
+                    }
+                    RecordUntil(1.5);Call("Pause",true);var paused=Time("Elapsed");Pump(300);
                     if(Time("Elapsed")!=paused)throw new Exception("Paused clock advanced");
-                    Call("Pause",false);Pump(420);Call("Stop");task.GetAwaiter().GetResult();
+                    Call("Pause",false);RecordUntil(paused.TotalSeconds+.6);Call("Stop");
+                    WaitUntil(()=>task.IsCompleted,"encoder finalization");
+                    task.GetAwaiter().GetResult();
                     if(gif)
                     {
                         using var file=File.OpenRead(path);
@@ -303,7 +368,11 @@ internal static class RecordingChecks
                         var player=new MediaPlayer();
                         try
                         {
-                            player.Open(new Uri(path));for(int i=0;i<50 && !player.NaturalDuration.HasTimeSpan;i++)Pump(100);
+                            Exception? failure=null;
+                            player.MediaFailed+=(_,e)=>failure=e.ErrorException;
+                            player.Open(new Uri(path));
+                            WaitUntil(()=>failure!=null || (player.NaturalDuration.HasTimeSpan && player.NaturalVideoWidth>0),"MP4 metadata");
+                            if(failure!=null)throw new InvalidOperationException("MP4 playback failed",failure);
                             if(player.NaturalVideoWidth!=320 || player.NaturalVideoHeight!=240 || !player.NaturalDuration.HasTimeSpan ||
                                 Math.Abs(MovieDuration(path)-Time("Elapsed").TotalSeconds)>.08)
                                 throw new Exception($"MP4 playback {player.NaturalVideoWidth}x{player.NaturalVideoHeight}, duration {player.NaturalDuration}, expected {Time("Elapsed")}, bytes {new FileInfo(path).Length}");

@@ -5,12 +5,17 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
+      mode:
+        description: Run mode
+        type: choice
+        default: 'Test only'
+        options: ['Test only', 'Test and publish']
       tag:
-        description: New version tag, for example v1.2.3
-        required: true
+        description: Version tag (required only for publishing, e.g. v1.2.3)
+        required: false
         type: string
       desktop:
-        description: Windows desktop test environment
+        description: Windows desktop test environment (isolated requires main)
         type: choice
         default: hosted
         options: [hosted, isolated]
@@ -19,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-release-${{ github.event.release.tag_name || inputs.tag }}
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'Test and publish' && format('windows-test-{0}', github.ref) || format('windows-release-{0}', github.event.release.tag_name || inputs.tag) }}
   cancel-in-progress: false
 
 jobs:
@@ -34,12 +39,24 @@ jobs:
           fetch-depth: 0
       - name: Validate release input
         env:
+          RUN_MODE: ${{ inputs.mode || 'Test only' }}
+          DESKTOP: ${{ inputs.desktop }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:DESKTOP -eq 'isolated' -and $env:GITHUB_REF -cne 'refs/heads/main') {
+              throw 'Choose hosted for branches other than main.'
+            }
+            if ($env:RUN_MODE -ceq 'Test only') {
+              "Testing $env:GITHUB_REF at $env:GITHUB_SHA without publishing."
+              exit 0
+            }
+            if ($env:RUN_MODE -cne 'Test and publish') { throw 'Unknown run mode.' }
+          }
           if ($env:GITHUB_EVENT_NAME -eq 'release') {
             git merge-base --is-ancestor $env:GITHUB_SHA HEAD
             if ($LASTEXITCODE -ne 0) { throw 'Release commit must be on main.' }
-          } elseif ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Run this workflow from main.' }
+          } elseif ($env:GITHUB_REF -cne 'refs/heads/main') { throw 'Publishing requires the main branch.' }
           if ($env:RELEASE_TAG -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+(?:-?[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)?\z') {
             throw 'Use a version such as v1.2.3 or v1.2.3-rc.1.'
           }
@@ -83,7 +100,7 @@ jobs:
   desktop-scenarios:
     needs: checks
     runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -101,7 +118,7 @@ jobs:
   desktop:
     needs: package
     runs-on: ${{ fromJSON(inputs.desktop == 'isolated' && '{"group":"vofelo-release-desktop","labels":"Windows"}' || '"windows-2025"') }}
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -122,6 +139,7 @@ jobs:
           retention-days: 7
 
   publish:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.mode == 'Test and publish')
     needs: [checks, package, desktop-scenarios, desktop]
     runs-on: windows-2025
     timeout-minutes: 10

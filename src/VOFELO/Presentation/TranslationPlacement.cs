@@ -210,7 +210,7 @@ internal sealed class TranslationPlacement
         if ((initial || changed) && anchor is Rectangle selection)
             target = besideWindow
                 ? PlaceBeside(area, selection, width, height, scale)
-                : Place(area, selection, width, height, scale);
+                : Place(area, selection, width, height, scale, reserveResults: !manual);
         else if (!changed && !manual && current.Width == width && area.Contains(current))
             target = ResizeInPlace(area, current, anchor, height);
         else
@@ -222,15 +222,12 @@ internal sealed class TranslationPlacement
         finally { fitting = false; }
     }
 
-    // Above the selection, keep the bottom edge and its DPI-adjusted gap fixed as results arrive.
+    // The space above the selection was reserved before showing the window.
     internal static Rectangle ResizeInPlace(Rectangle area, Rectangle current, Rectangle? anchor, int height)
     {
         if (anchor is Rectangle selection && current.Bottom <= selection.Top &&
             current.Left < selection.Right && current.Right > selection.Left)
-        {
-            height = Math.Min(height, current.Bottom - area.Top);
-            return new Rectangle(current.X, current.Bottom - height, current.Width, height);
-        }
+            return current;
         return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, area.Bottom - current.Top));
     }
 
@@ -245,10 +242,26 @@ internal sealed class TranslationPlacement
         return new Rectangle(Math.Clamp(x, area.Left, area.Right - width), y, width, Math.Min(height, area.Bottom - y));
     }
 
-    internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale)
+    internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale, bool reserveResults = true)
     {
         int gap = (int)Math.Ceiling(8 * scale);
         var protectedArea = Rectangle.Inflate(anchor, gap, gap);
+        if (reserveResults)
+        {
+            // Choose the side independently of results left over from the previous translation.
+            var available = WindowLayout.Available(area.Width, area.Height, scale * 96);
+            int opening = (int)Math.Round(AutoSize(available, 0).Height * scale);
+            int above = protectedArea.Top - area.Top;
+            int below = area.Bottom - protectedArea.Bottom;
+            if (below >= opening)
+                height = Math.Min(height, below);
+            else if (above >= opening && protectedArea.Top <= area.Bottom)
+            {
+                int reserved = Math.Min(above, (int)Math.Round(AutoSize(available, 600).Height * scale));
+                return new Rectangle(Math.Clamp(anchor.Left, area.Left, area.Right - width),
+                    protectedArea.Top - reserved, width, reserved);
+            }
+        }
         Rectangle Candidate(int x, int y) => new(
             Math.Clamp(x, area.Left, area.Right - width),
             Math.Clamp(y, area.Top, area.Bottom - height), width, height);

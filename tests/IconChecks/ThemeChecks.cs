@@ -93,16 +93,19 @@ internal static class ThemeChecks
         }
         selection.Y = 750;
         var above = TranslationPlacement.Place(area, selection, 410, 400, 1);
+        if (above.Height != 600 || above.Bottom != selection.Top - 8 ||
+            TranslationPlacement.Place(area, selection, 410, 790, 1) != above ||
+            TranslationPlacement.Place(area, selection, 410, 450, 1, reserveResults: false).Height != 450)
+            throw new InvalidOperationException("Unexpected reserved or manual translation height");
         bounds = above;
         foreach (int height in new[] { 510, 650, 790, 400 })
         {
             bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height);
-            if (bounds.Bottom != selection.Top - 8 || bounds.Left != above.Left ||
-                bounds.Height != Math.Min(height, 742) || !area.Contains(bounds))
-                throw new InvalidOperationException("Translation must grow upwards without covering the selection");
+            if (bounds != above)
+                throw new InvalidOperationException("Results resized the translation window above the selection");
         }
         var detached = TranslationPlacement.ResizeInPlace(area, above, null, 650);
-        if (bounds != above || detached.Location != above.Location || detached.Height != 650)
+        if (detached.Location != above.Location || detached.Height != 650)
             throw new InvalidOperationException("Unexpected translation collapse or detached resize");
     }
 

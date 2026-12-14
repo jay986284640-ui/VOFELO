@@ -18,6 +18,28 @@ internal static class CandidateChecks
     private const string TranslationPrefix = "Translated: ";
 
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern nint FindWindow(string? className, string title);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint processId);
+    private static bool HasMainWindow(Process process)
+    {
+        if (process.HasExited) throw new InvalidOperationException($"Candidate exited with code {process.ExitCode}.");
+        var handle = FindWindow(null, UiText.Get("VOFELO · 翻译与 OCR"));
+        return handle != 0 && GetWindowThreadProcessId(handle, out uint owner) != 0 && owner == process.Id;
+    }
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GuiThreadInfo
+    {
+        public int Size, Flags;
+        public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+        public int Left, Top, Right, Bottom;
+    }
+
+    private static bool OverlayCapturedMouse(int processId)
+    {
+        var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+        return GetGUIThreadInfo(0, ref info) && info.Capture != 0 && IsForeground(processId);
+    }
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, nuint extra);
 
@@ -62,6 +84,8 @@ internal static class CandidateChecks
                 Forms.Cursor.Position = new((int)from.X, (int)from.Y);
                 Pump(80);
                 mouse_event(2, 0, 0, 0, 0);
+                // The overlay reads the live cursor position when it handles mouse-down.
+                Wait(() => OverlayCapturedMouse(candidate.Id), "overlay captured the drag origin");
                 for(int step=1;step<=5;step++)
                 {
                     Forms.Cursor.Position = new((int)(from.X+(to.X-from.X)*step/5), (int)(from.Y+(to.Y-from.Y)*step/5));
@@ -71,7 +95,9 @@ internal static class CandidateChecks
             }
 
             Step("Start candidate and confirm it remains running");
-            Pump(1000);
+            // A tray application can go idle before the window that registers shortcuts exists.
+            Wait(() => HasMainWindow(candidate), "candidate created its hotkey window");
+            if (!candidate.WaitForInputIdle(15000)) throw new TimeoutException("Candidate UI did not become idle.");
             if(candidate.HasExited) throw new InvalidOperationException($"Candidate exited with code {candidate.ExitCode}.");
             FocusSource();
             if (lite)
@@ -89,6 +115,7 @@ internal static class CandidateChecks
             {
                 Step("Select the source text with Ctrl+A, then press Ctrl+2");
                 Shortcut(0x41);
+                Wait(() => text.SelectedText == Sample, "source selection is ready");
                 Shortcut(0x32);
                 Wait(() => HasValue(candidate.Id, Sample), "translation input contains the selected text");
                 Wait(() => HasValue(candidate.Id, TranslationPrefix + Sample), "translation plugin result is rendered");
@@ -135,7 +162,7 @@ internal static class CandidateChecks
             mouse_event(4, 0, 0, 0, 0);
             Forms.Cursor.Position = cursor;
             sampleWindow.Close();
-            if(!candidate.HasExited) { candidate.Kill(true); candidate.WaitForExit(); }
+            if(!candidate.HasExited) { candidate.Kill(true); candidate.WaitForExit(5000); }
             app.Shutdown();
         }
     }
@@ -197,9 +224,9 @@ internal static class CandidateChecks
         try
         {
             catalog.Add(PotPackage.Install(DeveloperChecks.WritePackage(fixture.FullName,"translate",
-                "function translate(text) { return 'Translated: ' + text; }")));
+                "function translate(text) { return 'Translated: ' + text; }"))).LocalOnly = true;
             catalog.Add(PotPackage.Install(DeveloperChecks.WritePackage(fixture.FullName,"recognize",
-                "function recognize() { return 'VOFELO OCR fixture'; }")));
+                "function recognize() { return 'VOFELO OCR fixture'; }"))).LocalOnly = true;
             catalog.Save();
         }
         finally { fixture.Delete(true); }
@@ -225,7 +252,8 @@ internal static class CandidateChecks
             new PropertyCondition(AutomationElement.ProcessIdProperty,processId)).Cast<AutomationElement>();
         System.Windows.Automation.Condition condition = name is null
             ? new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit)
-            : new PropertyCondition(AutomationElement.NameProperty,name);
+            : new OrCondition(new PropertyCondition(AutomationElement.NameProperty,name),
+                new PropertyCondition(AutomationElement.HelpTextProperty,name));
         return roots.SelectMany(root => root.FindAll(TreeScope.Descendants,condition).Cast<AutomationElement>());
     }
 
