@@ -212,7 +212,7 @@ internal sealed class TranslationPlacement
                 ? PlaceBeside(area, selection, width, height, scale)
                 : Place(area, selection, width, height, scale);
         else if (!changed && !manual && current.Width == width && area.Contains(current))
-            target = ResizeInPlace(area, current, anchor, height, scale);
+            target = ResizeInPlace(area, current, anchor, height);
         else
             target = new Rectangle(dragging ? rect.Left : Math.Clamp(rect.Left, area.Left, area.Right - width),
                 dragging ? rect.Top : Math.Clamp(rect.Top, area.Top, area.Bottom - height), width, height);
@@ -222,17 +222,16 @@ internal sealed class TranslationPlacement
         finally { fitting = false; }
     }
 
-    // Content updates must not move the title bar. The results viewer scrolls beyond this limit.
-    internal static Rectangle ResizeInPlace(Rectangle area, Rectangle current, Rectangle? anchor, int height, double scale)
+    // Above the selection, keep the bottom edge and its DPI-adjusted gap fixed as results arrive.
+    internal static Rectangle ResizeInPlace(Rectangle area, Rectangle current, Rectangle? anchor, int height)
     {
-        int bottom = area.Bottom;
         if (anchor is Rectangle selection && current.Bottom <= selection.Top &&
             current.Left < selection.Right && current.Right > selection.Left)
         {
-            int gap = (int)Math.Ceiling(8 * scale);
-            bottom = Math.Max(current.Bottom, selection.Top - gap);
+            height = Math.Min(height, current.Bottom - area.Top);
+            return new Rectangle(current.X, current.Bottom - height, current.Width, height);
         }
-        return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, bottom - current.Top));
+        return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, area.Bottom - current.Top));
     }
 
     internal static Rectangle PlaceBeside(Rectangle area, Rectangle owner, int width, int height, double scale)

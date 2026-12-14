@@ -3,7 +3,8 @@ param(
     [ValidateSet('Regression','Desktop')][string]$Suite = 'Regression',
     [string]$Case,
     [string]$CandidateDirectory = 'dist',
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    [ValidateSet('All','Scenarios','Packages')][string]$DesktopGroup = 'All'
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -47,6 +48,13 @@ if ($Suite -eq 'Regression') {
     $cases['candidate-lite'] = @($icons, '--candidate', 'lite', 'VOFELO-win-x64-lite.zip')
 }
 if ($Case -and -not $cases.Contains($Case)) { throw "Unknown case '$Case'. Available: $($cases.Keys -join ', ')" }
+if ($DesktopGroup -ne 'All') {
+    if ($Suite -ne 'Desktop' -or $Case) { throw 'Use -DesktopGroup only with -Suite Desktop and without -Case.' }
+    foreach ($id in @($cases.Keys)) {
+        if (($id -like 'candidate-*') -ne ($DesktopGroup -eq 'Packages')) { $cases.Remove($id) }
+    }
+    if (!$cases.Count) { throw "Empty desktop group: $DesktopGroup" }
+}
 
 function Run-Logged([string]$Log, [string[]]$Arguments) {
     & dotnet @Arguments 2>&1 | Tee-Object -FilePath $Log | Out-Host
@@ -101,7 +109,12 @@ try {
             throw
         }
     }
-    if (-not $NoBuild) { Run-Logged (Join-Path $report 'build.log') @('build','VOFELO.slnx','-c','Release') }
+    $target = if ($Suite -eq 'Desktop') { $icons } else { 'VOFELO.slnx' }
+    if (-not $NoBuild) { Run-Logged (Join-Path $report 'build.log') @('build',$target,'-c','Release') }
+    if ($Suite -eq 'Desktop') {
+        $runner = (Resolve-Path "$icons/bin/Release/net10.0-windows/IconChecks.dll").Path
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+    }
     foreach ($id in $cases.Keys) {
         if ($Case -and $Case -ne $id) { continue }
         Write-Host "=== $id ==="
@@ -117,18 +130,22 @@ try {
                 if (Test-Path -LiteralPath $oldPath) { Remove-Item -LiteralPath $oldPath }
             }
             $project, $arguments = $cases[$id]
-            $run = @('run','--project',$project,'-c','Release','--no-build','--')
+            # Launch the built test directly, retaining process isolation for WPF.
+            if ($Suite -eq 'Desktop') { $run = @($runner) }
+            else { $run = @('run','--project',$project,'-c','Release','--no-build','--') }
             if ($id -like 'candidate-*') {
                 $archive = Join-Path $CandidateDirectory $arguments[2]
                 $unpacked = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "vofelo-candidate-$([guid]::NewGuid())")
-                Expand-Archive -LiteralPath $archive -DestinationPath $unpacked.FullName
+                [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $archive).Path, $unpacked.FullName)
                 $env:VOFELO_TEST_SCREENSHOT = Join-Path $report "$id.png"
                 $env:VOFELO_TEST_STEP_LOG = Join-Path $report "$id-steps.log"
                 $run += @('--candidate',$unpacked.FullName,$arguments[1])
             } elseif ($arguments) {
                 $run += @($arguments)
             }
-            Run-Logged (Join-Path $report "$id.log") $run
+            if ($Suite -eq 'Desktop') { Push-Location $project }
+            try { Run-Logged (Join-Path $report "$id.log") $run }
+            finally { if ($Suite -eq 'Desktop') { Pop-Location } }
         } catch {
             $status = 'failed'
             $message = $_.Exception.Message
@@ -137,6 +154,7 @@ try {
             if ($Suite -eq 'Desktop') { Save-FailureScreenshot (Join-Path $report "$id.png") }
         } finally {
             if ($unpacked) { $unpacked.Delete($true) }
+            Write-Host "$id $status ($($watch.ElapsedMilliseconds) ms)"
             $results.Add([ordered]@{case=$id;status=$status;durationMs=$watch.ElapsedMilliseconds;error=$message;reproduce=$repro})
             ConvertTo-Json -InputObject @($results.ToArray()) -Depth 4 | Set-Content (Join-Path $report 'summary.json')
         }
