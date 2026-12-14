@@ -109,7 +109,8 @@ internal static class RecordingChecks
             Console.WriteLine("Checking recording save dialogs");Choose(true);
             if(panel.GetType().GetField("recorder",Members)!.GetValue(panel)!=null)throw new Exception("Cancel started the recording");
             Choose(false);
-            Pump(800);
+            WaitUntil(()=>Read("recorder") is RegionRecorder active && active.Elapsed.TotalMilliseconds>=500,
+                "recording control to start capturing");
             Click("pause");
             var recorder=Read("recorder");
             TimeSpan Elapsed()=>(TimeSpan)recorder.GetType().GetProperty("Elapsed",Members)!.GetValue(recorder)!;
@@ -210,6 +211,16 @@ internal static class RecordingChecks
         }
         await Task.WhenAll(Check(true),Check(false));
     }
+    private static void WaitUntil(Func<bool> ready,string expected)
+    {
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(!ready())
+        {
+            if(watch.Elapsed.TotalSeconds>=15)throw new TimeoutException($"Timed out waiting for {expected}");
+            Pump(50);
+        }
+    }
+
     private static void Pump(int ms)
     {
         var frame=new DispatcherFrame();
@@ -296,9 +307,21 @@ internal static class RecordingChecks
                 var task=(Task)Call("RunAsync")!;
                 try
                 {
-                    Pump(1200);Call("Pause",true);var paused=Time("Elapsed");Pump(300);
+                    // Encoder initialization can take longer than the clip on a cold runner.
+                    void RecordUntil(double seconds)
+                    {
+                        WaitUntil(()=>task.IsCompleted || Time("Elapsed").TotalSeconds>=seconds,"active recording time");
+                        if(task.IsCompleted)
+                        {
+                            task.GetAwaiter().GetResult();
+                            throw new InvalidOperationException("Recording ended before Stop");
+                        }
+                    }
+                    RecordUntil(1.5);Call("Pause",true);var paused=Time("Elapsed");Pump(300);
                     if(Time("Elapsed")!=paused)throw new Exception("Paused clock advanced");
-                    Call("Pause",false);Pump(420);Call("Stop");task.GetAwaiter().GetResult();
+                    Call("Pause",false);RecordUntil(paused.TotalSeconds+.6);Call("Stop");
+                    WaitUntil(()=>task.IsCompleted,"encoder finalization");
+                    task.GetAwaiter().GetResult();
                     if(gif)
                     {
                         using var file=File.OpenRead(path);
@@ -313,7 +336,11 @@ internal static class RecordingChecks
                         var player=new MediaPlayer();
                         try
                         {
-                            player.Open(new Uri(path));for(int i=0;i<50 && !player.NaturalDuration.HasTimeSpan;i++)Pump(100);
+                            Exception? failure=null;
+                            player.MediaFailed+=(_,e)=>failure=e.ErrorException;
+                            player.Open(new Uri(path));
+                            WaitUntil(()=>failure!=null || (player.NaturalDuration.HasTimeSpan && player.NaturalVideoWidth>0),"MP4 metadata");
+                            if(failure!=null)throw new InvalidOperationException("MP4 playback failed",failure);
                             if(player.NaturalVideoWidth!=320 || player.NaturalVideoHeight!=240 || !player.NaturalDuration.HasTimeSpan ||
                                 Math.Abs(MovieDuration(path)-Time("Elapsed").TotalSeconds)>.08)
                                 throw new Exception($"MP4 playback {player.NaturalVideoWidth}x{player.NaturalVideoHeight}, duration {player.NaturalDuration}, expected {Time("Elapsed")}, bytes {new FileInfo(path).Length}");
