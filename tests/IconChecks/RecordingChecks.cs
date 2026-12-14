@@ -39,7 +39,8 @@ internal static class RecordingChecks
     [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint thread,Visit callback,nint data);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern nint SendMessage(nint window,uint msg,nint param,string text);
+    [DllImport("user32.dll")] private static extern nint SetFocus(nint window);
+    [DllImport("user32.dll")] private static extern nint SendMessageW(nint window,uint msg,nint param,nint data);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(nint window,System.Text.StringBuilder text,int length);
     [DllImport("user32.dll")] private static extern bool PostMessageW(nint window,uint msg,nint param,nint data);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags,int dx,int dy,uint data,nuint extra);
@@ -98,6 +99,8 @@ internal static class RecordingChecks
                     if(dialog==0)return;
                     if(!cancel)
                     {
+                        // Let the shell finish selecting the initial folder and filename.
+                        if(wait.ElapsedMilliseconds<800)return;
                         // The first Edit may be the search field. Find the suggested file
                         // name and confirm the replacement on a later dispatcher tick.
                         bool ready=false;
@@ -109,7 +112,13 @@ internal static class RecordingChecks
                             if(current==path)ready=true;
                             else if(current.StartsWith("录制_",StringComparison.Ordinal) ||
                                     current.EndsWith(".gif",StringComparison.OrdinalIgnoreCase))
-                                SendMessage(wnd,0x000c,0,path);
+                            {
+                                // WM_SETTEXT can change the displayed text without updating
+                                // the shell's chosen path. Type into the focused edit instead.
+                                SetFocus(wnd);
+                                SendMessageW(wnd,0x00B1,0,-1); // EM_SETSEL
+                                foreach(char ch in path)SendMessageW(wnd,0x0102,ch,0); // WM_CHAR
+                            }
                             else return true;
                             return false;
                         },0);
