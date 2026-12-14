@@ -342,11 +342,13 @@ internal static class TranslationMonitorChecks
         SetThreadDpiAwarenessContext(new IntPtr(-4));
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var screens = Forms.Screen.AllScreens;
-        var content = new Border { Height = 1200 };
+        var result = new TextBox { IsReadOnly = true, Text = "Translation" };
+        var content = new Border { Height = 1200, Child = result };
+        var viewer = new TranslationWindow.ResultsViewer { Content = content };
         var window = new Window
         {
             Width = 410, Height = 400, WindowStyle = WindowStyle.None, Opacity = 0,
-            ShowActivated = false, ShowInTaskbar = false, Content = new ScrollViewer { Content = content }
+            ShowActivated = false, ShowInTaskbar = false, Content = viewer
         };
         var placement = new TranslationPlacement(window, content);
         var handle = new WindowInteropHelper(window).EnsureHandle();
@@ -375,7 +377,7 @@ internal static class TranslationMonitorChecks
             foreach (var screen in screens.Append(screens[0]))
             {
                 var area = screen.WorkingArea;
-                placement.Move(new System.Drawing.Rectangle(area.Right - 100, area.Bottom - 100, 30, 20));
+                placement.Move(new System.Drawing.Rectangle(area.Right - 100, area.Top + 10, 30, 20));
                 Check(screen);
             }
             foreach (var screen in screens.Skip(1).Append(screens[0]))
@@ -396,13 +398,26 @@ internal static class TranslationMonitorChecks
                 var initial = ReadBounds();
                 content.Height = 1200;
                 var expanded = ReadBounds();
+                if (nearBottom)
+                {
+                    result.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(
+                        System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, -120)
+                        { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseWheelEvent });
+                    if (ReadBounds() != expanded || viewer.VerticalOffset <= 0)
+                        throw new InvalidOperationException("Wheel over translation text did not scroll results in place");
+                }
                 content.Height = 250;
                 var collapsed = ReadBounds();
                 bool above = initial.Bottom <= selection.Top && initial.Left < selection.Right && initial.Right > selection.Left;
-                if (nearBottom && initial.Height < area.Height - 60 && (!above || expanded.Height <= initial.Height))
-                    throw new InvalidOperationException($"Translation did not grow above selection: {initial} -> {expanded}");
-                bool stable = above ? expanded.Left == initial.Left && expanded.Bottom == initial.Bottom
-                                    : expanded.Location == initial.Location;
+                if (nearBottom)
+                {
+                    var dpi = CaptureWindow.GetDpi(screen);
+                    var available = WindowLayout.Available(area.Width, area.Height, dpi);
+                    double reserved = TranslationPlacement.AutoSize(available, 600).Height * dpi / 96;
+                    if (!above || Math.Abs(initial.Height - reserved) > 1)
+                        throw new InvalidOperationException($"Missing reserved space or scrolling above selection: {initial}");
+                }
+                bool stable = above ? expanded == initial : expanded.Location == initial.Location;
                 if (!stable || !area.Contains(expanded) || collapsed != initial)
                     throw new InvalidOperationException($"Translation moved on result expansion or collapse: {initial} -> {expanded} -> {collapsed}");
                 Console.WriteLine($"PASS stable translation on {screen.DeviceName}: {initial} -> {expanded}");
