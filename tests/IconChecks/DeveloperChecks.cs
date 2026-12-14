@@ -19,6 +19,10 @@ internal static class DeveloperChecks
         CheckSelectionTiming().GetAwaiter().GetResult();
         CheckSpeechOwnership().GetAwaiter().GetResult();
         CheckToolbarFit();
+        var area=new Rect(1920,120,1600,900);
+        Equal(new Rect(2320,370,800,400),SelectionGeometry.HistoryPreview(area,new Size(800,400)),"Center history on one offset monitor");
+        Equal(new Rect(1920,170,1600,800),SelectionGeometry.HistoryPreview(area,new Size(4000,2000)),"Fit wide history without distortion");
+        Equal(new Rect(1920,620,800,400),SelectionGeometry.HistoryPreview(area,new Size(800,400),new Point(1500,950)),"Keep history drag inside monitor");
         CheckRecordingLimits();
         CheckPlugins();
     }
