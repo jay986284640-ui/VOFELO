@@ -23,6 +23,11 @@ internal static class DeveloperChecks
         Equal(new Rect(2320,370,800,400),SelectionGeometry.HistoryPreview(area,new Size(800,400)),"Center history on one offset monitor");
         Equal(new Rect(1920,170,1600,800),SelectionGeometry.HistoryPreview(area,new Size(4000,2000)),"Fit wide history without distortion");
         Equal(new Rect(1920,620,800,400),SelectionGeometry.HistoryPreview(area,new Size(800,400),new Point(1500,950)),"Keep history drag inside monitor");
+        var portrait = new Rect(-1080,-320,1080,1920);
+        Equal(new Rect(-780,-320,480,1920), SelectionGeometry.HistoryPreview(portrait,new Size(960,3840)),
+            "Tall history stays centered on a portrait display left of primary");
+        Equal(new Rect(-480,-320,480,960), SelectionGeometry.HistoryPreview(portrait,new Size(480,960),new Point(100,-500)),
+            "Dragging history toward primary clamps both edges");
         CheckRecordingLimits();
         CheckPlugins();
     }

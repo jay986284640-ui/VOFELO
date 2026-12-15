@@ -81,6 +81,19 @@ internal static class ThemeChecks
 
     private static void CheckTranslationResize()
     {
+        // At 150% DPI a single physical pixel decides whether the opening fits below.
+        var secondary = new System.Drawing.Rectangle(-1920, -240, 1920, 1440);
+        var edge = new System.Drawing.Rectangle(-100, 558, 80, 30);
+        var below = TranslationPlacement.Place(secondary, edge, 615, 1008, 1.5);
+        if (below != new System.Drawing.Rectangle(-615, 600, 615, 600))
+            throw new InvalidOperationException("Previous long result displaced the window at the exact lower limit");
+        edge.Y++;
+        var reserved = TranslationPlacement.Place(secondary, edge, 615, 600, 1.5);
+        if (reserved != new System.Drawing.Rectangle(-615, -240, 615, 787) ||
+            TranslationPlacement.Place(secondary, edge, 615, 1008, 1.5) != reserved ||
+            TranslationPlacement.ResizeInPlace(secondary, reserved, edge, 1008) != reserved)
+            throw new InvalidOperationException("Translation moved above a selection on a scaled secondary display");
+
         var area = new System.Drawing.Rectangle(0, 0, 1920, 1040);
         var selection = new System.Drawing.Rectangle(760, 500, 320, 30);
         var initial = TranslationPlacement.Place(area, selection, 410, 400, 1);

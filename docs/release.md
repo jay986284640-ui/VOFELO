@@ -2,6 +2,25 @@
 
 `main` 的 PR 必须通过 `vofelo-quality` 和 `vofelo-regression`。在 GitHub 的 **Settings → Rules → Rulesets** 为 `main` 要求 PR、这两个检查以及分支与目标分支同步，绕过名单留空。先让两项检查在 GitHub 上运行一次，再从 GitHub Actions 的检查结果中选取它们。
 
+## 回归测试分层
+
+每一级包含前一级的全部用例。以下数量按脚本中的用例组统计，每组包含多条断言。
+
+| 层级 | 运行时机 | 覆盖范围 |
+| --- | --- | --- |
+| L1（5 组） | 合入 main 前必跑，对应 `vofelo-regression` | 配置存储、主题和翻译窗定位、截图像素及跨屏选区、长截图拼接、开发者回归（含历史预览、OCR、翻译、Anki 和录制限制） |
+| L2（14 组） | 修改桌面交互后 | L1 加截图编辑、取消选区、裁剪、自动滚动、翻译和 OCR 多屏、OCR 插件、服务设置、录屏 |
+| L3（30 组） | 发布前全量验证 | 全部 Regression 和 Desktop，含五分钟录制与三个候选包 |
+
+```powershell
+./scripts/test.ps1 -Level L1
+./scripts/test.ps1 -Level L2
+./scripts/test.ps1 -Level L3 -CandidateDirectory dist
+./scripts/test.ps1 -Level L3 -ListCases
+```
+
+`-ListCases` 只列出所选层级的用例。L2 和 L3 需要解锁的 Windows 桌面并退出 VOFELO。L3 需要事先准备三个候选 ZIP。下方的手动工作流会自动构建候选包，分任务执行 L3。
+
 ## 合并前手动验证
 
 在 **Actions → Validate and publish Windows release → Run workflow** 选择要验证的分支（例如 `dev`）。保留 **Test only** 和 **hosted**，版本号留空。运行会检查代码、执行回归测试、构建三个版本并运行桌面测试。可从 **Artifacts** 下载候选包和诊断文件。即使填写了版本号，测试模式也会跳过发布，不创建标签。
