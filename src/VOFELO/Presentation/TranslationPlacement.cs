@@ -97,17 +97,15 @@ internal sealed class TranslationPlacement
     private struct NativeRect { public int Left, Top, Right, Bottom; }
 
     private readonly Window window;
-    private readonly FrameworkElement[] sections;
     private Rectangle? anchor;
     private bool besideWindow;
     private Rectangle workArea;
     private uint dpi;
     private bool manual, dragging, pending, fitting;
 
-    internal TranslationPlacement(Window window, params FrameworkElement[] sections)
+    internal TranslationPlacement(Window window)
     {
         this.window = window;
-        this.sections = sections;
         window.SourceInitialized += (_, _) =>
         {
             HwndSource.FromHwnd(new WindowInteropHelper(window).Handle)?.AddHook(OnMessage);
@@ -115,7 +113,7 @@ internal sealed class TranslationPlacement
         };
         window.DpiChanged += (_, _) => Schedule();
         window.LocationChanged += (_, _) => { if (!fitting) Schedule(); };
-        foreach (var section in sections) section.SizeChanged += (_, _) => Schedule();
+        // Result layout changes must never reposition or resize the window.
     }
 
     private IntPtr OnMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -157,9 +155,12 @@ internal sealed class TranslationPlacement
         }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    internal static System.Windows.Size AutoSize(System.Windows.Size available, double contentHeight) =>
-        new(Math.Min(410, Math.Floor(available.Width * 0.35)),
-            Math.Min(Math.Min(790, Math.Floor(available.Height * 0.70)), Math.Max(400, Math.Ceiling(contentHeight))));
+    internal const double DefaultWidth = 410;
+    internal const double DefaultHeight = 700;
+
+    internal static System.Windows.Size InitialSize(System.Windows.Size available) =>
+        new(Math.Min(DefaultWidth, Math.Floor(available.Width * 0.35)),
+            Math.Min(DefaultHeight, Math.Floor(available.Height * 0.70)));
 
     internal void Move(Rectangle selection, Window? beside = null)
     {
@@ -196,7 +197,7 @@ internal sealed class TranslationPlacement
         workArea = area;
         dpi = newDpi;
         var available = WindowLayout.Available(area.Width, area.Height, dpi);
-        var size = AutoSize(available, 16 + sections.Sum(section => section.DesiredSize.Height));
+        var size = InitialSize(available);
         window.MinWidth = Math.Min(360, size.Width);
         window.MinHeight = Math.Min(360, size.Height);
         window.MaxWidth = available.Width;
@@ -210,9 +211,7 @@ internal sealed class TranslationPlacement
         if ((initial || changed) && anchor is Rectangle selection)
             target = besideWindow
                 ? PlaceBeside(area, selection, width, height, scale)
-                : Place(area, selection, width, height, scale, reserveResults: !manual);
-        else if (!changed && !manual && current.Width == width && area.Contains(current))
-            target = ResizeInPlace(area, current, anchor, height);
+                : Place(area, selection, width, height, scale);
         else
             target = new Rectangle(dragging ? rect.Left : Math.Clamp(rect.Left, area.Left, area.Right - width),
                 dragging ? rect.Top : Math.Clamp(rect.Top, area.Top, area.Bottom - height), width, height);
@@ -222,46 +221,19 @@ internal sealed class TranslationPlacement
         finally { fitting = false; }
     }
 
-    // The space above the selection was reserved before showing the window.
-    internal static Rectangle ResizeInPlace(Rectangle area, Rectangle current, Rectangle? anchor, int height)
-    {
-        if (anchor is Rectangle selection && current.Bottom <= selection.Top &&
-            current.Left < selection.Right && current.Right > selection.Left)
-            return current;
-        return new Rectangle(current.X, current.Y, current.Width, Math.Min(height, area.Bottom - current.Top));
-    }
-
     internal static Rectangle PlaceBeside(Rectangle area, Rectangle owner, int width, int height, double scale)
     {
         int gap = (int)Math.Ceiling(8 * scale);
         int right = area.Right - owner.Right, left = owner.Left - area.Left;
         int x = right >= width + gap || right >= left ? owner.Right + gap : owner.Left - gap - width;
-        // Keep the top edges aligned even when the previous translation was unusually tall.
-        int minHeight = Math.Min(height, (int)Math.Ceiling(360 * scale));
-        int y = Math.Clamp(owner.Top, area.Top, area.Bottom - minHeight);
-        return new Rectangle(Math.Clamp(x, area.Left, area.Right - width), y, width, Math.Min(height, area.Bottom - y));
+        int y = Math.Clamp(owner.Top, area.Top, area.Bottom - height);
+        return new Rectangle(Math.Clamp(x, area.Left, area.Right - width), y, width, height);
     }
 
-    internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale, bool reserveResults = true)
+    internal static Rectangle Place(Rectangle area, Rectangle anchor, int width, int height, double scale)
     {
         int gap = (int)Math.Ceiling(8 * scale);
         var protectedArea = Rectangle.Inflate(anchor, gap, gap);
-        if (reserveResults)
-        {
-            // Choose the side independently of results left over from the previous translation.
-            var available = WindowLayout.Available(area.Width, area.Height, scale * 96);
-            int opening = (int)Math.Round(AutoSize(available, 0).Height * scale);
-            int above = protectedArea.Top - area.Top;
-            int below = area.Bottom - protectedArea.Bottom;
-            if (below >= opening)
-                height = Math.Min(height, below);
-            else if (above >= opening && protectedArea.Top <= area.Bottom)
-            {
-                int reserved = Math.Min(above, (int)Math.Round(AutoSize(available, 600).Height * scale));
-                return new Rectangle(Math.Clamp(anchor.Left, area.Left, area.Right - width),
-                    protectedArea.Top - reserved, width, reserved);
-            }
-        }
         Rectangle Candidate(int x, int y) => new(
             Math.Clamp(x, area.Left, area.Right - width),
             Math.Clamp(y, area.Top, area.Bottom - height), width, height);

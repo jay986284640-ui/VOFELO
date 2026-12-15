@@ -86,6 +86,7 @@ internal sealed class TranslationWindow : Window
     private readonly TextBlock status=new() {TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,4,8,4)};
     private CancellationTokenSource? request;
     private long requestVersion;
+    internal bool IsTranslating => request is { IsCancellationRequested: false };
     private readonly SpeechPlayback speech;
     private bool dismissedOnDeactivation;
     private bool collecting;
@@ -106,7 +107,10 @@ internal sealed class TranslationWindow : Window
         System.Windows.Documents.Typography.SetKerning(source, true);
         from.ItemTemplate=LanguageOptionTemplate();to.ItemTemplate=LanguageOptionTemplate();
         if(TryFindResource(typeof(Window)) is Style windowStyle) Style=windowStyle;
-        Title=UiText.Get("VOFELO 翻译");Width=410;Height=400;MinWidth=360;MinHeight=360;ResizeMode=ResizeMode.CanResizeWithGrip;WindowStyle=WindowStyle.None;
+        Title=UiText.Get("VOFELO 翻译");
+        Width=TranslationPlacement.DefaultWidth;
+        Height=TranslationPlacement.DefaultHeight;
+        MinWidth=360;MinHeight=360;ResizeMode=ResizeMode.CanResizeWithGrip;WindowStyle=WindowStyle.None;
         SizeChanged+=(_,e)=>source.MaxHeight=Math.Clamp(e.NewSize.Height*0.28,96,220);
         WindowChrome.SetWindowChrome(this,new WindowChrome {CaptionHeight=36,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(0),UseAeroCaptionButtons=false});
         if (UiText.Language == "ar") FlowDirection = FlowDirection.RightToLeft;
@@ -167,7 +171,11 @@ internal sealed class TranslationWindow : Window
         var copy=IconButton(UiText.Get("复制原文"),"copy");copy.Click+=(_,_)=>{if(source.Text.Length>0)Clipboard.SetText(source.Text);};
         var collect=IconButton(UiText.Get("添加到单词本"),"grid");
         collect.IsEnabled = false;
-        source.TextChanged += (_, _) => collect.IsEnabled = !string.IsNullOrWhiteSpace(source.Text);
+        source.TextChanged += (_, _) =>
+        {
+            collect.IsEnabled = !string.IsNullOrWhiteSpace(source.Text);
+            if (!collect.IsEnabled) ResetTranslation();
+        };
         collect.Click += async (_, _) => await AddToCollection(source.Text, source.SelectedText, source.Text == translatedSource ? firstTranslation : null);
         sourceActions.Children.Add(speak);sourceActions.Children.Add(copy);sourceActions.Children.Add(collect);
         original.Children.Add(sourceActions);
@@ -199,7 +207,7 @@ internal sealed class TranslationWindow : Window
         results.Content = cards;
         results.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         root.Children.Add(results);
-        placement = new TranslationPlacement(this, top, status, collectionStatus, cards);
+        placement = new TranslationPlacement(this);
         Closed+=(_,_)=>{requestVersion++;request?.Cancel();if(!dismissedOnDeactivation)speech.Stop();};
     }
 
@@ -249,13 +257,15 @@ internal sealed class TranslationWindow : Window
 
     internal void ShowForText(string text, System.Drawing.Rectangle anchor, Window? beside = null)
     {
+        // A pinned window can receive another shortcut from a different application.
+        if (beside is null && IsTranslating && (string.IsNullOrWhiteSpace(text) || text == translatedSource)) return;
         from.SelectedValue = "auto";
-        requestVersion++;
-        request?.Cancel();source.Text=text;WindowState=WindowState.Normal;
+        source.Text = text;
+        WindowState = WindowState.Normal;
         placement.Move(anchor, beside);
         Show();Activate();
-        if(string.IsNullOrWhiteSpace(text)){source.Focus();source.CaretIndex=source.Text.Length;}
-        else _=Translate();
+        _ = Translate();
+        if (string.IsNullOrWhiteSpace(text)) { source.Focus(); source.CaretIndex = source.Text.Length; }
     }
     private async Task AddToCollection(string input, string selected, VocabularyTranslation? translation, string? selectedMeaning = null)
     {
@@ -287,18 +297,37 @@ internal sealed class TranslationWindow : Window
         catch (Exception ex) { collectionStatus.Text = UiText.Format("{0} 添加失败：{1}", service.Name, ex.Message); }
         finally { collecting = false; }
     }
-    private async Task Translate()
+    private void ResetTranslation()
     {
-        long version=++requestVersion;
-        request?.Cancel();
+        requestVersion++;
+        var previous = request;
+        request = null;
+        previous?.Cancel();
         cards.Children.Clear();
         results.ScrollToTop();
         firstTranslation = null;
-        if (string.IsNullOrWhiteSpace(source.Text)) { status.Text = ""; return; }
+        translatedSource = "";
+        status.Text = "";
+    }
+
+    private Task Translate()
+    {
+        string input = source.Text;
+        string sourceLanguage = from.SelectedValue as string ?? "auto";
+        string targetLanguage = to.SelectedValue as string ?? "zh_cn";
+        return TranslateWith((plugin, token) => PotRuntime.InvokeAsync(plugin, input, sourceLanguage,
+            targetLanguage, settings(), token, jsonTranslation: true));
+    }
+
+    internal async Task TranslateWith(Func<PluginInstance, CancellationToken, Task<string>> invoke)
+    {
+        ResetTranslation();
+        if (string.IsNullOrWhiteSpace(source.Text)) return;
+        long version = requestVersion;
         var enabled=plugins.Available("translate").Select(pair => pair.Service).ToList();
         if(enabled.Count==0){status.Text=UiText.Get("没有启用的翻译插件，请先到外接服务中启用插件。");return;}
         using var cancel=new CancellationTokenSource();request=cancel;
-        string input = translatedSource = source.Text;
+        translatedSource = source.Text;
         var calls=new List<(PluginInstance Plugin,TextBox Result)>();
         foreach(var plugin in enabled)
         {
@@ -338,17 +367,20 @@ internal sealed class TranslationWindow : Window
         status.Text=UiText.Get("正在调用已启用的翻译插件…");
         try
         {
-            string sourceLanguage=from.SelectedValue as string??"auto";string targetLanguage=to.SelectedValue as string??"zh_cn";
             foreach(var (plugin,result) in calls)
             {
                 cancel.Token.ThrowIfCancellationRequested();
                 try
                 {
-                    var json = await PotRuntime.InvokeAsync(plugin,input,sourceLanguage,targetLanguage,settings(),cancel.Token,jsonTranslation:true);
+                    var json = await invoke(plugin, cancel.Token);
                     if(version!=requestVersion || cancel.IsCancellationRequested)return;
                     var translation = VocabularyTranslation.Read(json);
                     result.Text = translation.Meaning;
                     if (!string.IsNullOrWhiteSpace(result.Text)) firstTranslation ??= translation;
+                }
+                catch (OperationCanceledException) when (!cancel.IsCancellationRequested && version == requestVersion)
+                {
+                    result.Text = UiText.Get("翻译超时");
                 }
                 catch(Exception ex) when(ex is not OperationCanceledException)
                 {

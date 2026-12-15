@@ -71,7 +71,7 @@ public sealed class MainWindow : Window
     }
     private async Task TranslateSelection()
     {
-        if (readingTranslationSelection) return;
+        if (readingTranslationSelection || translationWindow is { IsActive: true, IsTranslating: true }) return;
         readingTranslationSelection = true;
         var anchor = new System.Drawing.Rectangle(Forms.Cursor.Position, new System.Drawing.Size(1, 1));
         string text = "";
