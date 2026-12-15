@@ -5,6 +5,8 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using VOFELO;
 
 internal static class ThemeChecks
@@ -53,12 +55,10 @@ internal static class ThemeChecks
         }
         var primaryArea = WindowLayout.Available(1920, 1152, 96);
         var secondaryArea = WindowLayout.Available(3840, 2016, 288);
-        var compact = TranslationPlacement.AutoSize(secondaryArea, 1200);
-        if (compact != new Size(410, 470) ||
-            TranslationPlacement.AutoSize(secondaryArea, 320) != new Size(410, 400) ||
-            TranslationPlacement.AutoSize(primaryArea, 1200) != new Size(410, 790) ||
-            TranslationPlacement.AutoSize(primaryArea, 545) != new Size(410, 545))
-            throw new InvalidOperationException("Translation content sizing failed");
+        var compact = TranslationPlacement.InitialSize(secondaryArea);
+        if (compact != new Size(410, 470) || TranslationPlacement.InitialSize(primaryArea) != new Size(410, 700) ||
+            TranslationPlacement.InitialSize(new Size(800, 500)) != new Size(280, 350))
+            throw new InvalidOperationException("Unexpected default translation size");
         foreach (int left in new[] { -3840, 1920 })
         {
             var area = new System.Drawing.Rectangle(left, -160, 3840, 2016);
@@ -67,7 +67,8 @@ internal static class ThemeChecks
             if (!area.Contains(bounds) || bounds.IntersectsWith(selection))
                 throw new InvalidOperationException("Translation placement escaped the destination or covered the selection");
         }
-        CheckTranslationResize();
+        CheckTranslationPlacement();
+        CheckPendingTranslation();
         var main = new MainWindow();
         Render(main.CreateSettingsWindow(), "settings", 864, 580);
         CheckPluginDialog();
@@ -79,47 +80,67 @@ internal static class ThemeChecks
         Console.WriteLine("Theme and DPI checks passed");
     }
 
-    private static void CheckTranslationResize()
+    private static void CheckTranslationPlacement()
     {
-        // At 150% DPI a single physical pixel decides whether the opening fits below.
-        var secondary = new System.Drawing.Rectangle(-1920, -240, 1920, 1440);
-        var edge = new System.Drawing.Rectangle(-100, 558, 80, 30);
-        var below = TranslationPlacement.Place(secondary, edge, 615, 1008, 1.5);
-        if (below != new System.Drawing.Rectangle(-615, 600, 615, 600))
-            throw new InvalidOperationException("Previous long result displaced the window at the exact lower limit");
+        var secondary = new System.Drawing.Rectangle(-1920, -240, 1920, 2160);
+        var edge = new System.Drawing.Rectangle(-100, 828, 80, 30);
+        var below = TranslationPlacement.Place(secondary, edge, 615, 1050, 1.5);
+        if (below != new System.Drawing.Rectangle(-615, 870, 615, 1050))
+            throw new InvalidOperationException("Default window should fit exactly below selection");
         edge.Y++;
-        var reserved = TranslationPlacement.Place(secondary, edge, 615, 600, 1.5);
-        if (reserved != new System.Drawing.Rectangle(-615, -240, 615, 787) ||
-            TranslationPlacement.Place(secondary, edge, 615, 1008, 1.5) != reserved ||
-            TranslationPlacement.ResizeInPlace(secondary, reserved, edge, 1008) != reserved)
-            throw new InvalidOperationException("Translation moved above a selection on a scaled secondary display");
+        var above = TranslationPlacement.Place(secondary, edge, 615, 1050, 1.5);
+        if (above != new System.Drawing.Rectangle(-615, -233, 615, 1050))
+            throw new InvalidOperationException("Moving above selection must preserve default size");
+        var beside = TranslationPlacement.PlaceBeside(secondary, edge, 615, 1050, 1.5);
+        if (beside.Size != below.Size || !secondary.Contains(beside))
+            throw new InvalidOperationException("OCR translation must keep its default size");
+    }
 
-        var area = new System.Drawing.Rectangle(0, 0, 1920, 1040);
-        var selection = new System.Drawing.Rectangle(760, 500, 320, 30);
-        var initial = TranslationPlacement.Place(area, selection, 410, 400, 1);
-        var bounds = initial;
-        foreach (int height in new[] { 490, 510, 650, 400, 650 })
-        {
-            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height);
-            if (bounds.Location != initial.Location || bounds.Height != Math.Min(height, 502))
-                throw new InvalidOperationException("Translation jumped or exceeded the available space after a result update");
-        }
-        selection.Y = 750;
-        var above = TranslationPlacement.Place(area, selection, 410, 400, 1);
-        if (above.Height != 600 || above.Bottom != selection.Top - 8 ||
-            TranslationPlacement.Place(area, selection, 410, 790, 1) != above ||
-            TranslationPlacement.Place(area, selection, 410, 450, 1, reserveResults: false).Height != 450)
-            throw new InvalidOperationException("Unexpected reserved or manual translation height");
-        bounds = above;
-        foreach (int height in new[] { 510, 650, 790, 400 })
-        {
-            bounds = TranslationPlacement.ResizeInPlace(area, bounds, selection, height);
-            if (bounds != above)
-                throw new InvalidOperationException("Results resized the translation window above the selection");
-        }
-        var detached = TranslationPlacement.ResizeInPlace(area, above, null, 650);
-        if (detached.Location != above.Location || detached.Height != 650)
-            throw new InvalidOperationException("Unexpected translation collapse or detached resize");
+    private static void CheckPendingTranslation()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Storage.Root, "plugins", "pending"));
+        File.WriteAllText(Path.Combine(folder.FullName, "main.js"), "function translate(text) { return text; }");
+        File.WriteAllText(Path.Combine(folder.FullName, "info.json"),
+            """{"id":"plugin.pending","display":"Pending","plugin_type":"translate"}""");
+        var catalog = new PluginCatalog();
+        for (int i = 0; i < 2; i++)
+            catalog.Services.Add(new PluginInstance { Name = "test", Kind = "translate", Directory = folder.Name });
+        var window = new TranslationWindow(catalog, () => new Settings(), new SpeechPlayback());
+        var root = (DockPanel)window.Content;
+        var top = (StackPanel)root.Children[0];
+        var source = (TextBox)((StackPanel)((Border)top.Children[1]).Child).Children[0];
+        var cards = (StackPanel)root.Children.OfType<TranslationWindow.ResultsViewer>().Single().Content;
+        var status = root.Children.OfType<TextBlock>().First();
+        source.Text = "test";
+        var pending = new TaskCompletionSource<string>();
+        CancellationToken active = default;
+        var task = window.TranslateWith((_, token) => { active = token; return pending.Task; });
+        if (!window.IsTranslating || cards.Children.Count != 2)
+            throw new InvalidOperationException("Expected two pending translation cards");
+        var first = cards.Children[0];
+        window.ShowForText("", default);
+        window.ShowForText("test", default);
+        if (source.Text != "test" || active.IsCancellationRequested || cards.Children[0] != first || window.IsVisible)
+            throw new InvalidOperationException("Repeated shortcut replaced a pending translation");
+        source.Text = "  ";
+        if (window.IsTranslating || !active.IsCancellationRequested || cards.Children.Count != 0 || status.Text != "")
+            throw new InvalidOperationException("Empty input left a pending translation");
+        pending.SetResult("\"late\"");
+        task.GetAwaiter().GetResult();
+        int calls = 0;
+        Task<string> Invoke(PluginInstance plugin, CancellationToken token) =>
+            ++calls == 1 ? throw new OperationCanceledException() : Task.FromResult("\"done\"");
+        window.TranslateWith(Invoke).GetAwaiter().GetResult();
+        if (calls != 0 || cards.Children.Count != 0 || status.Text != "")
+            throw new InvalidOperationException("Blank input dispatched a plugin or restored stale results");
+        source.Text = "next";
+        window.TranslateWith(Invoke).GetAwaiter().GetResult();
+        var texts = cards.Children.Cast<Border>().Select(card => (DockPanel)card.Child)
+            .Select(panel => (StackPanel)((StackPanel)panel.Children[1]).Children[0])
+            .Select(body => ((TextBox)body.Children[0]).Text);
+        if (window.IsTranslating || !texts.SequenceEqual(new[] { UiText.Get("翻译超时"), "done" }))
+            throw new InvalidOperationException("Timeout left a plugin pending or blocked the next plugin");
+        Console.WriteLine("PASS repeated shortcut, empty input, late result and plugin timeout");
     }
 
     private static void CheckAppearance()

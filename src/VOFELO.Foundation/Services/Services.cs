@@ -5,6 +5,9 @@ namespace VOFELO;
 
 public static class Services
 {
+    public static HttpClient CreateLoopbackClient(TimeSpan timeout) =>
+        new(new TlsRetryHandler(new HttpClientHandler { UseProxy=false, AllowAutoRedirect=false })) { Timeout=timeout };
+
     public static void ValidateProxy(Settings config)
     {
         if(config.ProxyMode=="System" || config.ProxyMode=="Direct")return;
@@ -25,6 +28,6 @@ public static class Services
                 proxy.Credentials = new System.Net.NetworkCredential(config.ProxyUsername, WindowsSecrets.Unprotect(config.ProtectedProxyPassword));
             handler.Proxy = proxy;
         }
-        return new HttpClient(handler) { Timeout=TimeSpan.FromSeconds(60) };
+        return new HttpClient(new TlsRetryHandler(handler)) { Timeout=TimeSpan.FromSeconds(60) };
     }
 }

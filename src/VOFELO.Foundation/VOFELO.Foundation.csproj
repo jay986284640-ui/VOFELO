@@ -10,6 +10,7 @@
     <AssemblyName>VOFELO.Foundation</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="IconChecks" />
     <EmbeddedResource Include="Configuration/Strings.tsv" LogicalName="VOFELO.Strings.tsv" />
   </ItemGroup>
 </Project>

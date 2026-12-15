@@ -347,10 +347,10 @@ internal static class TranslationMonitorChecks
         var viewer = new TranslationWindow.ResultsViewer { Content = content };
         var window = new Window
         {
-            Width = 410, Height = 400, WindowStyle = WindowStyle.None, Opacity = 0,
+            Width = 410, Height = 700, WindowStyle = WindowStyle.None, Opacity = 0,
             ShowActivated = false, ShowInTaskbar = false, Content = viewer
         };
-        var placement = new TranslationPlacement(window, content);
+        var placement = new TranslationPlacement(window);
         var handle = new WindowInteropHelper(window).EnsureHandle();
         window.Show();
         System.Drawing.Rectangle ReadBounds()
@@ -365,7 +365,7 @@ internal static class TranslationMonitorChecks
             var actual = ReadBounds();
             var area = screen.WorkingArea;
             var dpi = CaptureWindow.GetDpi(screen);
-            var size = TranslationPlacement.AutoSize(WindowLayout.Available(area.Width, area.Height, dpi), content.Height + 16);
+            var size = TranslationPlacement.InitialSize(WindowLayout.Available(area.Width, area.Height, dpi));
             Console.WriteLine($"{screen.DeviceName} {dpi} DPI {actual}");
             if (!area.Contains(actual) || Math.Abs(actual.Width - size.Width * dpi / 96) > 1 ||
                 Math.Abs(actual.Height - size.Height * dpi / 96) > 1)
@@ -409,16 +409,10 @@ internal static class TranslationMonitorChecks
                 content.Height = 250;
                 var collapsed = ReadBounds();
                 bool above = initial.Bottom <= selection.Top && initial.Left < selection.Right && initial.Right > selection.Left;
-                if (nearBottom)
-                {
-                    var dpi = CaptureWindow.GetDpi(screen);
-                    var available = WindowLayout.Available(area.Width, area.Height, dpi);
-                    double reserved = TranslationPlacement.AutoSize(available, 600).Height * dpi / 96;
-                    if (!above || Math.Abs(initial.Height - reserved) > 1)
-                        throw new InvalidOperationException($"Missing reserved space or scrolling above selection: {initial}");
-                }
-                bool stable = above ? expanded == initial : expanded.Location == initial.Location;
-                if (!stable || !area.Contains(expanded) || collapsed != initial)
+                if (nearBottom && !above)
+                    throw new InvalidOperationException($"Expected placement above selection: {initial}");
+                Check(screen);
+                if (expanded != initial || collapsed != initial)
                     throw new InvalidOperationException($"Translation moved on result expansion or collapse: {initial} -> {expanded} -> {collapsed}");
                 Console.WriteLine($"PASS stable translation on {screen.DeviceName}: {initial} -> {expanded}");
             }
@@ -445,7 +439,7 @@ internal static class TranslationMonitorChecks
                     content.Height = 1200;
                     var expanded = ReadBounds();
                     content.Height = 250;
-                    if (initial.Top != rect[1] || expanded.Location != initial.Location || !area.Contains(expanded) ||
+                    if (initial.Top != rect[1] || expanded != initial || ReadBounds() != initial || !area.Contains(expanded) ||
                         (nearRight ? initial.Right != rect[0] - gap : initial.Left != rect[2] + gap))
                         throw new InvalidOperationException($"Unexpected OCR translation placement: {initial} -> {expanded}");
                     Console.WriteLine($"PASS aligned OCR translation on {screen.DeviceName}: {initial}");

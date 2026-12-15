@@ -113,6 +113,7 @@ VOFELO 翻译	VOFELO 翻譯	VOFELO Translate	VOFELO 翻訳	VOFELO 번역	Traduct
 正在调用已启用的翻译插件…	正在調用已啟用的翻譯外掛程式…	Calling translation plugins…	翻訳プラグインを呼び出し中…	번역 플러그인 호출 중…	Appel des modules de traduction…	Llamando a los complementos…	جارٍ استدعاء إضافات الترجمة…	Вызов модулей перевода…
 翻译失败：	翻譯失敗：	Translation failed: 	翻訳失敗: 	번역 실패: 	Échec de traduction: 	Error de traducción: 	فشلت الترجمة: 	Ошибка перевода:\s
 翻译完成	翻譯完成	Translation complete	翻訳完了	번역 완료	Traduction terminée	Traducción completada	اكتملت الترجمة	Перевод завершён
+翻译超时	翻譯逾時	Translation timed out	翻訳がタイムアウトしました	번역 시간 초과	Délai de traduction dépassé	Tiempo de traducción agotado	انتهت مهلة الترجمة	Время ожидания перевода истекло
 已取消	已取消	Canceled	キャンセル済み	취소됨	Annulé	Cancelado	أُلغي	Отменено
 没有启用的语音合成插件。	沒有啟用的語音合成外掛程式。	No speech plugin enabled	音声合成が無効です	활성 음성 플러그인 없음	Aucun module vocal actif	Ningún complemento de voz activo	لا توجد إضافة صوت مفعلة	Нет активных модулей речи
 朗读失败：	朗讀失敗：	Playback failed: 	読み上げ失敗: 	읽기 실패: 	Échec de lecture: 	Error de reproducción: 	فشل النطق: 	Ошибка озвучивания:\s
