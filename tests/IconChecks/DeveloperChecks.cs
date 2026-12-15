@@ -16,6 +16,7 @@ internal static class DeveloperChecks
 {
     internal static void Run()
     {
+        NetworkChecks.Run().GetAwaiter().GetResult();
         CheckSelectionTiming().GetAwaiter().GetResult();
         CheckSpeechOwnership().GetAwaiter().GetResult();
         CheckToolbarFit();

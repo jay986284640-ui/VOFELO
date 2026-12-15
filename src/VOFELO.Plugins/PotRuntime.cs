@@ -168,7 +168,7 @@ public static class PotRuntime
         if(opt.TryGetProperty("headers",out var headers)||opt.TryGetProperty("header",out headers))
             foreach(var h in headers.EnumerateObject())req.Headers.TryAddWithoutValidation(h.Name,h.Value.ToString());
         if(!req.Headers.UserAgent.Any())req.Headers.UserAgent.ParseAdd("Tauri Client Fetch");
-        using var local = uri.IsLoopback ? new HttpClient(new HttpClientHandler {UseProxy=false,AllowAutoRedirect=false}) {Timeout=client.Timeout} : null;
+        using var local = uri.IsLoopback ? Services.CreateLoopbackClient(client.Timeout) : null;
         HttpResponseMessage response;
         try { response=(local ?? client).SendAsync(req,HttpCompletionOption.ResponseContentRead).GetAwaiter().GetResult(); }
         catch(HttpRequestException ex)
