@@ -4,13 +4,26 @@ param(
     [string]$Case,
     [string]$CandidateDirectory = 'dist',
     [switch]$NoBuild,
-    [ValidateSet('All','Scenarios','Packages')][string]$DesktopGroup = 'All'
+    [ValidateSet('All','Scenarios','Packages','Core')][string]$DesktopGroup = 'All',
+    [ValidateSet('L1','L2','L3')][string]$Level,
+    [switch]$ListCases
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
+if ($Level) {
+    foreach ($option in 'Suite','Case','DesktopGroup') {
+        if ($PSBoundParameters.ContainsKey($option)) { throw "Cannot combine -Level with -$option." }
+    }
+    & $PSCommandPath -Suite Regression -NoBuild:$NoBuild -ListCases:$ListCases
+    if ($Level -ne 'L1') {
+        # Regression builds the entire solution, including the desktop runner.
+        $group = if ($Level -eq 'L2') { 'Core' } else { 'All' }
+        & $PSCommandPath -Suite Desktop -DesktopGroup $group -NoBuild -CandidateDirectory $CandidateDirectory -ListCases:$ListCases
+    }
+    return
+}
 $report = Join-Path $root "artifacts/test-results/$Suite"
-New-Item -ItemType Directory -Force $report | Out-Null
 $results = [System.Collections.Generic.List[object]]::new()
 $icons = 'tests/IconChecks'
 $cases = [ordered]@{}
@@ -51,10 +64,18 @@ if ($Case -and -not $cases.Contains($Case)) { throw "Unknown case '$Case'. Avail
 if ($DesktopGroup -ne 'All') {
     if ($Suite -ne 'Desktop' -or $Case) { throw 'Use -DesktopGroup only with -Suite Desktop and without -Case.' }
     foreach ($id in @($cases.Keys)) {
-        if (($id -like 'candidate-*') -ne ($DesktopGroup -eq 'Packages')) { $cases.Remove($id) }
+        if ($DesktopGroup -eq 'Core') {
+            if ($id -notin @('capture-editor','selection-escape','crop','auto-scroll','translation-monitors',
+                'ocr-monitors','ocr-plugins','services-page','recording')) { $cases.Remove($id) }
+        } elseif (($id -like 'candidate-*') -ne ($DesktopGroup -eq 'Packages')) { $cases.Remove($id) }
     }
     if (!$cases.Count) { throw "Empty desktop group: $DesktopGroup" }
 }
+if ($ListCases) {
+    $cases.Keys | Where-Object { !$Case -or $_ -eq $Case }
+    return
+}
+New-Item -ItemType Directory -Force $report | Out-Null
 
 function Run-Logged([string]$Log, [string[]]$Arguments) {
     & dotnet @Arguments 2>&1 | Tee-Object -FilePath $Log | Out-Host
