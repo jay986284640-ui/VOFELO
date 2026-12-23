@@ -1,0 +1,40 @@
+zh-CN	zh-TW	en	ja	ko	fr	es	ar	ru
+配置	配置	Settings	設定	설정	Paramètres	Ajustes	الإعدادات	Настройки
+截图	截圖	Capture	撮影	캡처	Capture	Capturar	التقاط	Снимок
+退出	退出	Quit	終了	종료	Quitter	Salir	خروج	Выход
+启动失败	啟動失敗	Startup failed	起動失敗	시작 실패	Échec du démarrage	Error de inicio	فشل التشغيل	Ошибка запуска
+无效快捷键按键。	無效快捷鍵按鍵。	Invalid shortcut key	無効なキー	잘못된 단축키	Touche invalide	Tecla no válida	مفتاح غير صالح	Неверная клавиша
+快捷键 {0} 注册失败，请修改设置以避免冲突。	快捷鍵 {0} 注冊失敗，請修改設定以避免沖突。	Cannot register {0}. Choose another shortcut.	{0} を登録できません。別のキーを選択してください。	{0} 등록 실패. 다른 키를 선택하세요.	Impossible d’enregistrer {0}. Changez de raccourci.	No se pudo registrar {0}. Elija otro atajo.	تعذر تسجيل {0}. اختر اختصارًا آخر.	Не удалось назначить {0}. Выберите другое сочетание.
+区域截图	區域截圖	Region capture	範囲撮影	영역 캡처	Capturer une zone	Capturar región	التقاط منطقة	Снимок области
+选中文字翻译	選中文字翻譯	Translate selection	選択テキストを翻訳	선택 항목 번역	Traduire la sélection	Traducir selección	ترجمة التحديد	Перевод выделения
+截图 OCR	截圖 OCR	Screen OCR	画面 OCR	화면 OCR	OCR écran	OCR de pantalla	التعرف على الشاشة	OCR экрана
+延时截图	延時截圖	Delayed capture	遅延撮影	지연 캡처	Capture différée	Captura diferida	التقاط مؤجل	С задержкой
+取消	取消	Cancel	キャンセル	취소	Annuler	Cancelar	إلغاء	Отмена
+保存失败	儲存失敗	Save failed	保存失敗	저장 실패	Échec de l’enregistrement	Error al guardar	فشل الحفظ	Ошибка сохранения
+请选定截图区域	請選定截圖區域	Select capture area	撮影範囲を選択	캡처 영역 선택	Sélectionnez la zone	Seleccione área	حدد منطقة الالتقاط	Выберите область
+已选定截图区域	已選定截圖區域	Area selected	選択済み	영역 선택됨	Zone sélectionnée	Área seleccionada	تم التحديد	Область выбрана
+操作失败	操作失敗	Action failed	操作失敗	작업 실패	Échec de l’action	Error de operación	فشل الإجراء	Ошибка операции
+复制	複製	Copy	コピー	복사	Copier	Copiar	نسخ	Копировать
+截图失败	截圖失敗	Capture failed	撮影失敗	캡처 실패	Échec de la capture	Error de captura	فشل الالتقاط	Ошибка захвата
+全屏截图	全屏截圖	Full screen	全画面	전체 화면	Plein écran	Pantalla completa	كامل الشاشة	Весь экран
+开机启动	開機啟動	Startup	自動起動	자동 시작	Démarrage	Inicio	بدء التشغيل	Автозапуск
+快捷键	快捷鍵	Shortcuts	ショートカット	단축키	Raccourcis	Atajos	الاختصارات	Горячие клавиши
+{0} 秒	{0} 秒	{0} s	{0} 秒	{0}초	{0} s	{0} s	{0} ث	{0} с
+截图延迟时间	截圖延遲時間	Capture delay	撮影の遅延	캡처 지연	Délai de capture	Retardo de captura	تأخير الالتقاط	Задержка снимка
+VOFELO 设置中心	VOFELO 設定中心	VOFELO Settings	VOFELO 設定	VOFELO 설정	Paramètres de VOFELO	Ajustes de VOFELO	إعدادات VOFELO	Настройки VOFELO
+恢复默认	恢復預設	Restore defaults	既定に戻す	기본값 복원	Réinitialiser	Restablecer	استعادة الافتراضيات	Сбросить
+全部禁用	全部禁用	Disable all	すべて無効	모두 끄기	Tout désactiver	Desactivar todo	تعطيل الكل	Отключить все
+常规设置	常規設定	General	一般設定	일반 설정	Général	General	عام	Общие
+跟随系统	跟隨系統	System	システムに従う	시스템 설정	Système	Sistema	النظام	Системная
+浅色	淺色	Light	ライト	밝게	Clair	Claro	فاتح	Светлая
+深色	深色	Dark	ダーク	어둡게	Sombre	Oscuro	داكن	Тёмная
+主题模式	主題模式	Theme	テーマ	테마	Thème	Tema	السمة	Тема
+保存全部配置	儲存全部配置	Save all settings	すべて保存	모든 설정 저장	Tout enregistrer	Guardar todo	حفظ كل الإعدادات	Сохранить всё
+设置已保存	設定已儲存	Settings saved	保存しました	저장됨	Paramètres enregistrés	Ajustes guardados	تم الحفظ	Настройки сохранены
+设置已保存，部分快捷键异常	設定已儲存，部分快捷鍵異常	Saved with shortcut errors	保存済み。一部のキーにエラーがあります	저장됨. 일부 단축키 오류	Enregistré avec des erreurs de raccourcis	Guardado con errores de atajos	تم الحفظ مع أخطاء في الاختصارات	Сохранено с ошибками клавиш
+软件语言	軟體語言	App language	表示言語	앱 언어	Langue de l’application	Idioma de la aplicación	لغة التطبيق	Язык приложения
+登录 Windows 时自动启动（驻留托盘）	登錄 Windows 時自動啟動（駐留托盤）	Start in the tray at Windows sign-in	Windows ログイン時にトレイで起動	Windows 로그인 시 트레이에서 시작	Démarrer dans la zone de notification à l’ouverture de session Windows	Iniciar en la bandeja al entrar en Windows	التشغيل في علبة النظام عند تسجيل الدخول إلى Windows	Запускать в трее при входе в Windows
+切换后立即生效并自动保存	切換后立即生效并自動儲存	Applied and saved immediately	変更は即時適用され自動保存されます	즉시 적용 및 자동 저장	Application et enregistrement immédiats	Se aplica y guarda al instante	تُطبّق وتُحفظ فورًا	Применяется и сохраняется сразу
+快捷键设置	快捷鍵設定	Shortcut settings	ショートカット設定	단축키 설정	Raccourcis	Atajos	إعدادات الاختصارات	Настройка клавиш
+翻译和 OCR 暂未接入，保留键位但不占用。	翻譯和 OCR 尚未接入，保留鍵位但不佔用。	Translation and OCR are pending. Their shortcuts are saved but not registered.	翻訳と OCR は準備中です。キーは保存されますが登録されません。	번역과 OCR은 준비 중입니다. 단축키는 저장만 됩니다.	Traduction et OCR à venir. Raccourcis conservés, mais inactifs.	Traducción y OCR pendientes. Sus atajos se guardan sin activarse.	الترجمة والتعرف على النص قيد التطوير. تُحفظ الاختصارات دون تفعيلها.	Перевод и OCR в разработке. Клавиши сохранены, но не активны.
+拖动选择区域并复制，Esc 取消	拖曳選取區域並複製，Esc 取消	Drag to copy a region. Esc to cancel.	ドラッグで選択してコピー、Esc でキャンセル	드래그하여 복사, Esc로 취소	Glissez pour copier une zone. Échap pour annuler.	Arrastra para copiar. Esc para cancelar.	اسحب لتحديد منطقة ونسخها. اضغط Esc للإلغاء.	Выделите область для копирования. Esc для отмены.

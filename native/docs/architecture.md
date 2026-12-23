@@ -1,6 +1,6 @@
 # VOFELO 软件架构文档
 
-状态为设计基线，尚未实现。分支 `refactor/native-core`，原版基线 [00da201](https://github.com/jay986284640-ui/VOFELO/tree/00da20191a51dca4c9eed48ea90c1cc2ecbb7890)。文中的目录、协议版本和里程碑用于规划，不代表已有可用的原生版本。
+分支 `refactor/native-core`，原版基线 [00da201](https://github.com/jay986284640-ui/VOFELO/tree/00da20191a51dca4c9eed48ea90c1cc2ecbb7890)。本文是目标架构，已实现范围和验证记录见[进度表](roadmap.md)。当前有 Windows x64 原生预览包。
 
 目标是让 Windows x64 用户解压即可完成截图、标注、贴图、长截图和录屏。**Lite 完整发布 ZIP 小于 10,000,000 字节**，首次启动和基础功能不下载组件，无需管理员权限或另装 .NET、VC++、Node.js。标准版与 Lite 使用相同的核心和插件接口。标准版另计插件、模型和专用依赖体积。
 
@@ -143,6 +143,8 @@ native/tests/long_capture/
 划词先等待修饰键释放，记录目标窗口和剪贴板序号。只接受本次复制的新数据，用户随后改写剪贴板时禁止回滚覆盖。无文本仍可手输。翻译按服务分卡并发，OCR 新请求替代旧请求。置顶、弹出菜单和子控件切换焦点时避免误关。远程图片发送前明确提示服务和目标，拒绝后不发请求。
 
 ## 配置与回退
+
+预览期用独立的单实例名称和当前用户登录项 `VOFELO Native`，不改动旧版 `VOFELO` 登录项。旧版已开机启动的用户请先检查是否需要同时启用新版，以免争用全局热键。回退时关闭新版的登录启动并从托盘退出。预览版登录项指向当前程序，启用后在新位置启动会更新路径。测试使用 `--isolated`，此模式禁用登录项读写，用户根目录改为 `%LOCALAPPDATA%\VOFELO-Test`，使用独立的实例名称。
 
 原版参照 [Storage.cs](../../src/VOFELO.Foundation/Configuration/Storage.cs)、[Lite 模板](../../scripts/settings-lite.json) 和 [标准模板](../../scripts/settings-standard.json)。原版与原生版测试应轮流运行，避免争用热键。测试使用临时用户目录和独立启动项，不改真实自启动设置。
 

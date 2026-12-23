@@ -1,0 +1,6 @@
+VOFELO native preview
+AppIcon.ico and the initial translations were copied from VOFELO commit 00da201
+(src/VOFELO/Assets/AppIcon.ico and src/VOFELO.Foundation/Configuration/Strings.tsv).
+The Lite defaults are based on scripts/settings-lite.json at the same revision.
+The preview uses Windows system libraries. It does not redistribute the legacy
+plugin runtime, service packages or their models.
