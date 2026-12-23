@@ -9,7 +9,7 @@
 
 ## 在 VOFELO 中设置单词本
 
-在 VOFELO 的「外接服务 → 单词本」启用「Anki · Google 翻译」，打开该插件行的设置。标准版和 ECDICT 版均随包提供此插件，首次使用时默认关闭。列表里找不到时，可以从 [Anki · Google 翻译的发布页](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/releases) 下载 `plugin.pot-anki-google.potext`，再通过「添加插件」导入。
+在 VOFELO 的「外接服务 → 单词本」启用「Anki · Google 翻译」，打开该插件行的设置。标准版随包提供此插件，首次使用时默认关闭。列表里找不到时，可以从 [Anki · Google 翻译的发布页](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/releases) 下载 `plugin.pot-anki-google.potext`，再通过「添加插件」导入。
 
 | 配置项 | 填写方式 |
 | --- | --- |
@@ -33,6 +33,6 @@
 | --- | --- |
 | 无法连接 AnkiConnect | 确认 Anki 正在运行，AnkiConnect 已启用，端口与 API Key 一致。VOFELO 访问本机 AnkiConnect 时绕过代理。 |
 | 找不到牌组、笔记类型或字段 | 对照 Anki 界面检查填写的完整名称，子牌组名称包含 `::`。 |
-| Google 翻译请求失败 | 检查 VOFELO 的网络代理和 Google 连通性。ECDICT 版的英汉查词可以离线运行，但随包提供的 Anki 插件仍需要访问 Google。 |
+| Google 翻译请求失败 | 检查 VOFELO 的网络代理和 Google 连通性。 |
 | 提示重复或提交结果未经确认 | 先在 Anki 的目标牌组中查找该词条，再决定是否重试。 |
 

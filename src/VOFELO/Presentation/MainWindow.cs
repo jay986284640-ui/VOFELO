@@ -20,6 +20,7 @@ public sealed class MainWindow : Window
     private readonly PluginCatalog plugins=PluginCatalog.Load();
     private readonly SpeechPlayback speech=new();
     private Hotkeys? hotkeys;
+    private readonly List<TextBox> shortcutEditors=new();
     private readonly Dictionary<int,string> hotkeyErrors=new();
     private readonly Dictionary<int,Button> hotkeyIndicators=new();
     private readonly TextBlock status=new() { Margin=new Thickness(8), Text=UiText.Get("就绪") };
@@ -54,10 +55,26 @@ public sealed class MainWindow : Window
     private void RegisterKeys()
     {
         hotkeys?.Clear(); hotkeyErrors.Clear(); if(hotkeys==null)return;
-        void Register(int id,string value,Action action) { string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":DelayedShortcut; if(settings.ShortcutEnabled?.GetValueOrDefault(name,true)==false)return; try { hotkeys.Register(id,value,action); } catch(Exception ex) { hotkeyErrors[id]=ex.Message; status.Text=ex.Message; } }
+        void Register(int id,string value,Action action)
+        {
+            string name=id==1?"区域截图":id==2?"选中文字翻译":id==3?"截图 OCR":DelayedShortcut;
+            if(settings.ShortcutEnabled?.GetValueOrDefault(name,true)==false)return;
+            try { hotkeys.Register(id,value,()=>DispatchShortcut(value,action)); }
+            catch(Exception ex) { hotkeyErrors[id]=ex.Message; status.Text=ex.Message; }
+        }
         Register(1,settings.CaptureHotkey,()=>Capture()); Register(2,settings.TranslateHotkey,()=>_=TranslateSelection()); Register(3,settings.OcrHotkey,()=>Capture(true));
         Register(4,settings.ExtraHotkeys?.GetValueOrDefault(DelayedShortcut) ?? "",DelayedCapture);
         UpdateHotkeyIndicators();
+    }
+    internal void DispatchShortcut(string shortcut,Action action)
+    {
+        // Windows delivers registered combinations via WM_HOTKEY instead of PreviewKeyDown.
+        if(settingsWindow is { IsActive:true } && Keyboard.FocusedElement is TextBox editor && shortcutEditors.Contains(editor))
+        {
+            editor.Text=shortcut;
+            return;
+        }
+        action();
     }
     private void UpdateHotkeyIndicators()
     {
@@ -220,7 +237,7 @@ public sealed class MainWindow : Window
         var appIcon=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/VOFELO;component/Assets/AppIcon.ico",UriKind.Absolute));
         settingsWindow=new Window { FlowDirection=UiText.Language=="ar"?FlowDirection.RightToLeft:FlowDirection.LeftToRight, Title=UiText.Get("VOFELO 设置中心"), Icon=appIcon, Width=864, Height=580, MinWidth=820, MinHeight=480, WindowStartupLocation=WindowStartupLocation.CenterScreen };
         WindowLayout.Track(settingsWindow, expand:true);
-        settingsWindow.Closed+=(_,_)=>settingsWindow=null;
+        settingsWindow.Closed+=(_,_)=> { shortcutEditors.Clear(); settingsWindow=null; };
         var navigation=new TabControl { BorderThickness=new Thickness(0), Margin=new Thickness(6,8,6,0) };
         settingsWindow.SizeChanged+=(_,e)=>navigation.Padding=new Thickness(e.NewSize.Height<600 ? 8 : e.NewSize.Width>=1000 ? 22 : 14);
         var groups=new Dictionary<string,StackPanel>();
@@ -288,6 +305,7 @@ public sealed class MainWindow : Window
             ToolTipService.SetShowsToolTipOnKeyboardFocus(enabled,false);
             ToolTipService.SetShowsToolTipOnKeyboardFocus(indicator,false);
             ToolTipService.SetShowsToolTipOnKeyboardFocus(box,false);
+            shortcutEditors.Add(box);
             box.PreviewKeyDown+=(_,e)=> { var key=e.Key==Key.System?e.SystemKey:e.Key; if(key==Key.Tab)return; if(key==Key.LeftCtrl || key==Key.RightCtrl || key==Key.LeftAlt || key==Key.RightAlt || key==Key.LeftShift || key==Key.RightShift || key==Key.LWin || key==Key.RWin)return; e.Handled=true; if(key==Key.Delete || key==Key.Back) { box.Clear(); return; } var mods=Keyboard.Modifiers; box.Text=(mods.HasFlag(ModifierKeys.Control)?"Ctrl+":"")+(mods.HasFlag(ModifierKeys.Alt)?"Alt+":"")+(mods.HasFlag(ModifierKeys.Shift)?"Shift+":"")+(mods.HasFlag(ModifierKeys.Windows)?"Win+":"")+key; };
             box.IsEnabled=enabled.IsChecked==true;
             enabled.Checked+=(_,_)=>box.IsEnabled=true; enabled.Unchecked+=(_,_)=> { box.IsEnabled=false; indicator.Visibility=Visibility.Hidden; };

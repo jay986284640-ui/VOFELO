@@ -1,12 +1,10 @@
 param([ValidateSet('win-x64','win-x86')][string]$Runtime = 'win-x64',
       [string]$OutputDirectory,
       [string]$PluginCache,
-      [switch]$Offline,
       [switch]$Lite)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-if ($Offline -and $Lite) { throw 'Choose either -Lite or -Offline.' }
-$packageName = if($Lite){"VOFELO-$Runtime-lite"}elseif($Offline){"VOFELO-$Runtime-ecdict"}else{"VOFELO-$Runtime"}
+$packageName = if($Lite){"VOFELO-$Runtime-lite"}else{"VOFELO-$Runtime"}
 $destination = if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $root "dist/$packageName"}
 $cache = if($PluginCache){[IO.Path]::GetFullPath($PluginCache)}else{Join-Path $root 'artifacts/plugin-cache'}
 if (Test-Path $destination) { throw "输出目录已存在，请先移走旧目录：$destination" }
@@ -27,10 +25,12 @@ if ($Lite) {
             Where-Object { $_.Extension -eq '.potext' -or $_.Name -in 'plugin-services.json','settings.json' })) {
         throw 'Unexpected plugin or user configuration in Lite package.'
     }
-    Copy-Item -LiteralPath "$PSScriptRoot/settings-lite.json" -Destination "$destination/settings.json"
+    $defaults = "settings-lite.json"
 } else {
-    & "$PSScriptRoot/include-plugins.ps1" -Destination $destination -Runtime $Runtime -Cache $cache -Offline:$Offline
+    $defaults = "settings-standard.json"
+    & "$PSScriptRoot/include-plugins.ps1" -Destination $destination -Runtime $Runtime -Cache $cache
 }
+Copy-Item -LiteralPath "$PSScriptRoot/$defaults" -Destination "$destination/settings.defaults.json"
 Get-ChildItem -LiteralPath $destination -Filter '*.pdb' -File -Recurse | Remove-Item -Force
 Compress-Archive -Path "$destination/*" -DestinationPath "$destination.zip"
 Get-Item "$destination.zip" | Select-Object FullName,Length

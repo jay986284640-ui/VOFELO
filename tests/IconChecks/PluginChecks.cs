@@ -103,7 +103,7 @@ internal static class PluginChecks
 
     private static void CheckOfflineWindow(string file,string root)
     {
-        Storage.Root=Path.Combine(root,"portable");
+        Storage.BundleRoot=Storage.Root=Path.Combine(root,"portable");
         ZipFile.ExtractToDirectory(file,Path.Combine(Storage.Root,"plugins","bundled",PotPackage.PaddleId));
         var catalog=PluginCatalog.Load();
         if(!catalog.Services.Any(s=>s.Kind=="recognize" && s.Enabled && s.Package().Id==PotPackage.PaddleId))throw new Exception("Missing default Paddle service");

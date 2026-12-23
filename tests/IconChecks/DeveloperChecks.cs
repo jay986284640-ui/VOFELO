@@ -55,14 +55,14 @@ internal static class DeveloperChecks
         int retries=0;
         int reads=0;
         var bounds=new System.Drawing.Rectangle(20,30,40,50);
-        async Task<string> Read(Func<bool> focused,Func<bool> clipboardChanged)
+        async Task<string> Read(Func<bool> focused,Func<bool> clipboardChanged,int readyAt=0)
         {
             elapsed=0;
             retries=0;
             reads=0;
             var result=await TranslationSelection.ReadCopyResultAsync(
                 () => ("",bounds), focused, () => true, clipboardChanged,
-                () => { reads++; return "selected Anki text"; }, () => retries++, bounds, Advance, () => elapsed);
+                () => { reads++; return elapsed>=readyAt ? "selected Anki text" : ""; }, () => retries++, bounds, Advance, () => elapsed);
             Equal(bounds,result.Bounds,"selection keeps its anchor");
             return result.Text;
         }
@@ -72,6 +72,9 @@ internal static class DeveloperChecks
         Equal(1,retries,"Ctrl+Insert is tried only once");
         Equal("",await Read(() => true,() => false),"stale clipboard content is ignored");
         Equal(0,reads,"clipboard contents are not read without a new update");
+        Equal(600,elapsed,"manual input stops waiting after a silent copy retry");
+        Equal(1,retries,"manual input still tries Ctrl+Insert once");
+        Equal("selected Anki text",await Read(() => true,() => elapsed>=100,900),"delayed rendering can finish beyond the idle deadline");
         Equal("",await Read(() => elapsed<50,() => elapsed>=350),"focus change discards the pending copy");
         Equal(0,retries,"no fallback is sent to a different window");
     }
@@ -129,8 +132,9 @@ internal static class DeveloperChecks
     private static void CheckPlugins()
     {
         string original = Storage.Root;
+        string originalBundle = Storage.BundleRoot;
         var root = Directory.CreateTempSubdirectory("vofelo-regression-");
-        Storage.Root = root.FullName;
+        Storage.BundleRoot = Storage.Root = root.FullName;
         try
         {
             var cache = root.CreateSubdirectory("cache").FullName;
@@ -163,7 +167,14 @@ internal static class DeveloperChecks
             translator.LocalOnly = true;
             translator.ProtectedConfig = WindowsSecrets.Protect("{\"example\":\"user configuration\"}");
             catalog.Save();
-            string previous = translator.Package().DirectoryPath;
+            Storage.Root = root.CreateSubdirectory("user").FullName;
+            catalog = PluginCatalog.Load();
+            Storage.BundleRoot = root.CreateSubdirectory("new-build").FullName;
+            catalog = PluginCatalog.Load();
+            var migrated = catalog.Services.Single(item => item.Key == translator.Key);
+            Equal(translator.ProtectedConfig, migrated.ProtectedConfig, "old plugin configuration survives relocation");
+            Equal(true, migrated.Package().DirectoryPath.StartsWith(Storage.Root), "installed plugin migrated to user profile");
+            string previous = migrated.Package().DirectoryPath;
             var upgradeRoot = root.CreateSubdirectory("upgrade").FullName;
             var upgrade = catalog.Install(WritePackage(upgradeRoot,"translate","function translate() { return 'updated'; }"));
             var upgraded = PluginCatalog.Load().Services.Single(item => item.Kind=="translate");
@@ -207,6 +218,7 @@ internal static class DeveloperChecks
         finally
         {
             Storage.Root = original;
+            Storage.BundleRoot = originalBundle;
             root.Delete(true);
         }
     }

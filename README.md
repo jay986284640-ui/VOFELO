@@ -22,15 +22,14 @@
 | --- | --- |
 | 精简版（`VOFELO-win-x64-lite.zip`） | 只用截图、标注、贴图、长截图和录屏。不附带任何插件，默认不占用 `Ctrl+2` 和 `Ctrl+3`。 |
 | 标准版（`VOFELO-win-x64.zip`） | 使用 Google 翻译，且网络可以访问该服务。 |
-| ECDICT 版（`VOFELO-win-x64-ecdict.zip`） | 离线查英语单词的中文释义。随包提供的 Anki 插件仍需联网。 |
 
-三个版本共用同一主程序。精简版保留 OCR 按钮和插件管理入口。需要翻译或 OCR 时，在「外接服务」导入并启用相应插件，再到「快捷键」勾选对应功能并保存。详见[精简版使用说明](docs/user-guide.md#精简版)。
+两个版本共用同一主程序。精简版保留 OCR 按钮和插件管理入口。需要翻译或 OCR 时，在「外接服务」导入并启用相应插件，再到「快捷键」勾选对应功能并保存。详见[精简版使用说明](docs/user-guide.md#精简版)。
 
 ## 便携免安装
 
 发布包自带 .NET 运行时。把 ZIP 解压到你有写入权限的文件夹，双击 `VOFELO.exe` 即可使用。程序会出现在 Windows 任务栏的通知区域，右键图标即可进入配置。
 
-快捷键、应用设置和插件保存在运行目录。想换位置时，先从托盘退出 VOFELO，再移动整个文件夹。换电脑或 Windows 用户后，已保存的插件密钥、代理密码可能需要重新填写。
+压缩包内的 `settings.defaults.json` 提供默认设置。个人设置和手动安装的插件保存在 `%LOCALAPPDATA%\VOFELO`，同一 Windows 用户更换软件目录后仍可使用。
 
 ## 功能详解
 
@@ -84,11 +83,11 @@ GIF 最长 60 秒，MP4 最长 5 分钟，暂停时间不计入时限。点击�
 
 常规设置提供直连、系统代理和手动代理三种模式。手动代理可填写协议、主机、端口以及需要的用户名和密码。通过本机 AnkiConnect 写入牌组时直接连接本机。
 
-### 快捷键、开机启动与便携配置
+### 快捷键、开机启动与用户配置
 
 右键托盘图标选择「配置」，可修改快捷键、关闭暂时不用的功能。「恢复默认」只重置键位和截图延迟时间，保留各项功能的勾选状态。快捷键冲突会在对应输入框旁显示黄色三角，悬停可查看原因。关闭设置窗口后，程序仍在托盘运行。启用开机启动后，VOFELO 会在登录 Windows 时启动。
 
-快捷键、代理和插件配置随便携目录保存。迁移前先退出应用，再复制整个目录。换 Windows 用户或电脑后，受系统保护的密码和插件密钥可能需要重新填写。
+从旧版升级时，请先退出程序，保留原目录的 `settings.json`、`plugin-services.json` 和 `plugins/installed`，将新版解压到原目录并启动一次以导入配置。后续更新可解压到新目录。换 Windows 用户或电脑后，受系统保护的密码和插件密钥可能需要重新填写。
 
 ### 版本与第三方许可
 
@@ -103,7 +102,6 @@ VOFELO 的插件项目集中在 [vofelo-plugin](https://github.com/vofelo-plugin
 | Google 翻译 | 标准版随包提供的在线翻译 | [pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate) |
 | DeepSeek 翻译 | 通过自定义接入配置进行翻译 | [pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek) |
 | Anki · Google 翻译 | 将生词写入本机 Anki 牌组 | [pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google) |
-| ECDICT | ECDICT 版随包提供的离线英汉词典 | [上游仓库](https://github.com/pot-app/pot-app-translate-plugin-ecdict) |
 | Paddle OCR | 本地图片文字识别 | [上游仓库](https://github.com/pot-app/pot-app-recognize-plugin-paddle) |
 | 火山 TTS | 在线朗读原文或译文 | [上游仓库](https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine) |
 

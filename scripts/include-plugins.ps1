@@ -1,7 +1,6 @@
 param([Parameter(Mandatory)][string]$Destination,
       [ValidateSet('win-x64','win-x86')][string]$Runtime='win-x64',
-      [string]$Cache=(Join-Path (Split-Path -Parent $PSScriptRoot) 'artifacts/plugin-cache'),
-      [switch]$Offline)
+      [string]$Cache=(Join-Path (Split-Path -Parent $PSScriptRoot) 'artifacts/plugin-cache'))
 $ErrorActionPreference='Stop'
 $manifest=Get-Content -LiteralPath "$PSScriptRoot/plugin-release.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 New-Item -ItemType Directory -Force $Cache | Out-Null
@@ -20,7 +19,7 @@ function Get-VerifiedFile($asset) {
 $licenses=New-Item -Force -ItemType Directory (Join-Path $Destination 'licenses')
 foreach($asset in $manifest.runtimeLicenses){Copy-Item -LiteralPath (Get-VerifiedFile $asset) -Destination $licenses.FullName}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$translationPlugin = if($Offline){$manifest.offlineTranslation}else{$manifest.standardTranslation}
+$translationPlugin = $manifest.standardTranslation
 $plugins=@(@($translationPlugin) + @($manifest.common) + @($manifest.$Runtime))
 $pluginIds=@($plugins | ForEach-Object { $_.id })
 $pluginRoot=New-Item -ItemType Directory -Force (Join-Path $Destination 'plugins')

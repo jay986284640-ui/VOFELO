@@ -54,7 +54,8 @@ internal static class CandidateChecks
         var sampleWindow = new Window { Title="VOFELO test source", Width=540, Height=280,
             WindowStartupLocation=WindowStartupLocation.CenterScreen, Content=text };
         using var candidate = Process.Start(new ProcessStartInfo(Path.Combine(Storage.Root,"VOFELO.exe"))
-            { UseShellExecute=false, WorkingDirectory=Storage.Root })
+            { UseShellExecute=false, WorkingDirectory=Storage.Root,
+              Environment = { ["LOCALAPPDATA"] = Path.Combine(Storage.Root,"test-profile") } })
             ?? throw new InvalidOperationException("Failed to start the packaged application.");
         var cursor = Forms.Cursor.Position;
         try
@@ -169,7 +170,9 @@ internal static class CandidateChecks
 
     internal static void CheckBundle(string directory,string edition)
     {
-        Storage.Root = Path.GetFullPath(directory);
+        Storage.BundleRoot = Storage.Root = Path.GetFullPath(directory);
+        if (!File.Exists(Path.Combine(directory,"settings.defaults.json")) || File.Exists(Path.Combine(directory,"settings.json")))
+            throw new InvalidOperationException("Expected packaged defaults without a user profile");
         if (edition == "lite")
         {
             if (Directory.Exists(Path.Combine(directory,"plugins")) ||
@@ -190,30 +193,12 @@ internal static class CandidateChecks
                 throw new InvalidOperationException($"{service.Name}: {error}");
         Console.WriteLine("PASS bundled plugin integrity checks");
         var ids = catalog.Services.Select(service => service.Package().Id).ToArray();
-        string translation = edition switch
-        {
-            "standard" => "plugin.pot-google-translate",
-            "offline" => PotPackage.EcdictId,
-            _ => throw new ArgumentException("Expected standard, offline or lite.", nameof(edition))
-        };
-        string[] expected = [translation,"plugin.pot-deepseek-custom",PotPackage.AnkiCollectionId,
+        if (edition != "standard") throw new ArgumentException("Expected standard or lite.", nameof(edition));
+        string[] expected = ["plugin.pot-google-translate","plugin.pot-deepseek-custom",PotPackage.AnkiCollectionId,
             "plugin.com.TechDecryptor.volcengine_tts",PotPackage.PaddleId];
         DeveloperChecks.Equal(string.Join(", ",expected), string.Join(", ",ids), "packaged plugin IDs and order");
         DeveloperChecks.Equal(true, catalog.Services.All(service => service.Enabled == (service.Package().Id != PotPackage.AnkiCollectionId)),
             "Anki defaults to disabled and other bundled plugins are enabled");
-        if(edition != "offline") return;
-        var dictionary = catalog.Services[0];
-        DeveloperChecks.Equal(true, dictionary.LocalOnly, "ECDICT defaults to offline");
-        var cache = Directory.CreateTempSubdirectory("vofelo-ecdict-");
-        try
-        {
-            var call = new PluginCall(dictionary.Package().DirectoryPath,cache.FullName,"translate","hello",
-                "en","zh",new(),"Custom","http://127.0.0.1:1",LocalOnly:true,JsonTranslation:true);
-            if(string.IsNullOrWhiteSpace(VocabularyTranslation.Read(PotRuntime.Execute(call)).Meaning))
-                throw new InvalidOperationException("ECDICT did not return an offline definition for hello.");
-            Console.WriteLine("PASS packaged ECDICT dictionary lookup with network disabled");
-        }
-        finally { cache.Delete(true); }
     }
 
     private static void InstallFixtures()

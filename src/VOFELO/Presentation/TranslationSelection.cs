@@ -13,7 +13,8 @@ internal static class TranslationSelection
 {
     private const int ClipboardUpdate = 0x031D;
     private const int CopyTimeoutMilliseconds = 1800;
-    private const int CopyRetryMilliseconds = 500;
+    private const int CopyRetryMilliseconds = 400;
+    private const int CopyIdleMilliseconds = 600;
     private const ushort AltMenuMaskKey = 0xE8;
 
     internal static async Task<(string Text, Rectangle Bounds)> ReadAsync(nint listenerWindow, Rectangle fallback, string shortcut)
@@ -97,6 +98,7 @@ internal static class TranslationSelection
         delay ??= milliseconds => Task.Delay(milliseconds);
         elapsedMilliseconds ??= () => timer.ElapsedMilliseconds;
         bool fallbackSent = false;
+        bool updateSeen = false;
         while (elapsedMilliseconds() < CopyTimeoutMilliseconds && sameWindow())
         {
             var selection = readSelection();
@@ -105,6 +107,7 @@ internal static class TranslationSelection
             // Delayed rendering may only signal through the listener or a new clipboard owner.
             if (clipboardChanged())
             {
+                updateSeen = true;
                 try
                 {
                     string text = readClipboard();
@@ -116,6 +119,10 @@ internal static class TranslationSelection
                     // The application handling Copy may still have the clipboard open.
                 }
             }
+            // With no selection neither copy shortcut normally produces an update.
+            // Keep the full timeout for providers still rendering clipboard data.
+            if (!updateSeen && elapsedMilliseconds() >= CopyIdleMilliseconds)
+                break;
             if (!fallbackSent && keysReleased() && elapsedMilliseconds() >= CopyRetryMilliseconds)
             {
                 fallbackSent = true;

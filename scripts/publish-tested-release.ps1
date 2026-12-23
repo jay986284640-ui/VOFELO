@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-$assets = @('VOFELO-win-x64.zip', 'VOFELO-win-x64-ecdict.zip', 'VOFELO-win-x64-lite.zip') | ForEach-Object {
+$assets = @('VOFELO-win-x64.zip', 'VOFELO-win-x64-lite.zip') | ForEach-Object {
     (Get-Item -LiteralPath (Join-Path $CandidateDirectory $_)).FullName
 }
 

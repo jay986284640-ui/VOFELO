@@ -76,8 +76,6 @@ jobs:
         include:
           - edition: standard
             asset: VOFELO-win-x64.zip
-          - edition: offline
-            asset: VOFELO-win-x64-ecdict.zip
           - edition: lite
             asset: VOFELO-win-x64-lite.zip
     steps:
@@ -88,7 +86,7 @@ jobs:
       - name: Build candidate
         env:
           EDITION: ${{ matrix.edition }}
-        run: ./scripts/publish.ps1 -Runtime win-x64 -Offline:($env:EDITION -eq 'offline') -Lite:($env:EDITION -eq 'lite')
+        run: ./scripts/publish.ps1 -Runtime win-x64 -Lite:($env:EDITION -eq 'lite')
       - uses: actions/upload-artifact@v4
         with:
           name: candidate-${{ matrix.edition }}

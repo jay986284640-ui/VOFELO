@@ -290,7 +290,8 @@ internal static class ThemeChecks
         var settings = new Settings { DelayedCaptureSeconds = 10 };
         settings.ShortcutEnabled["选中文字翻译"] = false;
         settings.ShortcutEnabled["截图 OCR"] = false;
-        var window = new MainWindow(settings).CreateSettingsWindow();
+        var main = new MainWindow(settings);
+        var window = main.CreateSettingsWindow();
         var tabs = ((DockPanel)window.Content).Children.OfType<TabControl>().Single();
         var tab = tabs.Items.OfType<TabItem>().Single(item => Equals(item.Tag, "快捷键"));
         var page = (StackPanel)((ScrollViewer)tab.Content).Content;
@@ -310,6 +311,23 @@ internal static class ThemeChecks
             !Equals(delay.SelectedItem, "3 秒"))
             throw new InvalidOperationException("Shortcut reset must restore keys and delay while preserving current toggles");
         Console.WriteLine("PASS shortcut reset preserves current toggles");
+        tabs.SelectedItem = tab;
+        window.Show();
+        try
+        {
+            window.Activate();
+            window.UpdateLayout();
+            int calls = 0;
+            if (!keys[2].Focus()) throw new InvalidOperationException("Cannot focus shortcut editor");
+            main.DispatchShortcut(settings.CaptureHotkey, () => calls++);
+            if (calls != 0 || keys[2].Text != settings.CaptureHotkey)
+                throw new InvalidOperationException("Registered shortcut must be recorded without executing");
+            if (!toggles[2].Focus()) throw new InvalidOperationException("Cannot leave shortcut editor");
+            main.DispatchShortcut(settings.CaptureHotkey, () => calls++);
+            if (calls != 1) throw new InvalidOperationException("Shortcut must execute outside the editor");
+            Console.WriteLine("PASS duplicate shortcut recording and normal dispatch");
+        }
+        finally { window.Close(); }
     }
 
     private static void CheckPluginDialog()

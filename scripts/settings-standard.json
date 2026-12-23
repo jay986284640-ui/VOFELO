@@ -1,0 +1,18 @@
+{
+  "ProxyMode": "System",
+  "HistoryEnabled": true,
+  "TranslationTarget": "zh_cn",
+  "UiLanguage": "zh-CN",
+  "ThemeMode": "System",
+  "DelayedCaptureSeconds": 3,
+  "CaptureHotkey": "Ctrl+D1",
+  "TranslateHotkey": "Ctrl+D2",
+  "OcrHotkey": "Ctrl+D3",
+  "ExtraHotkeys": { "延时截图": "Ctrl+D4" },
+  "ShortcutEnabled": {
+    "区域截图": true,
+    "选中文字翻译": true,
+    "截图 OCR": true,
+    "延时截图": true
+  }
+}

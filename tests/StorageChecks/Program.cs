@@ -3,13 +3,13 @@ using System.IO;
 using System.Linq;
 using VOFELO;
 var directory=Path.Combine(Path.GetTempPath(),"vofelo-storage-check-"+Guid.NewGuid());
-Directory.CreateDirectory(directory); Storage.Root=directory;
+Directory.CreateDirectory(directory); Storage.BundleRoot=Storage.Root=directory;
 try
 {
     void Check(bool condition,string label) { if(!condition)throw new Exception(label); Console.WriteLine("PASS "+label); }
     var legacyJson="""{"BaseUrl":"https://legacy.invalid","OcrUrl":"https://legacy.invalid/ocr","ProxyMode":"Direct","HistoryEnabled":false}""";
     File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
-    Check(Storage.Load().ProxyMode=="Direct","read settings from the executable directory and ignore retired service settings");
+    Check(Storage.Load().ProxyMode=="Direct","read user settings and ignore retired service settings");
     Check(Storage.Load().ThemeMode=="System","profiles without a theme follow Windows");
     Check(Storage.Load().UiLanguage=="zh-CN" && new Settings {UiLanguage="unknown"}.UiLanguage=="zh-CN","default UI language");
     foreach (var code in new[] {"zh-CN","zh-TW","en","ja","ko","fr","es","ar","ru"})
@@ -24,16 +24,20 @@ try
     File.WriteAllText(Path.Combine(directory,"settings.json"), """{"ThemeMode":"unknown","ProxyMode":"Direct"}""");
     Check(Storage.Load().ThemeMode=="System","unrecognized theme falls back to Windows");
     File.WriteAllText(Path.Combine(directory,"settings.json"),legacyJson);
-    var otherBuild=Path.Combine(directory,"next-build");
-    Directory.CreateDirectory(otherBuild);
-    Storage.Root=otherBuild;
-    Check(Storage.Load().ProxyMode==new Settings().ProxyMode,"separate executable directories have independent settings");
-    File.Copy(Path.Combine(directory,"settings.json"),Path.Combine(otherBuild,"settings.json"));
-    var restored=Storage.Load();
-    Check(restored.ProxyMode=="Direct" && !restored.HistoryEnabled,"moving settings with the app preserves saved values");
-    Storage.Save(new Settings { ProxyMode="Direct" });
-    Storage.Root=directory;
-    Check(Storage.Load().ProxyMode=="Direct","saving a portable copy preserves the original configuration");
+    Storage.Root=Path.Combine(directory,"profile");
+    Check(Storage.Load().ProxyMode=="Direct" && File.Exists(Path.Combine(Storage.Root,"settings.json")),"migrate old portable settings");
+    Storage.BundleRoot=Directory.CreateDirectory(Path.Combine(directory,"next-build")).FullName;
+    var bundleDefaults=Path.Combine(Storage.BundleRoot,"settings.defaults.json");
+    File.WriteAllText(bundleDefaults,"""{"TranslateHotkey":"Alt+T"}""");
+    Check(Storage.Load().ProxyMode=="Direct" && !Storage.Load().HistoryEnabled,"migration survives moving the executable");
+    Storage.Root=Path.Combine(directory,"fresh-profile");
+    Check(Storage.Load().TranslateHotkey=="Alt+T" && !Directory.Exists(Storage.Root),"read defaults without saving a user copy");
+    Storage.Save(new Settings { TranslateHotkey="Alt+D" });
+    File.WriteAllText(bundleDefaults,"""{"TranslateHotkey":"Alt+F"}""");
+    File.WriteAllText(Path.Combine(Storage.BundleRoot,"settings.json"),legacyJson);
+    Check(Storage.Load().TranslateHotkey=="Alt+D","saved user shortcuts win over updated defaults and stale portable settings");
+    Storage.BundleRoot=directory;
+    Check(Storage.Load().TranslateHotkey=="Alt+D","user settings follow the Windows account across builds");
     var defaults=new Settings();
     Check(defaults.DelayedCaptureSeconds==3 && new Settings {DelayedCaptureSeconds=37}.DelayedCaptureSeconds==3,"delay defaults to three seconds");
     Storage.Save(new Settings {DelayedCaptureSeconds=10});

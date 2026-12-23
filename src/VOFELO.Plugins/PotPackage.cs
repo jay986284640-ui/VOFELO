@@ -87,7 +87,8 @@ public sealed class PluginInstance
     public bool Enabled { get; set; }=true;
     public bool LocalOnly { get; set; }
     public string ProtectedConfig { get; set; }="";
-    public PotPackage Package()=>PotPackage.Read(Path.Combine(Storage.Root,"plugins",Directory));
+    public PotPackage Package()=>PotPackage.Read(Path.Combine(Directory.StartsWith(@"bundled\",StringComparison.OrdinalIgnoreCase) || Directory.StartsWith("bundled/",StringComparison.OrdinalIgnoreCase)
+        ? Storage.BundleRoot : Storage.Root,"plugins",Directory));
     public override string ToString()=>Name;
 }
 
@@ -99,15 +100,34 @@ public sealed class PluginCatalog
     private static string CatalogPath=>Path.Combine(Storage.Root,"plugin-services.json");
     public static PluginCatalog Load()
     {
+        var legacy = Path.Combine(Storage.BundleRoot, "plugin-services.json");
+        if (!File.Exists(CatalogPath) && File.Exists(legacy))
+        {
+            var json = File.ReadAllText(legacy);
+            _ = JsonSerializer.Deserialize<PluginCatalog>(json) ?? throw new InvalidDataException(UiText.Get("服务配置无效"));
+            var installed = Path.Combine(Storage.BundleRoot, "plugins", "installed");
+            if (Directory.Exists(installed))
+            {
+                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false,
+                    AttributesToSkip = FileAttributes.ReparsePoint };
+                foreach (var source in Directory.EnumerateFiles(installed, "*", options))
+                {
+                    var target = Path.Combine(Storage.Root, "plugins", "installed", Path.GetRelativePath(installed, source));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    if (!File.Exists(target)) File.Copy(source, target);
+                }
+            }
+            Storage.WriteAtomic(CatalogPath, json);
+        }
         var catalog=File.Exists(CatalogPath)
             ? JsonSerializer.Deserialize<PluginCatalog>(File.ReadAllText(CatalogPath)) ?? throw new InvalidDataException(UiText.Get("服务配置无效"))
             : new PluginCatalog();
-        var bundle=Path.Combine(Storage.Root,"plugins","bundled");
+        var bundle=Path.Combine(Storage.BundleRoot,"plugins","bundled");
         if(Directory.Exists(bundle))
         {
             bool changed=false;
             var bundleDirectories=Directory.GetDirectories(bundle);
-            var bundleOrderPath=Path.Combine(Storage.Root,"plugins","bundled-order.json");
+            var bundleOrderPath=Path.Combine(Storage.BundleRoot,"plugins","bundled-order.json");
             if(File.Exists(bundleOrderPath))
             {
                 try
@@ -143,10 +163,18 @@ public sealed class PluginCatalog
         }
         return catalog;
     }
+    private static string RelativeDirectory(PotPackage package)
+    {
+        var bundled = Path.Combine(Storage.BundleRoot, "plugins", "bundled", package.Id);
+        var root = Path.GetFullPath(package.DirectoryPath).Equals(Path.GetFullPath(bundled), StringComparison.OrdinalIgnoreCase)
+            ? Storage.BundleRoot : Storage.Root;
+        return Path.GetRelativePath(Path.Combine(root, "plugins"), package.DirectoryPath);
+    }
+
     public PluginInstance Add(PotPackage package)
     {
         var instance=new PluginInstance { Name=package.Display,Kind=package.Kind,Enabled=package.Id!=PotPackage.AnkiCollectionId,LocalOnly=package.Id is PotPackage.PaddleId or PotPackage.EcdictId,
-            Directory=Path.GetRelativePath(Path.Combine(Storage.Root,"plugins"),package.DirectoryPath) };
+            Directory=RelativeDirectory(package) };
         Services.Add(instance);
         return instance;
     }
@@ -154,7 +182,7 @@ public sealed class PluginCatalog
     public PotPackage Install(string file)
     {
         var package=PotPackage.Install(file);
-        var directory=Path.GetRelativePath(Path.Combine(Storage.Root,"plugins"),package.DirectoryPath);
+        var directory=RelativeDirectory(package);
         var matches=Services.Where(service=>
         {
             try{return service.Package().Id==package.Id;}

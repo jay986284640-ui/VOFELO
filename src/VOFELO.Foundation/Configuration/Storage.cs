@@ -42,13 +42,29 @@ public sealed class Settings
 }
 public static class Storage
 {
-    public static string Root { get; set; } = AppContext.BaseDirectory;
+    public static string Root { get; set; } = Path.Combine(
+        Environment.GetEnvironmentVariable("LOCALAPPDATA") ??
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VOFELO");
+    public static string BundleRoot { get; set; } = AppContext.BaseDirectory;
     private static string SettingsPath => Path.Combine(Root, "settings.json");
 
     public static Settings Load()
     {
-        var path = SettingsPath;
-        return File.Exists(path) ? ReadSettings(File.ReadAllText(path)) : new Settings();
+        if (File.Exists(SettingsPath))
+            return ReadSettings(File.ReadAllText(SettingsPath));
+
+        // Old portable releases wrote beside the executable. Leave the original intact.
+        var legacy = Path.Combine(BundleRoot, "settings.json");
+        if (File.Exists(legacy))
+        {
+            var json = File.ReadAllText(legacy);
+            var settings = ReadSettings(json);
+            WriteAtomic(SettingsPath, json);
+            return settings;
+        }
+
+        var defaults = Path.Combine(BundleRoot, "settings.defaults.json");
+        return File.Exists(defaults) ? ReadSettings(File.ReadAllText(defaults)) : new Settings();
     }
 
     private static Settings ReadSettings(string json)
@@ -67,6 +83,7 @@ public static class Storage
 
     public static void WriteAtomic(string path, string contents)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var temp = path + ".tmp";
         try
         {
