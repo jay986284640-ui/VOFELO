@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.25)
+project(VOFELO LANGUAGES CXX)
+
+if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "Use the Windows x64 MSVC preset.")
+endif()
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_library(vofelo_build_options INTERFACE)
+target_compile_definitions(vofelo_build_options INTERFACE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(vofelo_build_options INTERFACE /utf-8 /W4 /WX /permissive- /EHsc)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(toolchain_check tests/toolchain_check.cpp)
+    target_link_libraries(toolchain_check PRIVATE vofelo_build_options d2d1 dwrite windowscodecs ole32)
+    add_test(NAME windows_graphics_toolchain COMMAND toolchain_check)
+endif()

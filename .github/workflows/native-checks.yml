@@ -1,0 +1,26 @@
+name: Native checks
+on:
+  push:
+    paths: ['native/**', '.github/workflows/native-checks.yml']
+  pull_request:
+    paths: ['native/**', '.github/workflows/native-checks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native
+      - name: Build and test outside the legacy tree
+        shell: pwsh
+        run: |
+          $project = Join-Path (Split-Path -Parent $env:GITHUB_WORKSPACE) "vofelo-native-$env:GITHUB_RUN_ID"
+          Copy-Item -LiteralPath native -Destination $project -Recurse
+          & "$project/scripts/check.ps1" -Configuration Release
+          & "$project/scripts/check.ps1" -Configuration Debug
