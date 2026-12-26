@@ -25,15 +25,15 @@
     {
       "id": "org.vofelo.volcengine",
       "version": "1.0.0",
-      "repository": "https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine.git",
-      "commit": "5364bcfcab31795faf8d3360200e8950923c6cee",
+      "repository": "https://github.com/vofelo-plugin/pot-app-tts-plugin-volcengine.git",
+      "commit": "f5eaa91b2aaf60e49e03684b111caa56a033f599",
       "sha256": "1CB8FFA71E46B01FA7C606709462495B4B97E34B4B6FDCABC6C55BE54EEDD620"
     },
     {
       "id": "org.vofelo.paddle",
       "version": "1.0.0",
-      "repository": "https://github.com/pot-app/pot-app-recognize-plugin-paddle.git",
-      "commit": "b29d4eed8e1f2be362fe107dbd1356cc8f3d4219",
+      "repository": "https://github.com/vofelo-plugin/pot-app-recognize-plugin-paddle.git",
+      "commit": "4cd7af2d475e849d9ef3d274ae1647bd23026df2",
       "sha256": "68B32BB2FC943125499BCA5B24F8EA583969BEF7240CB4B7C0735C80A4E4BE2D"
     }
   ]

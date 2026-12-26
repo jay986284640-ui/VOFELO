@@ -312,7 +312,7 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 
 ## 随包实现与独立安装
 
-每个插件使用独立 Git 仓库，分支 `refactor/vofelo-native` 下的 `native/` 存放新版实现、清单和打包脚本。根目录的 Pot 入口保持原样。仓库来源、提交和安装包 SHA-256 见[锁定清单](../packaging/plugins.json)。当前分支与提交仅保存在本机，清单中的远程地址标识上游来源。
+五个插件分别维护在 [vofelo-plugin](https://github.com/vofelo-plugin) 组织下。检出对应仓库的 `refactor/vofelo-native` 分支，在 `native/` 下查看实现、清单和打包脚本。Google、DeepSeek 和 Anki 仓保留原有 Pot 入口。火山语音和 PaddleOCR 使用独立新仓，原 Pot 项目见各仓说明。复现标准版时以[锁定清单](../packaging/plugins.json)记录的提交和 SHA-256 为准。
 
 1. 在对应仓库的 `native/` 下执行 `.\package.ps1`。Paddle 支持 `-Offline -Cache <资源目录>`，资源由该仓的 `paddle.json` 锁定，依赖由插件自行管理。输出在该仓的 `native/out/`。
 2. Lite 可以直接导入所需的 `.vofplugin`，核对权限、配置并手动启用。标准版已有相应服务时无需重复安装。
@@ -321,11 +321,11 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 
 | 入口 | 行为及边界 |
 | --- | --- |
-| Google（`pot-google_translate`） | 对原文和语言参数编码，按顺序拼接片段。片段类型错误或结果全空时整次失败。长文本按编码长度分段，优先在空白或标点处切开。超过 16 段时发送前拒绝 |
-| DeepSeek（`pot-app-translate-plugin-deepseek`） | 宿主填入授权头，允许指定模型，留空使用 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/news/news260910/)。自动检测时不指定源语言。支持结构化文本片段，拒绝截断或空白结果 |
-| AnkiConnect（`pot-app-collection-plugin-anki-google`） | 只向本机添加一条笔记。默认 Default、Basic、Front、Back。正反面字段须不同，保留换行并转义 HTML。不会再次请求翻译 |
-| 火山语音（`pot-app-tts-plugin-volcengine`） | 支持自定义音色。auto 根据假名、韩文、阿拉伯文、西里尔文、汉字选择语种，其余按英语，混合文本可手动指定 |
-| PaddleOCR（`pot-app-recognize-plugin-paddle`） | 本地原生进程核对握手、BGRA8 尺寸和行距。分块把 BMP 编码写入专用引擎，最大 3200 万像素。模型和 DLL 由插件自带 |
+| Google（[pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate/tree/refactor/vofelo-native/native)） | 对原文和语言参数编码，按顺序拼接片段。片段类型错误或结果全空时整次失败。长文本按编码长度分段，优先在空白或标点处切开。超过 16 段时发送前拒绝 |
+| DeepSeek（[pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek/tree/refactor/vofelo-native/native)） | 宿主填入授权头，允许指定模型，留空使用 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/news/news260910/)。自动检测时不指定源语言。支持结构化文本片段，拒绝截断或空白结果 |
+| AnkiConnect（[pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/tree/refactor/vofelo-native/native)） | 只向本机添加一条笔记。默认 Default、Basic、Front、Back。正反面字段须不同，保留换行并转义 HTML。不会再次请求翻译 |
+| 火山语音（[pot-app-tts-plugin-volcengine](https://github.com/vofelo-plugin/pot-app-tts-plugin-volcengine/tree/refactor/vofelo-native/native)） | 支持自定义音色。auto 根据假名、韩文、阿拉伯文、西里尔文、汉字选择语种，其余按英语，混合文本可手动指定 |
+| PaddleOCR（[pot-app-recognize-plugin-paddle](https://github.com/vofelo-plugin/pot-app-recognize-plugin-paddle/tree/refactor/vofelo-native/native)） | 本地原生进程核对握手、BGRA8 尺寸和行距。分块把 BMP 编码写入专用引擎，最大 3200 万像素。模型和 DLL 由插件自带 |
 
 独立安装测试通过真实的本地导入与启用流程加载这五个包。四个 JS 插件在 QuickJS 中运行，HTTP 层使用模拟响应。Paddle 使用本地引擎识别合成图。该检查不要求账号，不写入个人单词本。
 

@@ -45,6 +45,11 @@
 
 未提权隔离环境曾出现 BitBlt 拒绝和插件契约 HRESULT 0x80070002，改在交互桌面和正常 Windows 用户配置下运行通过。测试使用合成内容或测试进程窗口，无需密钥。dumpbin /dependents 检查两个 Lite 程序和 Paddle 适配器未发现额外的 VC++ 运行库导入。主程序使用 Windows Media Foundation。导入表不能代替干净机验收。
 
+## 插件仓库推送（2026-12-26）
+
+- F10 五个插件的 `refactor/vofelo-native` 分支已推送到 [vofelo-plugin](https://github.com/vofelo-plugin) 组织下的独立仓库。Google、DeepSeek 和 Anki 沿用原仓。火山语音和 PaddleOCR 新建独立仓，仅包含新版插件、说明、上游出处和许可，未导入原工作流或提交历史。原始 Pot 仓未改动。
+- 已回读五个远端分支的提交。两个新仓分别离线重建，产物与原版 1.0.0 锁定包的 SHA-256 一致。[清单](../packaging/plugins.json)仅调整这两项的仓库位置和源代码提交。未发布 Release、安装包或模型，云端标准版验收仍需可下载的锁定发行包。
+
 ## GitHub Windows 托管验证（2026-12-26）
 
 - M0、M7 首次推送重构分支后，托管的 `windows-2025` 镜像已使用 VS 2026，原 VS 2022 生成器找不到实例。增加生成器选择与 WinHTTP 网络不可达的模拟回归，重跑 [Release 和 Debug 两个任务](https://github.com/jay986284640-ui/VOFELO/actions/runs/51906861731) 均成功。
@@ -162,7 +167,7 @@
 
 ## 独立插件仓与在线验证（2026-12-25）
 
-五个仓库的本地 `refactor/vofelo-native` 分支只新增 `native/` 文件。根目录旧入口及主分支保持原样。提交及产物摘要见[插件锁定清单](../packaging/plugins.json)。目前没有推送或远程发布。主程序不编译适配器，CTest 的服务列表迁移测试使用独立样本。真实插件的接口回归移至标准版打包步骤。四个脚本包随附许可后共 54,256 字节，Paddle 为 138,695,132 字节。
+五个仓库的本地 `refactor/vofelo-native` 分支只新增 `native/` 文件。根目录旧入口及主分支保持原样。提交及产物摘要见[插件锁定清单](../packaging/plugins.json)。当时仅保存在本机，后续推送记录见上方。主程序不编译适配器，CTest 的服务列表迁移测试使用独立样本。真实插件的接口回归移至标准版打包步骤。四个脚本包随附许可后共 54,256 字节，Paddle 为 138,695,132 字节。
 
 - 本机从 native/out 执行 `.\build\win-x64\Release\online_check.exe --live .\plugins`。此[联网测试](../tests/extensions/online.cpp)不加入 CTest，使用临时目录、实际 QuickJS 进程与 WinHTTP 并发调用两个服务。只发送固定文本，不使用个人设置或凭据。首次和拆仓后各通过一次。
 - Google 首次命令行直连 6 秒超时，系统代理返回 200。主程序默认系统代理下自动识别到中文、数字与符号、中译英和 20 行文本首尾检查通过。6000 编码字符的分段边界与超出 16 次调用上限在模拟接口验证，长文本超限前没有发出请求。
