@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>body { margin:0 } canvas { display:block } ::-webkit-scrollbar { display:none }</style>
+<canvas></canvas>
+<script>
+const canvas = document.querySelector("canvas");
+function render() {
+    const scale = devicePixelRatio;
+    canvas.width = Math.round(innerWidth * scale);
+    canvas.height = Math.round(innerHeight * scale) + 360;
+    canvas.style.width = canvas.width / scale + "px";
+    canvas.style.height = canvas.height / scale + "px";
+    const context = canvas.getContext("2d");
+    const image = context.createImageData(canvas.width, canvas.height);
+    let index = 0;
+    for (let y = 0; y < canvas.height; ++y) {
+        for (let x = 0; x < canvas.width; ++x) {
+            const pixel = (x * 5249 + y * 48371) & 0xffffff;
+            image.data[index++] = pixel >> 16;
+            image.data[index++] = (pixel >> 8) & 255;
+            image.data[index++] = pixel & 255;
+            image.data[index++] = 255;
+        }
+    }
+    context.putImageData(image, 0, 0);
+    document.title = "TEST_TOKEN";
+}
+let wheels = 0;
+window.addEventListener("wheel", event => {
+    event.preventDefault();
+    if (event.deltaY <= 0) return;
+    ++wheels;
+    if (wheels === 1) {
+        canvas.style.visibility = "hidden";
+        setTimeout(() => {
+            window.scrollBy(0, 120 / devicePixelRatio);
+            canvas.style.visibility = "visible";
+        }, 950);
+    } else {
+        window.scrollBy(0, 120 / devicePixelRatio);
+    }
+}, { passive: false });
+window.addEventListener("resize", render);
+render();
+</script>

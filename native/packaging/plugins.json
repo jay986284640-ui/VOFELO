@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    {
+      "id": "org.vofelo.google",
+      "version": "1.0.0",
+      "repository": "https://github.com/vofelo-plugin/pot-google_translate.git",
+      "commit": "5d5aeeabd61a025bbefd111643c363355477c48f",
+      "sha256": "543BD98DE776637148E06958D38B3877B33E1B29BB34E3F6DC5F1D4B128E61C5"
+    },
+    {
+      "id": "org.vofelo.deepseek",
+      "version": "1.0.0",
+      "repository": "https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek.git",
+      "commit": "b6c17e29d4e50115fd9abb69e8436ced55f8009c",
+      "sha256": "00B1D74E81E858E17E0F1A8BC69D31FFF462D995CDB66D42E5AE7D6049AE91A5"
+    },
+    {
+      "id": "org.vofelo.anki",
+      "version": "1.0.0",
+      "repository": "https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google.git",
+      "commit": "5cb0f6fc2f90ceca02bc8fa49251f70e1eca2bca",
+      "sha256": "C3F95BC3D3B0823CD64D31EC5B0114323F519E36D656CA14C8D519319014580F"
+    },
+    {
+      "id": "org.vofelo.volcengine",
+      "version": "1.0.0",
+      "repository": "https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine.git",
+      "commit": "5364bcfcab31795faf8d3360200e8950923c6cee",
+      "sha256": "1CB8FFA71E46B01FA7C606709462495B4B97E34B4B6FDCABC6C55BE54EEDD620"
+    },
+    {
+      "id": "org.vofelo.paddle",
+      "version": "1.0.0",
+      "repository": "https://github.com/pot-app/pot-app-recognize-plugin-paddle.git",
+      "commit": "b29d4eed8e1f2be362fe107dbd1356cc8f3d4219",
+      "sha256": "68B32BB2FC943125499BCA5B24F8EA583969BEF7240CB4B7C0735C80A4E4BE2D"
+    }
+  ]
+}

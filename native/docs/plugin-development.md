@@ -1,12 +1,12 @@
 # VOFELO 插件开发指南
 
-关联 [软件架构文档](architecture.md) 和 [功能需求文档](requirements.md)。本文定义 v1 协议草案，下面的示例用于协议测试，当前原版尚不能加载新格式。旧版 [Pot 开发指南](../../docs/plugin-development.md) 仅作功能对照。新格式不承诺执行 `.potext`。
+关联 [软件架构文档](architecture.md) 和 [功能需求文档](requirements.md)。本文记录原生预览版 v1 接口和后续计划。原版无法加载新格式。旧版 [Pot 开发指南](../../docs/plugin-development.md) 仅作功能对照。新格式不承诺执行 `.potext`。
 
 ## 先选择插件类型和技术栈
 
-VOFELO 不提供官方插件脚手架。你可以从空目录开始，用文本编辑器编写 HTTP 或 JavaScript 插件，用普通 ZIP 工具打包后将扩展名改为 `.vofplugin`。通过宿主校验、完成授权和配置后即可启用。JSON Schema、TypeScript 类型声明和示例可按需参考，无需随包分发。
+VOFELO 不提供官方插件脚手架。你可以从空目录开始，用文本编辑器编写 HTTP 或 JavaScript 插件，用普通 ZIP 工具打包后将扩展名改为 `.vofplugin`。通过宿主校验、完成授权和配置后即可启用。参考 [标准版插件仓库与版本](../packaging/plugins.json) 和 [宿主契约测试](../tests/extensions/contract.cpp)。
 
-第一次开发翻译接口，可以直接跳到[用两个文件开发 HTTP 翻译插件](#用两个文件开发-http-翻译插件)。本指南的离线检查和打包步骤可以在 Windows PowerShell 中执行。导入、授权和真实请求需要后续的原生宿主。
+第一次开发翻译接口，可以直接跳到[用两个文件开发 HTTP 翻译插件](#用两个文件开发-http-翻译插件)。本指南的离线检查和打包步骤可以在 Windows PowerShell 中执行。导入与授权可在原生预览版的外接服务页进行。
 
 每个插件用 `kind` 声明一个业务能力，用 `runtime` 选择一种执行方式。翻译、文字识别、语音合成、单词本分别对应 `translate`、`recognize`、`tts`、`collection`。输入输出见[请求与结果](#请求与结果)。
 
@@ -17,6 +17,14 @@ VOFELO 不提供官方插件脚手架。你可以从空目录开始，用文本�
 | `native` | Rust、C++、Go 等能交付 Windows x64 可执行程序的语言 | 启动和回收进程、管道通信、资源传递 | `plugin.json`、`bin/win-x64/worker.exe` 和私有依赖 | 本地 OCR、模型推理、第三方原生 SDK |
 
 首版 HTTP 模板只处理 JSON 请求和响应。需要二进制图片、音频或复杂签名时，先确认脚本 API 是否支持，否则选原生进程。运行时不提供 Node.js、浏览器 DOM、TypeScript 编译器、Python、JVM 或 .NET。使用这些技术时须在开发端完成转换，或通过原生入口自行交付运行所需的环境。安装插件不应要求用户安装编译器。
+
+## 当前可用范围
+
+- HTTP 模板只支持 POST，JSON 对象作为请求和响应。JS 的 ctx.http.json 支持 POST 和无正文 GET。GET 的数组响应封装成 `{data: 数组}`。每次 JS 调用最多 16 次宿主请求。远端来源必须为 HTTPS，回环 HTTP 仅允许 localhost 和 127.0.0.1。自动重定向关闭。本机请求直连，其他请求支持系统代理、直连和手动 HTTP 代理。
+- 文本、语音和收藏均可使用脚本。识别要求 native。主程序不提供 JS 读取图片或通用原生密钥解密接口。每个 JS 任务独立启动，堆限制 64 MiB，运行上限 30 秒。异步取消通过结束工作进程实现。工作进程等待网络期间还受网络读写超时影响。
+- 包体至多 256 MiB，最多 2048 个 ZIP 项，单文件至多 256 MiB，展开总量至多 512 MiB。使用可打印 ASCII 路径且长度不超过 220，避免保留名和反斜杠。版本使用三段纯数字。清单、脚本、HTTP 模板和单条控制消息各有 1 MiB 上限。最多保存 256 个服务实例。仅原生插件可声明非空的 `dependencies.shared`。当前预览包未分发可选公共组件，缺少匹配版本时导入会中止。私有文件必须存在。
+- 新导入的版本默认禁用，需要先设置并手动启用。旧版本单独保留，不向未签名的新包转交凭据。选中当前启用的实例，点击“切换版本”即可选择已配置的其他版本。同一操作可以回退。删除最后一个本地实例时会检查在途请求，再清理对应版本的包文件，随包文件保持不动。符合条件的本地包可保留配置，详见[版本切换和卸载](#版本切换和卸载)。旧版 `.potext` 需改写为上述三种入口之一，标准版可另行导入旧服务顺序与开关。
+- 受保护的凭据用当前 Windows 用户的 DPAPI 加密。代理账号仅用于代理，插件 secret 仅经请求头引用传递。不要向不可信来源授权。当前错误提示按服务显示，离线共享组件、版本切换和待办计划见文末。
 
 ## 插件包格式
 
@@ -64,6 +72,10 @@ org.example.translate-1.0.0.vofplugin
 | `dependencies.private` | 否 | 默认空数组。列出随包私有文件相对路径，例如 `["bin/win-x64/engine.dll","models/model.onnx"]` |
 
 同一插件可创建多个实例，名称、顺序、开关、语言、模型和凭据分别保存。服务设置由宿主生成，用户填写 `secret` 后界面只显示是否已配置。
+
+主程序按 `settings` 的声明顺序同页展示各字段。用简短的 `label` 描述用途，较长的内容自动换行并可滚动。枚举的 `options` 是由 `label` 和 `value` 字符串组成的对象数组，界面显示前者，配置保存后者。`boolean` 和 `number` 保存为 JSON 布尔值和数字。未选择的可选项可能不存在，插件应处理缺省情况。
+
+保存时会检查必填项和数值格式，出错后保留输入并定位到对应字段。已有密钥的输入框始终以空白打开，留空保存会保留原值。取消会放弃本次所有更改。
 
 ## 用两个文件开发 HTTP 翻译插件
 
@@ -185,8 +197,8 @@ export async function translate(ctx, input) {
 | --- | --- | --- |
 | `ctx.http.json` | 经宿主代理请求 JSON，使用密钥引用 | 受授权来源、超时和取消约束。不保证提供全局 fetch |
 | `ctx.config` | 读取当前实例的非敏感配置 | 不读取密钥明文、其他实例设置或主程序配置文件 |
-| `ctx.storage` | 存放实例私有状态 | 无任意文件访问，不承担跨实例通信 |
-| `ctx.log`、`ctx.signal` | 记录诊断和观察取消 | 不记录令牌、截图、原文或完整响应。取消后终止后续请求 |
+| `ctx.storage` | 当前调用的临时 Map | 返回后丢弃，无持久化、文件访问或跨实例通信 |
+| `ctx.log`、`ctx.signal` | 预留接口 | 当前 log 不输出内容，signal.aborted 不会动态更新。取消由宿主负责 |
 
 TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 ES 模块，保留命名导出。检查产物中没有 `require`、`process`、`node:fs`、`window` 或未解析的外部导入。只需一个纯 JS 文件时可直接编写。尚未定义的 SDK 方法和签名算法不能假定存在。
 
@@ -212,10 +224,14 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 | --- | --- | --- |
 | `translate` | text、from、to | text，可附读音和结构化释义 |
 | `recognize` | image、language、model | text，可附文字框及置信度 |
-| `tts` | text、language、voice | audio 资源引用及 MIME 类型 |
-| `collection` | source、target、语言对及可选释义 | saved、可选条目 ID 或重复提示 |
+| `tts` | text、language，音色由实例配置提供 | audio 为 Base64 编码的 WAV 或 MP3，解码限 60 秒 |
+| `collection` | source、target、from、to | 必填布尔值 saved，可附布尔值 duplicate |
 
-源语言允许 `auto`。语言标识经适配层映射，缺能力时明确告知。图片和音频使用限时资源引用，作用域限于实例和当前请求。原生进程使用只读映射传图，指定宽高、步幅和像素格式，校验范围后访问。完成、取消或崩溃后回收句柄。避免将截图编码进控制消息和日志。
+单词本插件在成功新增词条时返回 `{"saved":true}`。如果服务明确确认词条已经存在且未新增，返回 `{"saved":false,"duplicate":true}`。只有一个字段可以为真。HTTP 模板需要为每个已声明的结果字段提供有效路径。如果服务始终返回两个布尔字段，可使用 `"result":{"saved":"$.saved","duplicate":"$.duplicate"}`。
+
+只有 `{"saved":false}`、两个标记都为假、两个都为真、字段类型错误、缺失 saved、超时或进程异常时，主程序均按未确认处理。请勿把超时和未知错误映射为重复。主程序提示核对后手动重试。原有只返回 saved 的插件可继续使用，随包 Anki 适配器仅在 result 为 null 且 error 与 [AnkiConnect 的重复提示](https://github.com/FooSoft/anki-connect/blob/master/plugin/__init__.py)完全一致时报告重复。新增成功要求 error 为 null 并返回正整数笔记 ID。OCR 直接收藏时 source 为识别文本，target 为空字符串。
+
+源语言允许 `auto`。语言标识经适配层映射，缺能力时明确告知。图片映射仅在当前请求有效。语音数据计入消息体积上限。原生进程使用只读映射传图，指定宽高、步幅和像素格式，校验范围后访问。完成、取消或崩溃后回收句柄。避免将截图编码进控制消息和日志。
 
 原生协议用父进程创建的专属管道，标准输入输出每行一条 UTF-8 JSON-RPC 2.0 消息。日志仅进标准错误。首条 `initialize` 交换 API 版本、插件 ID、架构和能力，校验后发送业务调用。请求 ID 在进程生命周期内唯一。
 
@@ -227,9 +243,19 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 {"jsonrpc":"2.0","id":13,"result":{"text":"你好"}}
 ```
 
+初始化和图片参数示例如下。实际业务请求的 params 还包含 config 非敏感配置。handle 是目标进程中只读映射的十进制句柄字符串。每行像素从左到右，首行位于顶部。宽高以像素为单位，stride 以字节为单位，图像上限为 32,000,000 像素。
+
 ```json
-{"jsonrpc":"2.0","method":"cancel","params":{"id":13}}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"apiVersion":1,"id":"org.example.ocr","arch":"win-x64"}}
+{"jsonrpc":"2.0","id":1,"result":{"apiVersion":1,"id":"org.example.ocr","arch":"win-x64","capabilities":["recognize"]}}
+{"jsonrpc":"2.0","id":2,"method":"recognize","params":{"config":{},"language":"en","model":"","image":{"handle":"84","width":640,"height":130,"stride":2560,"format":"BGRA8"}}}
 ```
+
+当前每次调用仅发送初始化和一次业务请求。初始化限 5 秒，业务调用限 30 秒。取消直接回收进程树。参考 Paddle 插件仓的 `native/worker.cpp`，其专用引擎接收内存中生成的 BMP，使用 [PaddleOCR-json 标准输入接口](https://github.com/hiroi-sora/PaddleOCR-json/blob/main/docs/详细使用指南.md)。插件接受 auto、zh-CN、zh-TW、en、ja、ko、fr、de、ru。auto 使用中文模型，可在模型框中输入语言代码覆盖。
+
+### 后续协议计划
+
+以下行为尚未提供，不要作为当前插件的运行前提。
 
 - 初始限制建议为握手 5 秒、普通请求 30 秒、单条控制消息 1 MiB。模型冷启动另设有上限的预算。任务终态只有一次，超时先取消，宽限期后终止无响应进程。迟到和未知 ID 不得更新界面。
 - 原生错误使用 JSON-RPC 整数错误码和 `error.data.kind`。统一分类为 `invalid_input`、`permission_denied`、`dependency_missing`、`timeout`、`cancelled`、`invalid_result`、`worker_failed`、`service_error`。返回可本地化提示，隐藏密钥和请求正文。收藏、计费请求和其他有副作用的操作不自动重试。
@@ -248,7 +274,74 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 
 例如，两个 OCR 插件都兼容同一个公共推理接口时可共用引擎，各自维护模型和前后处理。某插件依赖指定版本的 Paddle Inference 和 OpenCV 时，用自己的工作进程和私有目录。宿主不扫描 DLL 猜测依赖，不覆盖私有版本，不修改系统 PATH，不把插件目录加入主进程 DLL 搜索路径。
 
-## 安装、更新与卸载
+### 离线共享组件契约
+
+只有宿主发行方能提供组件目录。原生插件可在清单中声明需要的版本，例如以下片段。
+
+```json
+{
+  "dependencies": {
+    "shared": { "org.example.engine": "^1.2.0" },
+    "private": ["models/local.bin"]
+  }
+}
+```
+
+`org.example.engine` 仅用于说明格式。当前 Lite 和标准版都未提供它，标准版 Paddle 仍独立携带专用引擎。共享依赖最多 32 项，组件 ID 与插件 ID 使用同一套命名规则。仅接受三段数字的精确版本和 `^` 范围，每段最多九位且不允许多余的前导零。`^1.2.0` 匹配从 1.2.0 到 2.0.0 之前的版本，`^0.2.1` 上限为 0.3.0，`^0.0.3` 只匹配 0.0.3。首次安装优先复用已装的最高兼容版本，否则选目录中的最高兼容版本。
+
+发行方可将 `runtime-catalog.json` 放在 VOFELO.exe 旁。缺省视为空目录。下例来自合成测试，示例文件内容为 ASCII 字符串 `abc`，没有换行。
+
+```json
+{
+  "schemaVersion": 1,
+  "components": [{
+    "id": "org.test.engine",
+    "version": "1.2.0",
+    "arch": "win-x64",
+    "files": {
+      "asset.dat": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  }]
+}
+```
+
+- 离线源目录为 `runtime-packages/<id>/<version>/win-x64/`，与目录清单同级。首版只支持平铺的普通文件。每个文件都必须在清单中列出小写十六进制 SHA-256。宿主拒绝额外文件、目录链接和散列不符的内容。插件包不能自行指定共享组件来源，宿主不会下载缺少的组件。
+- 用户确认安装后，宿主暂存、复核并发布到用户目录下的 `runtimes/<id>/<version>/win-x64/`。安装确认列出各组件版本和需要新增的字节数。在 `services.json` 的实例中锁定精确版本、架构和文件散列。再次加载时若目录不再提供锁定版本，受影响实例将标为不可用。
+- 调用前复核共享文件。原生工作进程从 `initialize.params.shared` 读取以组件 ID 为键的对象，每项含 `version` 和绝对目录 `path`。没有共享依赖时不发送该字段。插件应在握手后按绝对路径加载可选库。启动进程前就必须存在的 DLL 仍由插件解决。
+- 目录本身随宿主交付，当前没有独立签名校验。请只使用可信的宿主发行包。散列用于核对文件内容，无法证明发行者身份。
+
+## 随包实现与独立安装
+
+每个插件使用独立 Git 仓库，分支 `refactor/vofelo-native` 下的 `native/` 存放新版实现、清单和打包脚本。根目录的 Pot 入口保持原样。仓库来源、提交和安装包 SHA-256 见[锁定清单](../packaging/plugins.json)。当前分支与提交仅保存在本机，清单中的远程地址标识上游来源。
+
+1. 在对应仓库的 `native/` 下执行 `.\package.ps1`。Paddle 支持 `-Offline -Cache <资源目录>`，资源由该仓的 `paddle.json` 锁定，依赖由插件自行管理。输出在该仓的 `native/out/`。
+2. Lite 可以直接导入所需的 `.vofplugin`，核对权限、配置并手动启用。标准版已有相应服务时无需重复安装。
+3. 制作标准版时，将五个审核过的包放入应用的 `native/out/plugins/`，在应用的 `native/` 下执行 `.\scripts\package.ps1 -Offline`。也可通过 `-PluginDirectory` 指向其他制品目录。包与锁定清单不一致时打包失败。更新时需复核源码提交和新包摘要。主程序不复制或编译仓库源码。
+4. 上述脚本只用于各仓发布。开发第三方插件时仍可按前面的示例手工打包。
+
+| 入口 | 行为及边界 |
+| --- | --- |
+| Google（`pot-google_translate`） | 对原文和语言参数编码，按顺序拼接片段。片段类型错误或结果全空时整次失败。长文本按编码长度分段，优先在空白或标点处切开。超过 16 段时发送前拒绝 |
+| DeepSeek（`pot-app-translate-plugin-deepseek`） | 宿主填入授权头，允许指定模型，留空使用 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/news/news260910/)。自动检测时不指定源语言。支持结构化文本片段，拒绝截断或空白结果 |
+| AnkiConnect（`pot-app-collection-plugin-anki-google`） | 只向本机添加一条笔记。默认 Default、Basic、Front、Back。正反面字段须不同，保留换行并转义 HTML。不会再次请求翻译 |
+| 火山语音（`pot-app-tts-plugin-volcengine`） | 支持自定义音色。auto 根据假名、韩文、阿拉伯文、西里尔文、汉字选择语种，其余按英语，混合文本可手动指定 |
+| PaddleOCR（`pot-app-recognize-plugin-paddle`） | 本地原生进程核对握手、BGRA8 尺寸和行距。分块把 BMP 编码写入专用引擎，最大 3200 万像素。模型和 DLL 由插件自带 |
+
+独立安装测试通过真实的本地导入与启用流程加载这五个包。四个 JS 插件在 QuickJS 中运行，HTTP 层使用模拟响应。Paddle 使用本地引擎识别合成图。该检查不要求账号，不写入个人单词本。
+
+## 版本切换和卸载
+
+新导入的本地包在服务记录中保存 `plugin.json` 的 SHA-256。直接修改已安装的清单，包括修改网络来源，会让该服务在下次加载时不可用。开发时请递增版本号并重新打包导入。旧记录没有摘要时沿用原来的校验逻辑。此检查只覆盖清单，不能替代完整插件包的签名验证。
+
+1. 导入同一 ID 的其他版本，检查该版本的权限并单独填写配置，保持其禁用。选中已启用的同类服务，使用“切换版本”。只有一个候选时直接确认，多个候选时先选择目标。
+2. 宿主检查必填设置，重新检查清单和共享文件。HTTP 检查模板结构，JS 在独立进程检查导出函数，原生插件执行初始化握手。检查期间宿主不传递业务输入和凭据，也不代理 HTTP 请求。原生进程仍有当前用户的系统权限。通过后一次保存实例顺序和启停状态，原版本保留为禁用实例。检查或保存失败时继续使用原版本。切换后遇到接口错误时，可按同样操作手动切回，不自动重发请求。
+3. 删除最后一个可用的本地实例时，若安装时已记录原始 ZIP 摘要，可选择是否保留设置和凭据。默认取消。其他实例仍在使用同一份包、随包实例、缺少包摘要或包已损坏时只提供删除该实例及配置的确认。在途请求结束前不能删除最后一个本地实例。
+4. 保留后可在列表中看到“已卸载，配置已保留”。此时不能编辑、启用或复制，也不占用共享组件。可以再次删除来清除配置。重新导入原始 `.vofplugin` 并确认安装后，恢复原有名称、配置和顺序，仍需手动启用。即使清单完全相同，压缩包任意字节变化都会生成空配置的新实例。
+5. 禁用实例和保留的回退版本均占用组件引用。使用“清理未使用的共享组件”检查可回收空间并确认。宿主重新核对引用，仅清理目录中已知且文件校验通过的无引用组件。有损坏实例时暂缓清理。
+
+## 后续安装和更新计划
+
+以下目标包括尚未交付的签名校验、联网分发及插件私有下载的清理选项。当前可用的离线流程见上文。
 
 以新版用户目录为根。`plugins/<id>/<version>/` 保存安装内容，`data/<id>/<instance>/` 保存私有可写数据，`runtimes/<component>/<version>/<arch>/` 只由主程序写入。包文件与可写资源分开，私有下载使用插件自己的数据子目录。
 

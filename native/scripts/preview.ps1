@@ -3,9 +3,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 & "$PSScriptRoot/check.ps1" -Configuration Release
 $bin = Join-Path $root 'out/build/win-x64/Release'
-$files = @("$bin/VOFELO.exe", "$root/assets/settings.defaults.json", "$root/assets/NOTICE.txt")
+$files = @("$bin/VOFELO.exe", "$bin/vofelo-js.exe", "$root/assets/settings.defaults.json", "$root/assets/NOTICE.txt")
 $destination = Join-Path $root 'out/VOFELO-native-preview-win-x64.zip'
-Compress-Archive -LiteralPath $files -DestinationPath $destination -Force
-$package = Get-Item -LiteralPath $destination
-if ($package.Length -ge 10000000) { throw 'Preview exceeds the Lite size budget.' }
-$package | Select-Object FullName, Length
+$pending = Join-Path $root ('out/lite-' + [guid]::NewGuid() + '.zip')
+Compress-Archive -LiteralPath $files -DestinationPath $pending
+& "$PSScriptRoot/check-package.ps1" -Archive $pending -Edition Lite -VerifyBuild
+Move-Item -LiteralPath $pending -Destination $destination -Force
+Get-Item -LiteralPath $destination | Select-Object FullName, Length

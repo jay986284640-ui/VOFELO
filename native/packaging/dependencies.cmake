@@ -1,0 +1,27 @@
+include(FetchContent)
+function(vofelo_source name repository version digest)
+    set(archive "${CMAKE_CURRENT_SOURCE_DIR}/out/${name}-${version}.zip")
+    if(NOT EXISTS "${archive}")
+        set(archive "https://codeload.github.com/${repository}/zip/refs/tags/${version}")
+        if(name STREQUAL "quickjs")
+            set(archive "https://codeload.github.com/${repository}/zip/refs/tags/v${version}")
+        endif()
+    endif()
+    FetchContent_Declare(${name} URL "${archive}" URL_HASH "SHA256=${digest}"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE SOURCE_SUBDIR vofelo-unused)
+    FetchContent_MakeAvailable(${name})
+    set(${name}_SOURCE_DIR "${${name}_SOURCE_DIR}" PARENT_SCOPE)
+endfunction()
+
+vofelo_source(quickjs quickjs-ng/quickjs 0.11.0 424E50A6513B0EA9FE72ECBBA3CB31E524F78D3A4CE7F8ED894AEC4A446CA3B4)
+vofelo_source(miniz richgel999/miniz 3.0.2 1B4FAC7144A64D8D26C4642C25BD5B237599071EAF7C12FC6EAFF294AF31E931)
+add_library(qjs STATIC ${quickjs_SOURCE_DIR}/quickjs.c ${quickjs_SOURCE_DIR}/dtoa.c
+    ${quickjs_SOURCE_DIR}/libunicode.c ${quickjs_SOURCE_DIR}/libregexp.c ${quickjs_SOURCE_DIR}/cutils.c)
+target_include_directories(qjs SYSTEM PUBLIC "${quickjs_SOURCE_DIR}")
+target_compile_definitions(qjs PRIVATE _GNU_SOURCE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601 _CRT_SECURE_NO_WARNINGS)
+target_compile_features(qjs PRIVATE c_std_11)
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/private/miniz_export.h" CONTENT "#pragma once\n#define MINIZ_EXPORT\n")
+add_library(miniz STATIC ${miniz_SOURCE_DIR}/miniz.c ${miniz_SOURCE_DIR}/miniz_zip.c
+    ${miniz_SOURCE_DIR}/miniz_tdef.c ${miniz_SOURCE_DIR}/miniz_tinfl.c)
+target_include_directories(miniz SYSTEM PUBLIC "${miniz_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/private")
+target_compile_definitions(miniz PRIVATE _CRT_SECURE_NO_WARNINGS)

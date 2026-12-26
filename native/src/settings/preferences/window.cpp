@@ -1,7 +1,9 @@
+#include <vofelo/controls/appearance.hpp>
 #include <vofelo/settings/window.hpp>
 #include "dialog_ids.h"
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <winrt/Windows.Data.Json.h>
 #include <uxtheme.h>
 #include <algorithm>
 #include <utility>
@@ -13,8 +15,7 @@ constexpr const wchar_t* kLanguages[] = {L"简体中文", L"繁體中文", L"Eng
                                          L"Français", L"Español",  L"العربية", L"Русский"};
 constexpr const wchar_t* kModes[] = {L"System", L"Light", L"Dark"};
 constexpr int kSeconds[] = {3, 5, 10};
-constexpr const wchar_t* kLabels[] = {L"区域截图", L"选中文字翻译", L"截图 OCR", L"延时截图"};
-constexpr auto kPending = L"翻译和 OCR 暂未接入，保留键位但不占用。";
+constexpr const wchar_t* kLabels[] = {L"截图快捷键", L"选中文字翻译", L"截图 OCR 快捷键", L"延时截图"};
 std::wstring Substitute(std::wstring text, const std::wstring& value)
 {
     auto token = text.find(L"{0}");
@@ -28,8 +29,11 @@ Window::~Window()
 {
     if (window_)
         DestroyWindow(window_);
-    if (heading_)
-        DeleteObject(heading_);
+    for (auto font : {heading_, section_, symbols_, bold_, body_})
+        if (font)
+            DeleteObject(font);
+    if (surface_)
+        DeleteObject(surface_);
     if (canvas_)
         DeleteObject(canvas_);
     if (control_)
@@ -50,24 +54,52 @@ void Window::Open(const Preferences& current, const shortcuts::Issues& issues, b
             throw std::runtime_error("Dialog unavailable");
     }
     ShowWindow(window_, SW_RESTORE);
+    UpdateTips();
     SetForegroundWindow(window_);
 }
-void Window::Page(bool general)
+void Window::UpdateTips()
 {
-    general_ = general;
-    for (int id = IDC_FLAG; id <= IDC_STARTUP; ++id)
+    if (!tip_)
+        return;
+    bool enabled = page_ == IDC_KEYS && IsWindowVisible(window_) && !IsIconic(window_);
+    if (!enabled)
+        SendMessage(tip_, TTM_POP, 0, 0);
+    SendMessage(tip_, TTM_ACTIVATE, enabled, 0);
+}
+void Window::ShowProxyMode()
+{
+    auto doc = winrt::Windows::Data::Json::JsonObject::Parse(draft_.retained);
+    auto mode = doc.GetNamedString(L"ProxyMode", L"System");
+    auto key = mode == L"System"   ? L"系统代理"
+               : mode == L"Direct" ? L"不使用代理"
+               : mode == L"Custom" ? L"手动代理（HTTP）"
+                                   : L"服务配置无效";
+    SetDlgItemText(window_, IDC_PROXY_MODE, text_(key));
+}
+void Window::Page(int id)
+{
+    page_ = id;
+    UpdateTips();
+    for (int item = IDC_FLAG; item <= IDC_CREDITS; ++item)
     {
-        HWND item = GetDlgItem(window_, id);
-        if (item)
-            ShowWindow(item, (id >= IDC_THEME_LABEL) == general ? SW_SHOWNA : SW_HIDE);
+        auto child = GetDlgItem(window_, item);
+        if (!child)
+            continue;
+        int page = item >= IDC_PRODUCT ? IDC_ABOUT : item >= IDC_PROXY_GROUP ? IDC_GENERAL : IDC_KEYS;
+        bool show = page == id && item != IDC_DELAY_LABEL && !(item >= IDC_ERROR && item < IDC_ERROR + 4);
+        ShowWindow(child, show ? SW_SHOWNA : SW_HIDE);
     }
-    SetDlgItemText(window_, IDC_HEADING, text_(general ? L"常规设置" : L"快捷键设置"));
-    if (!general)
+    SetDlgItemText(window_, IDC_HEADING,
+                   text_(id == IDC_ABOUT     ? L"关于应用"
+                         : id == IDC_GENERAL ? L"常规设置"
+                                             : L"快捷键"));
+    if (id == IDC_KEYS)
         ShowIssues();
-    InvalidateRect(window_, nullptr, TRUE);
+    Layout();
 }
 void Window::ShowIssues()
 {
+    SendMessage(tip_, TTM_POP, 0, 0);
     for (int i = 0; i < 4; i++)
     {
         HWND button = GetDlgItem(window_, IDC_ERROR + i);
@@ -75,34 +107,36 @@ void Window::ShowIssues()
         bool warning = issue == shortcuts::Issue::Invalid || issue == shortcuts::Issue::Conflict;
         ShowWindow(button,
                    warning && IsDlgButtonChecked(window_, IDC_FLAG + i) == BST_CHECKED ? SW_SHOWNA : SW_HIDE);
-        warnings_[i] =
-            issue == shortcuts::Issue::Conflict
-                ? Substitute(text_(L"快捷键 {0} 注册失败，请修改设置以避免冲突。"), draft_.bindings[i].name)
-                : text_(L"无效快捷键按键。");
         TOOLINFO tool{sizeof(TOOLINFO)};
         tool.hwnd = window_;
         tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
         tool.uId = reinterpret_cast<UINT_PTR>(button);
-        tool.lpszText = warnings_[i].data();
         SendMessage(tip_, TTM_DELTOOL, 0, reinterpret_cast<LPARAM>(&tool));
+        if (!warning)
+            continue;
+        warnings_[i] =
+            issue == shortcuts::Issue::Conflict
+                ? Substitute(text_(L"快捷键 {0} 注册失败，请修改设置以避免冲突。"), draft_.bindings[i].name)
+                : text_(L"无效快捷键按键。");
+        tool.lpszText = warnings_[i].data();
         SendMessage(tip_, TTM_ADDTOOL, 0, reinterpret_cast<LPARAM>(&tool));
     }
 }
 void Window::ApplyTheme()
 {
-    HIGHCONTRAST contrast{sizeof(HIGHCONTRAST)};
-    SystemParametersInfo(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0);
-    bool high = (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
-    DWORD light = 1, size = sizeof(light);
-    RegGetValue(HKEY_CURRENT_USER, LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
-                L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
-    BOOL dark = !high && (draft_.theme == L"Dark" || (draft_.theme == L"System" && !light));
-    dark_ = dark != FALSE;
-    highContrast_ = high;
+    auto theme = controls::ResolveTheme(draft_.theme);
+    bool high = highContrast_ = theme.highContrast;
+    BOOL dark = dark_ = theme.dark;
     DwmSetWindowAttribute(window_, 20, &dark, sizeof(dark));
-    background_ = high ? GetSysColor(COLOR_WINDOW) : (dark ? RGB(28, 28, 30) : RGB(243, 244, 246));
-    field_ = high ? GetSysColor(COLOR_WINDOW) : (dark ? RGB(50, 50, 54) : RGB(250, 250, 250));
-    ink_ = high ? GetSysColor(COLOR_WINDOWTEXT) : (dark ? RGB(244, 244, 245) : RGB(24, 24, 27));
+    background_ = theme.background;
+    field_ = theme.field;
+    ink_ = theme.ink;
+    card_ = high ? background_ : dark ? RGB(39, 39, 42) : RGB(255, 255, 255);
+    border_ = high ? ink_ : dark ? RGB(70, 70, 75) : RGB(223, 225, 230);
+    muted_ = high ? ink_ : dark ? RGB(177, 177, 186) : RGB(96, 96, 104);
+    if (surface_)
+        DeleteObject(surface_);
+    surface_ = CreateSolidBrush(card_);
     if (canvas_)
         DeleteObject(canvas_);
     if (control_)
@@ -115,97 +149,35 @@ void Window::ApplyTheme()
     }
     RedrawWindow(window_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
-void Window::RefreshLayout()
-{
-    auto dpi = static_cast<int>(GetDpiForWindow(window_));
-    HFONT title =
-        CreateFont(-MulDiv(20, dpi, 96), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                   OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    SendDlgItemMessage(window_, IDC_HEADING, WM_SETFONT, reinterpret_cast<WPARAM>(title), TRUE);
-    if (heading_)
-        DeleteObject(heading_);
-    heading_ = title;
-    for (int id = IDC_KEY; id < IDC_KEY + 4; ++id)
-    {
-        auto edit = GetDlgItem(window_, id);
-        RECT area{};
-        GetClientRect(edit, &area);
-        area.left += MulDiv(9, dpi, 96);
-        area.top = std::max(0L, (area.bottom - MulDiv(18, dpi, 96)) / 2);
-        SendMessage(edit, EM_SETRECT, 0, reinterpret_cast<LPARAM>(&area));
-        SetWindowLongPtr(edit, GWL_EXSTYLE, GetWindowLongPtr(edit, GWL_EXSTYLE) & ~WS_EX_RTLREADING);
-    }
-}
-bool Window::DrawButton(const NMCUSTOMDRAW& draw)
-{
-    if (highContrast_ || draw.dwDrawStage != CDDS_PREPAINT)
-        return false;
-    auto id = draw.hdr.idFrom;
-    bool nav = id == IDC_KEYS || id == IDC_GENERAL;
-    bool primary = id == IDOK;
-    bool warn = id >= IDC_ERROR && id < IDC_ERROR + 4;
-    if (!nav && !primary && !warn && id != IDC_RESET && id != IDC_DISABLE)
-        return false;
-    bool active = nav && general_ == (id == IDC_GENERAL);
-    bool hover = (draw.uItemState & (CDIS_HOT | CDIS_SELECTED)) != 0;
-    COLORREF accent = dark_ ? RGB(67, 200, 223) : RGB(0, 117, 136);
-    COLORREF fill = nav ? background_ : field_;
-    COLORREF ink = ink_;
-    if (hover)
-        fill = dark_ ? RGB(65, 65, 71) : RGB(233, 237, 242);
-    if (active)
-    {
-        fill = dark_ ? RGB(25, 62, 70) : RGB(221, 244, 247);
-        ink = accent;
-    }
-    if (primary)
-    {
-        ink = dark_ ? RGB(16, 34, 38) : RGB(255, 255, 255);
-        fill = hover ? (dark_ ? RGB(98, 217, 236) : RGB(0, 104, 120)) : accent;
-    }
-    if (warn)
-        ink = dark_ ? RGB(255, 210, 74) : RGB(146, 85, 0);
-    auto dc = draw.hdc;
-    int saved = SaveDC(dc);
-    auto area = draw.rc;
-    FillRect(dc, &area, canvas_);
-    SelectObject(dc, GetStockObject(DC_BRUSH));
-    SelectObject(dc, GetStockObject(DC_PEN));
-    SetDCBrushColor(dc, fill);
-    SetDCPenColor(dc, nav || primary ? fill : (dark_ ? RGB(70, 70, 75) : RGB(223, 225, 230)));
-    int radius = MulDiv(12, static_cast<int>(GetDpiForWindow(window_)), 96);
-    RoundRect(dc, area.left, area.top, area.right, area.bottom, radius, radius);
-    SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, ink);
-    wchar_t caption[128]{};
-    GetWindowText(draw.hdr.hwndFrom, caption, 128);
-    DrawText(dc, caption, -1, &area, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-    if (draw.uItemState & CDIS_FOCUS)
-    {
-        InflateRect(&area, -4, -4);
-        DrawFocusRect(dc, &area);
-    }
-    RestoreDC(dc, saved);
-    return true;
-}
 void Window::Initialize()
 {
     if (text_.Rtl())
         SetWindowLongPtr(window_, GWL_EXSTYLE, GetWindowLongPtr(window_, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
-    SetWindowText(window_, (std::wstring(text_(L"VOFELO 设置中心")) + L" · Native").c_str());
+    SetWindowText(window_, text_(L"VOFELO 设置中心"));
     SendMessage(window_, WM_SETICON, ICON_BIG,
                 reinterpret_cast<LPARAM>(LoadIcon(GetModuleHandle(nullptr), MAKEINTRESOURCE(101))));
     auto label = [&](int id, const wchar_t* key) { SetDlgItemText(window_, id, text_(key)); };
     label(IDC_KEYS, L"快捷键");
+    label(IDC_ABOUT, L"关于应用");
+    label(IDC_APPEARANCE, L"外观");
+    label(IDC_START_GROUP, L"开机启动");
+    label(IDC_RELEASE, L"原生预览版 · Windows x64");
+    label(IDC_CREDITS, L"第三方许可及来源见程序目录下的 NOTICE.txt。");
+    label(IDC_SERVICES, L"外接服务");
     label(IDC_GENERAL, L"常规设置");
     label(IDC_RESET, L"恢复默认");
     label(IDC_DISABLE, L"全部禁用");
     label(IDC_DELAY_LABEL, L"截图延迟时间");
     label(IDOK, L"保存全部配置");
-    label(IDC_NOTE, kPending);
+    label(IDC_NOTE, L"勾选启用快捷键 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · 悬停查看异常");
     label(IDC_THEME_LABEL, L"主题模式");
     label(IDC_THEME_NOTE, L"切换后立即生效并自动保存");
-    label(IDC_STARTUP, L"登录 Windows 时自动启动（驻留托盘）");
+    label(IDC_PROXY_GROUP, L"网络代理");
+    label(IDC_PROXY, L"配置");
+    ShowProxyMode();
+    label(IDC_HISTORY, L"截图历史（本次运行）");
+    CheckDlgButton(window_, IDC_HISTORY, draft_.history ? BST_CHECKED : BST_UNCHECKED);
+    label(IDC_STARTUP, allowStartup_ ? L"登录 Windows 时自动启动（驻留托盘）" : L"登录启动设置不可用");
     label(IDC_LANGUAGE_LABEL, L"软件语言");
     tip_ = CreateWindowEx(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, 0,
                           0, 0, 0, window_, nullptr, GetModuleHandle(nullptr), nullptr);
@@ -233,9 +205,19 @@ void Window::Initialize()
     add(IDC_THEME, text_(L"深色"), draft_.theme == L"Dark");
     CheckDlgButton(window_, IDC_STARTUP, startup_ ? BST_CHECKED : BST_UNCHECKED);
     EnableWindow(GetDlgItem(window_, IDC_STARTUP), allowStartup_);
-    Page(false);
-    RefreshLayout();
     ApplyTheme();
+    for (int id : {IDC_THEME, IDC_LANGUAGE, IDC_DELAY})
+        SetWindowSubclass(GetDlgItem(window_, id), Combo, 1, reinterpret_cast<DWORD_PTR>(this));
+    Page(IDC_KEYS);
+    RefreshLayout();
+    auto size = Frame(864, 580);
+    MONITORINFO info{sizeof(info)};
+    GetMonitorInfo(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &info);
+    auto r = info.rcWork;
+    int w = std::min(r.right - r.left, size.cx), h = std::min(r.bottom - r.top, size.cy);
+    SetWindowPos(window_, nullptr, r.left + (r.right - r.left - w) / 2, r.top + (r.bottom - r.top - h) / 2, w,
+                 h, SWP_NOZORDER | SWP_NOACTIVATE);
+    Layout();
 }
 int Window::RecordingField() const
 {
@@ -253,7 +235,9 @@ bool Window::Record(const std::wstring& shortcut)
     if (!field)
         return false;
     SetDlgItemText(window_, field, shortcut.c_str());
-    ShowWindow(GetDlgItem(window_, IDC_ERROR + field - IDC_KEY), SW_HIDE);
+    issues_[field - IDC_KEY] = shortcuts::Issue::None;
+    ShowIssues();
+    SetDlgItemText(window_, IDC_STATUS, L"");
     return true;
 }
 bool Window::Filter(MSG& message)
@@ -291,8 +275,9 @@ void Window::SaveDraft()
         throw std::runtime_error("Selection missing");
     draft_.delaySeconds = kSeconds[delay];
     draft_.language = text_.Code(language);
+    draft_.history = IsDlgButtonChecked(window_, IDC_HISTORY) == BST_CHECKED;
     startup_ = IsDlgButtonChecked(window_, IDC_STARTUP) == BST_CHECKED;
-    issues_ = commands_.save(draft_, startup_);
+    issues_ = commands_.save(draft_, allowStartup_ ? std::optional{startup_} : std::nullopt);
     if (language != static_cast<LRESULT>(text_.Index()))
     {
         DestroyWindow(window_);
@@ -333,7 +318,37 @@ INT_PTR Window::Message(UINT msg, WPARAM w, LPARAM l)
     case WM_INITDIALOG:
         Initialize();
         return TRUE;
+    case WM_SHOWWINDOW:
+        if (tip_)
+        {
+            if (!w)
+                SendMessage(tip_, TTM_POP, 0, 0);
+            SendMessage(tip_, TTM_ACTIVATE, w && page_ == IDC_KEYS, 0);
+        }
+        return FALSE;
+    case WM_SIZE:
+        UpdateTips();
+        if (w != SIZE_MINIMIZED)
+            Layout();
+        return FALSE;
+    case WM_GETMINMAXINFO: {
+        auto size = Frame(820, 480);
+        MONITORINFO info{sizeof(info)};
+        if (GetMonitorInfo(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &info))
+        {
+            size.cx = std::min(size.cx, info.rcWork.right - info.rcWork.left);
+            size.cy = std::min(size.cy, info.rcWork.bottom - info.rcWork.top);
+        }
+        reinterpret_cast<MINMAXINFO*>(l)->ptMinTrackSize = {size.cx, size.cy};
+        return TRUE;
+    }
+    case WM_ERASEBKGND:
+        if (!canvas_)
+            return FALSE;
+        PaintBackground(reinterpret_cast<HDC>(w));
+        return TRUE;
     case WM_NCDESTROY:
+        tip_ = nullptr;
         window_ = nullptr;
         return FALSE;
     case WM_CLOSE:
@@ -365,12 +380,20 @@ INT_PTR Window::Message(UINT msg, WPARAM w, LPARAM l)
         auto dc = reinterpret_cast<HDC>(w);
         int id = GetDlgCtrlID(reinterpret_cast<HWND>(l));
         bool edit = msg != WM_CTLCOLORSTATIC || (id >= IDC_KEY && id < IDC_KEY + 4);
-        SetTextColor(dc, ink_);
-        SetBkColor(dc, edit ? field_ : background_);
-        return reinterpret_cast<INT_PTR>(edit ? control_ : canvas_);
+        bool outer = id == IDC_HEADING || id == IDC_STATUS;
+        bool muted = id == IDC_PROXY_MODE || id == IDC_THEME_NOTE || id == IDC_NOTE || id == IDC_CREDITS ||
+                     !IsWindowEnabled(reinterpret_cast<HWND>(l));
+        SetTextColor(dc, muted ? muted_ : ink_);
+        SetBkColor(dc, edit ? field_ : outer ? background_ : card_);
+        return reinterpret_cast<INT_PTR>(edit ? control_ : outer ? canvas_ : surface_);
     }
     case WM_COMMAND: {
         int id = LOWORD(w);
+        if (id >= IDC_KEY && id < IDC_KEY + 4 && (HIWORD(w) == EN_SETFOCUS || HIWORD(w) == EN_KILLFOCUS))
+        {
+            InvalidateRect(window_, nullptr, TRUE);
+            return TRUE;
+        }
         if (id == IDCANCEL)
         {
             DestroyWindow(window_);
@@ -381,9 +404,20 @@ INT_PTR Window::Message(UINT msg, WPARAM w, LPARAM l)
             SaveDraft();
             return TRUE;
         }
-        if (id == IDC_KEYS || id == IDC_GENERAL)
+        if (id == IDC_PROXY)
         {
-            Page(id == IDC_GENERAL);
+            commands_.proxy(window_, draft_.retained);
+            ShowProxyMode();
+            return TRUE;
+        }
+        if (id == IDC_SERVICES)
+        {
+            commands_.manage(window_);
+            return TRUE;
+        }
+        if (id == IDC_KEYS || id == IDC_GENERAL || id == IDC_ABOUT)
+        {
+            Page(id);
             return TRUE;
         }
         if (id >= IDC_FLAG && id < IDC_FLAG + 4)
@@ -391,7 +425,11 @@ INT_PTR Window::Message(UINT msg, WPARAM w, LPARAM l)
             bool enabled = IsDlgButtonChecked(window_, id) == BST_CHECKED;
             EnableWindow(GetDlgItem(window_, IDC_KEY + id - IDC_FLAG), enabled);
             if (!enabled)
-                ShowWindow(GetDlgItem(window_, IDC_ERROR + id - IDC_FLAG), SW_HIDE);
+            {
+                issues_[id - IDC_FLAG] = shortcuts::Issue::None;
+                SetDlgItemText(window_, IDC_STATUS, L"");
+                ShowIssues();
+            }
             return TRUE;
         }
         if (id >= IDC_ERROR && id < IDC_ERROR + 4)
@@ -411,8 +449,10 @@ INT_PTR Window::Message(UINT msg, WPARAM w, LPARAM l)
                     CheckDlgButton(window_, IDC_FLAG + i, BST_UNCHECKED);
                     EnableWindow(GetDlgItem(window_, IDC_KEY + i), FALSE);
                 }
-                ShowWindow(GetDlgItem(window_, IDC_ERROR + i), SW_HIDE);
+                issues_[i] = shortcuts::Issue::None;
             }
+            ShowIssues();
+            SetDlgItemText(window_, IDC_STATUS, L"");
             if (id == IDC_RESET)
                 SendDlgItemMessage(window_, IDC_DELAY, CB_SETCURSEL, 0, 0);
             return TRUE;

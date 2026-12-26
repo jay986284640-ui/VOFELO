@@ -33,17 +33,18 @@ int main()
     };
     bindings[3].name = L"ctrl+1";
     auto issues = Apply(bindings, add);
-    CHECK(issues[0] == Issue::None && issues[3] == Issue::Conflict && calls == 1);
+    CHECK(issues[0] == Issue::None && issues[3] == Issue::Conflict && calls == 3);
     bindings[3].name = L"";
     bindings[0].enabled = false;
     Apply(bindings, add);
-    CHECK(calls == 1);
+    CHECK(calls == 5);
     bindings = Defaults();
     issues = Apply(bindings, [](Action action, Key) { return action == Action::Delay; });
-    CHECK(issues[0] == Issue::Conflict && issues[3] == Issue::None && issues[2] == Issue::Unavailable);
+    CHECK(issues[0] == Issue::Conflict && issues[3] == Issue::None && issues[2] == Issue::Conflict);
     bindings[2].name = L"Ctrl+4";
     issues = Apply(bindings, [](Action, Key) { return true; });
-    CHECK(issues[2] == Issue::Conflict && issues[3] == Issue::None);
+    CHECK(issues[2] == Issue::None && issues[3] == Issue::Conflict);
+    calls = 0;
     std::wstring recorded;
     auto execute = [&](Action) { ++calls; };
     Dispatch(
@@ -53,9 +54,9 @@ int main()
             return true;
         },
         execute);
-    CHECK(recorded == L"Ctrl+D1" && calls == 1);
+    CHECK(recorded == L"Ctrl+D1" && calls == 0);
     Dispatch(Action::Capture, bindings, [](auto) { return false; }, execute);
-    CHECK(calls == 2);
+    CHECK(calls == 1);
     using vofelo::capture::Selection;
     auto rect = Selection({50, 70}, {-2, 20}, 40, 60);
     CHECK(rect.left == 0 && rect.top == 20 && rect.right == 40 && rect.bottom == 60);

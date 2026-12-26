@@ -39,11 +39,6 @@ enum class Issue
     Unavailable
 };
 using Issues = std::array<Issue, kCount>;
-constexpr bool Available(size_t index)
-{
-    return index == 0 || index == 3;
-}
-
 // The caller owns all registrations and releases them before applying a new snapshot.
 template <class Register> Issues Apply(const Bindings& bindings, Register add)
 {
@@ -66,18 +61,12 @@ template <class Register> Issues Apply(const Bindings& bindings, Register add)
     {
         if (!requested[i])
             continue;
-        // A pending service can report a conflict but must never reserve a live action's key.
-        for (size_t j = 0; j < kCount; ++j)
-        {
-            if (requested[j] == requested[i] &&
-                ((Available(j) && !Available(i)) || (Available(i) == Available(j) && j < i)))
+        for (size_t j = 0; j < i; ++j)
+            if (requested[j] == requested[i])
                 issues[i] = Issue::Conflict;
-        }
         if (issues[i] == Issue::Conflict)
             continue;
-        if (!Available(i))
-            issues[i] = Issue::Unavailable;
-        else if (!add(static_cast<Action>(i), *requested[i]))
+        if (!add(static_cast<Action>(i), *requested[i]))
             issues[i] = Issue::Conflict;
     }
     return issues;
@@ -88,7 +77,7 @@ template <class Record, class Execute>
 void Dispatch(Action action, const Bindings& active, Record record, Execute execute)
 {
     auto index = static_cast<size_t>(action);
-    if (index >= kCount || !Available(index) || !active[index].enabled || active[index].name.empty())
+    if (index >= kCount || !active[index].enabled || active[index].name.empty())
         return;
     if (!record(active[index].name))
         execute(action);

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "instances": [
+    {
+      "key": "google",
+      "id": "org.vofelo.google",
+      "version": "1.0.0",
+      "name": "Google Translate",
+      "bundled": true,
+      "enabled": true,
+      "config": "{}"
+    },
+    {
+      "key": "deepseek",
+      "id": "org.vofelo.deepseek",
+      "version": "1.0.0",
+      "name": "DeepSeek",
+      "bundled": true,
+      "enabled": true,
+      "config": "{}"
+    },
+    {
+      "key": "anki",
+      "id": "org.vofelo.anki",
+      "version": "1.0.0",
+      "name": "AnkiConnect",
+      "bundled": true,
+      "enabled": false,
+      "config": "{}"
+    },
+    {
+      "key": "volcengine",
+      "id": "org.vofelo.volcengine",
+      "version": "1.0.0",
+      "name": "火山语音",
+      "bundled": true,
+      "enabled": true,
+      "config": "{}"
+    },
+    {
+      "key": "paddle",
+      "id": "org.vofelo.paddle",
+      "version": "1.0.0",
+      "name": "PaddleOCR",
+      "bundled": true,
+      "enabled": true,
+      "config": "{}"
+    }
+  ]
+}

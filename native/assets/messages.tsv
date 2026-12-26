@@ -9,6 +9,7 @@ zh-CN	zh-TW	en	ja	ko	fr	es	ar	ru
 选中文字翻译	選中文字翻譯	Translate selection	選択テキストを翻訳	선택 항목 번역	Traduire la sélection	Traducir selección	ترجمة التحديد	Перевод выделения
 截图 OCR	截圖 OCR	Screen OCR	画面 OCR	화면 OCR	OCR écran	OCR de pantalla	التعرف على الشاشة	OCR экрана
 延时截图	延時截圖	Delayed capture	遅延撮影	지연 캡처	Capture différée	Captura diferida	التقاط مؤجل	С задержкой
+保存	儲存	Save	保存	저장	Enregistrer	Guardar	حفظ	Сохранить
 取消	取消	Cancel	キャンセル	취소	Annuler	Cancelar	إلغاء	Отмена
 保存失败	儲存失敗	Save failed	保存失敗	저장 실패	Échec de l’enregistrement	Error al guardar	فشل الحفظ	Ошибка сохранения
 请选定截图区域	請選定截圖區域	Select capture area	撮影範囲を選択	캡처 영역 선택	Sélectionnez la zone	Seleccione área	حدد منطقة الالتقاط	Выберите область
@@ -36,5 +37,191 @@ VOFELO 设置中心	VOFELO 設定中心	VOFELO Settings	VOFELO 設定	VOFELO 설
 登录 Windows 时自动启动（驻留托盘）	登錄 Windows 時自動啟動（駐留托盤）	Start in the tray at Windows sign-in	Windows ログイン時にトレイで起動	Windows 로그인 시 트레이에서 시작	Démarrer dans la zone de notification à l’ouverture de session Windows	Iniciar en la bandeja al entrar en Windows	التشغيل في علبة النظام عند تسجيل الدخول إلى Windows	Запускать в трее при входе в Windows
 切换后立即生效并自动保存	切換后立即生效并自動儲存	Applied and saved immediately	変更は即時適用され自動保存されます	즉시 적용 및 자동 저장	Application et enregistrement immédiats	Se aplica y guarda al instante	تُطبّق وتُحفظ فورًا	Применяется и сохраняется сразу
 快捷键设置	快捷鍵設定	Shortcut settings	ショートカット設定	단축키 설정	Raccourcis	Atajos	إعدادات الاختصارات	Настройка клавиш
-翻译和 OCR 暂未接入，保留键位但不占用。	翻譯和 OCR 尚未接入，保留鍵位但不佔用。	Translation and OCR are pending. Their shortcuts are saved but not registered.	翻訳と OCR は準備中です。キーは保存されますが登録されません。	번역과 OCR은 준비 중입니다. 단축키는 저장만 됩니다.	Traduction et OCR à venir. Raccourcis conservés, mais inactifs.	Traducción y OCR pendientes. Sus atajos se guardan sin activarse.	الترجمة والتعرف على النص قيد التطوير. تُحفظ الاختصارات دون تفعيلها.	Перевод и OCR в разработке. Клавиши сохранены, но не активны.
-拖动选择区域并复制，Esc 取消	拖曳選取區域並複製，Esc 取消	Drag to copy a region. Esc to cancel.	ドラッグで選択してコピー、Esc でキャンセル	드래그하여 복사, Esc로 취소	Glissez pour copier une zone. Échap pour annuler.	Arrastra para copiar. Esc para cancelar.	اسحب لتحديد منطقة ونسخها. اضغط Esc للإلغاء.	Выделите область для копирования. Esc для отмены.
+截图编辑器	截圖編輯器	Screenshot editor	スクリーンショット エディター	스크린샷 편집기	Éditeur de capture	Editor de capturas	محرر لقطات الشاشة	Редактор снимков
+撤销	復原	Undo	元に戻す	실행 취소	Annuler	Deshacer	تراجع	Отменить
+标注	標註	Annotate	注釈	주석	Annoter	Anotar	تعليق	Разметка
+红色	紅色	Red	赤	빨강	Rouge	Rojo	أحمر	Красный
+蓝色	藍色	Blue	青	파랑	Bleu	Azul	أزرق	Синий
+绿色	綠色	Green	緑	초록	Vert	Verde	أخضر	Зелёный
+黄色	黃色	Yellow	黄	노랑	Jaune	Amarillo	أصفر	Жёлтый
+画笔	畫筆	Pen	ペン	펜	Stylo	Lápiz	قلم	Карандаш
+矩形	矩形	Rectangle	四角形	사각형	Rectangle	Rectángulo	مستطيل	Прямоугольник
+裁剪	裁剪	Crop	切り抜き	자르기	Rogner	Recortar	اقتصاص	Обрезать
+重置裁剪	重設裁剪	Reset crop	切り抜きをリセット	자르기 초기화	Réinitialiser le recadrage	Restablecer recorte	إعادة ضبط الاقتصاص	Сбросить обрезку
+保存图像	儲存影像	Save image	画像を保存	이미지 저장	Enregistrer l’image	Guardar imagen	حفظ الصورة	Сохранить изображение
+关闭	關閉	Close	閉じる	닫기	Fermer	Cerrar	إغلاق	Закрыть
+无法复制图像	無法複製影像	Could not copy the image	画像をコピーできません	이미지를 복사할 수 없습니다	Impossible de copier l’image	No se pudo copiar la imagen	تعذر نسخ الصورة	Не удалось скопировать изображение
+无法保存图像	無法儲存影像	Could not save the image	画像を保存できません	이미지를 저장할 수 없습니다	Impossible d’enregistrer l’image	No se pudo guardar la imagen	تعذر حفظ الصورة	Не удалось сохранить изображение
+拖动选择或移动区域，Enter 编辑，Ctrl+C 复制，Esc 取消	拖曳選取或移動區域，Enter 編輯，Ctrl+C 複製，Esc 取消	Drag to select or move. Enter to edit, Ctrl+C to copy, Esc to cancel.	ドラッグで選択・移動、Enter 編集、Ctrl+C コピー、Esc 取消	드래그 선택 또는 이동, Enter 편집, Ctrl+C 복사, Esc 취소	Glissez pour sélectionner ou déplacer. Entrée pour éditer, Ctrl+C pour copier, Échap pour annuler.	Arrastra para seleccionar o mover. Enter para editar, Ctrl+C para copiar, Esc para cancelar.	اسحب للتحديد أو النقل. Enter للتحرير، Ctrl+C للنسخ، Esc للإلغاء.	Выделите или переместите область. Enter — редактор, Ctrl+C — копия, Esc — отмена.
+椭圆	橢圓	Ellipse	楕円	타원	Ellipse	Elipse	قطع ناقص	Эллипс
+箭头	箭頭	Arrow	矢印	화살표	Flèche	Flecha	سهم	Стрелка
+直线	直線	Line	直線	직선	Droite	Línea	خط	Линия
+添加文字	加入文字	Add text	文字を追加	텍스트 추가	Ajouter du texte	Añadir texto	إضافة نص	Добавить текст
+文字	文字	Text	文字	텍스트	Texte	Texto	نص	Текст
+标号	標號	Number	番号	번호	Numéro	Número	رقم	Номер
+马赛克	馬賽克	Mosaic	モザイク	모자이크	Mosaïque	Mosaico	فسيفساء	Мозаика
+纯色遮挡	純色遮擋	Solid mask	単色で隠す	단색 가리기	Masque uni	Máscara sólida	حجب بلون	Сплошной цвет
+重做	重做	Redo	やり直す	다시 실행	Rétablir	Rehacer	إعادة	Повторить
+填充	填充	Fill	塗り	채우기	Remplissage	Relleno	تعبئة	Заливка
+标注颜色	標注顏色	Annotation color	注釈色	주석 색	Couleur	Color	لون التعليق	Цвет разметки
+标注字体	標注字體	Font	フォント	글꼴	Police	Fuente	الخط	Шрифт
+线条粗细	線條粗細	Line width	線幅	선 두께	Épaisseur	Grosor	سمك الخط	Толщина линии
+点击选择	點擊選擇	Click to select	クリックで選択	클릭하여 선택	Cliquer pour choisir	Pulse para elegir	انقر للاختيار	Нажмите для выбора
+截图历史（本次运行）	截圖歷史（本次運行）	Session captures	今回の撮影履歴	세션 캡처 기록	Captures de la session	Capturas de esta sesión	لقطات الجلسة	Снимки сеанса
+贴图置顶	貼圖置頂	Pin image	画像を固定	이미지 고정	Épingler	Fijar imagen	تثبيت الصورة	Закрепить
+恢复原始大小	恢復原始大小	Original size	元のサイズ	원래 크기	Taille d’origine	Tamaño original	الحجم الأصلي	Исходный размер
+编辑	編輯	Edit	編集	편집	Modifier	Editar	تحرير	Изменить
+请先完成当前贴图编辑	請先完成目前貼圖編輯	Finish editing the current pin first.	現在のピンの編集を先に完了してください。	현재 고정 이미지 편집을 먼저 마치세요.	Terminez d’abord la modification en cours.	Termine de editar la imagen fijada actual.	أكمل تعديل الصورة المثبتة الحالية أولاً.	Сначала завершите редактирование текущего изображения.
+保持置顶	保持置頂	Always on top	最前面に固定	항상 위	Toujours au premier plan	Siempre visible	دائمًا في المقدمة	Поверх окон
+更新贴图	更新貼圖	Update pin	ピンを更新	고정 이미지 업데이트	Actualiser l’épingle	Actualizar imagen fijada	تحديث الصورة المثبتة	Обновить закреплённое изображение
+显示边框和阴影	顯示邊框和陰影	Border and shadow	枠と影	테두리 및 그림자	Bordure et ombre	Borde y sombra	حد وظل	Рамка и тень
+透明度	透明度	Opacity	不透明度	불투명도	Opacité	Opacidad	العتامة	Непрозрачность
+贴图操作失败	貼圖操作失敗	Pin action failed	固定操作失敗	고정 작업 실패	Échec de l’épinglage	Error al fijar	فشل التثبيت	Ошибка закрепления
+完成	完成	Done	完了	완료	Terminer	Finalizar	تم	Готово
+长截图	長截圖	Scrolling capture	スクロール撮影	스크롤 캡처	Capture défilante	Captura con desplazamiento	لقطة مطولة	Снимок с прокруткой
+暂停 / 继续	暫停 / 繼續	Pause / resume	一時停止 / 再開	일시 정지 / 재개	Pause / Reprendre	Pausar / Reanudar	إيقاف مؤقت / متابعة	Пауза / Продолжить
+横向滚动	橫向滾動	Scroll horizontally	横スクロール	가로 스크롤	Défilement horizontal	Desplazamiento horizontal	تمرير أفقي	По горизонтали
+纵向滚动	縱向滾動	Scroll vertically	縦スクロール	세로 스크롤	Défilement vertical	Desplazamiento vertical	تمرير عمودي	По вертикали
+撤销上一段	撤銷上一段	Undo last section	直前の部分を削除	마지막 구간 취소	Annuler la section	Deshacer tramo	تراجع عن آخر جزء	Убрать последний участок
+请滚回预览末段附近，再沿原方向滚动	請滾回預覽末段附近，再沿原方向滾動	Return to preview end and continue in the same direction	プレビュー末尾に戻り同じ方向に続行	미리보기 끝으로 돌아가 같은 방향으로 진행	Revenez à la fin de l’aperçu et continuez dans le même sens	Vuelva al final de la vista previa y siga en la misma dirección	عد إلى نهاية المعاينة وتابع بنفس الاتجاه	Вернитесь к концу просмотра и продолжайте в том же направлении
+自动滚动已停止，已到边缘或页面未响应，可手动滚动	自動滾動已停止，已到邊緣或頁面未響應，可手動滾動	Auto-scroll stopped at edge or timeout. Scroll manually.	端または応答なし。手動でスクロール	끝 또는 응답 없음. 직접 스크롤하세요	Fin ou délai dépassé. Défilez manuellement.	Fin o tiempo agotado. Desplace manualmente.	النهاية أو انتهاء المهلة. مرر يدويًا	Край или нет ответа. Прокрутите вручную
+形状	形狀	Shape	図形	도형	Forme	Forma	شكل	Фигура
+截长图和录制需要单屏选区	截長圖和錄制需要單屏選區	Scrolling and recording require one screen	スクロール撮影と録画は単一画面のみ	스크롤 및 녹화는 단일 화면만 가능	Défilement et vidéo sur un seul écran	Desplazamiento y grabación en una sola pantalla	التمرير والتسجيل على شاشة واحدة فقط	Прокрутка и запись на одном экране
+未找到滚动窗口，已暂停。请恢复窗口后继续	未找到捲動視窗，已暫停。請恢復視窗後繼續	Paused. Bring the scroll window back into view and resume.	一時停止中。対象ウィンドウを表示して再開してください	일시 정지됨. 스크롤 창을 표시한 후 다시 시작하세요.	En pause. Réaffichez la fenêtre et reprenez.	En pausa. Vuelva a mostrar la ventana y reanude.	متوقف مؤقتًا. أظهر نافذة التمرير ثم استأنف.	Пауза. Верните окно прокрутки и продолжите.
+正在自动向右滚动	正在自動向右滾動	Auto-scrolling right	右へ自動スクロール	자동 오른쪽 스크롤	Défilement auto à droite	Desplazamiento automático a la derecha	تمرير تلقائي لليمين	Автопрокрутка вправо
+正在自动向下滚动	正在自動向下滾動	Auto-scrolling down	下へ自動スクロール	자동 아래로 스크롤	Défilement auto vers le bas	Desplazamiento automático abajo	تمرير تلقائي لأسفل	Автопрокрутка вниз
+等待滚动画面稳定	等待滾動畫面穩定	Waiting for scrolling to settle	スクロール停止待ち	스크롤 정지 대기	Attente de stabilisation	Esperando estabilidad	بانتظار استقرار الصفحة	Ожидание остановки
+已回撤，滚动到与预览末段重叠即可续接	已回撤，滾動到與預覽末段重疊即可續接	Undone. Overlap the preview end to resume.	取消済み。末尾に重ねて再開	취소됨. 끝에 겹쳐 재개	Annulé. Rejoignez la fin de l’aperçu.	Deshecho. Solape el final para seguir.	تم التراجع. حاذِ نهاية المعاينة للمتابعة	Отменено. Совместите с концом просмотра
+向下或向右滚动	向下或向右滾動	Scroll down or right	下または右へ	아래 또는 오른쪽으로	Défiler en bas ou à droite	Desplace abajo o a la derecha	مرر لأسفل أو لليمين	Вниз или вправо
+磁盘空间不足，录制未保存	磁碟空間不足，錄製未儲存	Not enough disk space to save the recording.	空き容量が不足しているため録画を保存できません。	디스크 공간이 부족하여 녹화를 저장하지 못했습니다.	Espace disque insuffisant pour enregistrer la vidéo.	Espacio insuficiente para guardar la grabación.	لا توجد مساحة كافية لحفظ التسجيل.	Недостаточно места для сохранения записи.
+无法创建录制文件，请检查保存位置或切换格式	無法建立錄製檔案，請檢查儲存位置或切換格式	Cannot create the recording. Check the save location or change the format.	録画ファイルを作成できません。保存先を確認するか、形式を変更してください。	녹화 파일을 만들 수 없습니다. 저장 위치를 확인하거나 형식을 변경하세요.	Création impossible. Vérifiez le dossier ou changez de format.	No se pudo crear la grabación. Revise el destino o cambie el formato.	تعذر إنشاء التسجيل. تحقق من الموقع أو غيّر التنسيق.	Не удалось создать запись. Проверьте папку или смените формат.
+已暂停	已暫停	Paused	一時停止	일시 정지	Pause	Pausa	متوقف مؤقتًا	Пауза
+正在保存录制	正在儲存錄製	Saving recording	録画を保存中	녹화 저장 중	Enregistrement en cours	Guardando grabación	جارٍ حفظ التسجيل	Сохранение записи
+停止并保存	停止並儲存	Stop and save	停止して保存	중지 및 저장	Arrêter et enregistrer	Detener y guardar	إيقاف وحفظ	Остановить и сохранить
+停止并保存录制后退出？	停止並儲存錄製後退出？	Stop and save the recording before quitting?	録画を停止して保存し、終了しますか？	녹화를 중지하고 저장한 후 종료할까요?	Arrêter et enregistrer la vidéo avant de quitter ?	¿Detener y guardar la grabación antes de salir?	هل تريد إيقاف التسجيل وحفظه قبل الخروج؟	Остановить и сохранить запись перед выходом?
+无法替换目标文件，成片已另存	無法取代目標檔案，錄製已另存	Unable to replace the file. Recording saved separately.	ファイルを置換できなかったため、録画を別の場所に保存しました。	파일을 바꿀 수 없어 녹화를 별도로 저장했습니다.	Remplacement impossible. Vidéo enregistrée séparément.	No se pudo reemplazar el archivo. Se guardó la grabación por separado.	تعذر استبدال الملف. تم حفظ التسجيل بشكل منفصل.	Не удалось заменить файл. Запись сохранена отдельно.
+区域录制	區域錄制	Record region	範囲録画	영역 녹화	Filmer la zone	Grabar región	تسجيل منطقة	Запись области
+录制失败	錄制失敗	Recording failed	録画失敗	녹화 실패	Échec de l’enregistrement	Error de grabación	فشل التسجيل	Ошибка записи
+开始录制	開始錄制	Start recording	録画開始	녹화 시작	Enregistrer	Iniciar grabación	بدء التسجيل	Начать запись
+暂停录制	暫停錄制	Pause recording	一時停止	녹화 일시 정지	Suspendre	Pausar	إيقاف مؤقت	Пауза
+继续录制	繼續錄制	Resume recording	録画再開	녹화 재개	Reprendre	Reanudar	استئناف	Продолжить
+关闭录制栏	關閉錄制欄	Close recording bar	録画バーを閉じる	녹화 도구 닫기	Fermer la barre	Cerrar barra	إغلاق شريط التسجيل	Закрыть панель записи
+暂停并设置标注	暫停并設定標注	Pause and annotate	停止して注釈	일시 정지 후 주석	Pause et annotation	Pausar y anotar	إيقاف مؤقت وتعليق	Пауза и разметка
+录制帧率	錄制幀率	Frame rate	フレームレート	프레임 속도	Images par seconde	Fotogramas por segundo	معدل الإطارات	Частота кадров
+保存录制	儲存錄制	Save recording	録画を保存	녹화 저장	Enregistrer la vidéo	Guardar grabación	حفظ التسجيل	Сохранить запись
+鼠标指针	滑鼠指標	Cursor	カーソル	커서	Curseur	Cursor	المؤشر	Курсор
+外接服务	外接服務	Services	外部サービス	외부 서비스	Services	Servicios	الخدمات	Сервисы
+翻译	翻譯	Translate	翻訳	번역	Traduire	Traducir	ترجمة	Перевести
+文字识别	文字辨識	OCR	文字認識	문자 인식	OCR	OCR	التعرف على النص	Распознавание
+单词本	單詞本	Vocabulary	単語帳	단어장	Lexique	Vocabulario	المفردات	Словарь
+切换版本	切換版本	Switch version	バージョン切替	버전 전환	Changer de version	Cambiar versión	تبديل الإصدار	Сменить версию
+各版本保留自己的配置和凭据。	各版本保留自己的設定和認證資料。	Each version keeps its own settings and credentials.	各バージョンの設定と認証情報は個別に保持されます。	각 버전은 자체 설정과 자격 증명을 유지합니다.	Chaque version garde ses réglages et identifiants.	Cada versión conserva sus ajustes y credenciales.	يحتفظ كل إصدار بإعداداته وبيانات اعتماده.	Настройки и учётные данные версий хранятся отдельно.
+正在检查插件版本	正在檢查外掛程式版本	Checking plugin version	プラグインを確認中	플러그인 버전 확인 중	Vérification de la version	Verificando la versión	جارٍ التحقق من الإصدار	Проверка версии модуля
+版本切换失败，原服务保持不变	版本切換失敗，原服務保持不變	Could not switch versions. The original service is unchanged.	切替に失敗しました。元のサービスを維持します。	버전 전환 실패. 기존 서비스는 그대로입니다.	Échec du changement. Service initial conservé.	No se pudo cambiar de versión. Se conserva el servicio anterior.	تعذر تبديل الإصدار. لم تتغير الخدمة الأصلية.	Не удалось сменить версию. Исходный сервис сохранён.
+清理未使用的共享组件	清理未使用的共用元件	Clean up unused runtimes	未使用の共有部品を削除	미사용 공유 구성 요소 정리	Nettoyer les composants inutilisés	Limpiar componentes sin uso	تنظيف المكونات غير المستخدمة	Удалить ненужные компоненты
+没有可清理的共享组件	沒有可清理的共用元件	No unused runtimes to remove.	削除できる共有部品はありません。	정리할 공유 구성 요소가 없습니다.	Aucun composant à nettoyer.	No hay componentes que eliminar.	لا توجد مكونات لتنظيفها.	Нет компонентов для удаления.
+此实例的设置和凭据也将删除。	此執行個體的設定和認證資料也將刪除。	This also deletes this instance’s settings and credentials.	このインスタンスの設定と認証情報も削除します。	이 인스턴스의 설정과 자격 증명도 삭제됩니다.	Ses réglages et identifiants seront aussi supprimés.	También se eliminarán los ajustes y credenciales de esta instancia.	سيتم حذف إعدادات هذا المثيل وبيانات اعتماده أيضًا.	Настройки и учётные данные этого экземпляра тоже будут удалены.
+插件正在使用，请稍后再试	外掛程式使用中，請稍後再試	Plugin in use. Try again later.	使用中です。後でもう一度お試しください。	플러그인이 사용 중입니다. 나중에 다시 시도하세요.	Module en cours d’utilisation. Réessayez plus tard.	Complemento en uso. Inténtelo más tarde.	الملحق قيد الاستخدام. حاول لاحقًا.	Модуль используется. Повторите позже.
+插件包或依赖不可用，请检查版本和安装来源	外掛程式套件或相依元件不可用，請檢查版本和安裝來源	Plugin or dependency unavailable. Check the version and source.	パッケージまたは依存関係を確認してください。	플러그인이나 종속성을 사용할 수 없습니다. 버전과 출처를 확인하세요.	Module ou dépendance indisponible. Vérifiez la version et la source.	Complemento o dependencia no disponible. Revise la versión y el origen.	الملحق أو التبعية غير متاح. تحقق من الإصدار والمصدر.	Модуль или зависимость недоступны. Проверьте версию и источник.
+添加插件	添加外掛程式	Add plugin	プラグイン追加	플러그인 추가	Ajouter un module	Añadir complemento	إضافة ملحق	Добавить модуль
+上移	上移	Move up	上へ	위로	Monter	Subir	أعلى	Вверх
+下移	下移	Move down	下へ	아래로	Descendre	Bajar	أسفل	Вниз
+启用	啟用	Enable	有効化	켜기	Activer	Activar	تفعيل	Включить
+禁用	禁用	Disable	無効化	끄기	Désactiver	Desactivar	تعطيل	Отключить
+插件配置	外掛程式配置	Plugin settings	プラグイン設定	플러그인 설정	Réglages du module	Ajustes del complemento	إعدادات الإضافة	Параметры модуля
+服务配置无效	服務配置無效	Invalid service settings	無効なサービス設定	잘못된 서비스 설정	Réglages de service invalides	Ajustes de servicio no válidos	إعدادات خدمة غير صالحة	Неверные настройки сервиса
+插件执行失败	外掛程式執行失敗	Plugin failed	実行失敗	플러그인 실행 실패	Échec du module	Error de complemento	فشلت الإضافة	Ошибка модуля
+没有启用的翻译插件，请先到外接服务中启用插件。	沒有啟用的翻譯外掛程式，請先到外接服務中啟用外掛程式。	Enable a translation plugin in Services.	外部サービスで翻訳を有効にしてください。	외부 서비스에서 번역 플러그인을 켜세요.	Activez un module de traduction dans Services.	Active un complemento de traducción en Servicios.	فعّل إضافة ترجمة في الخدمات.	Включите модуль перевода в разделе «Сервисы».
+没有启用的文字识别服务。请在外接服务中启用一个插件。	沒有啟用的文字辨識服務。請在外接服務中啟用一個外掛程式。	Enable an OCR plugin in Services.	外部サービスで OCR を有効にしてください。	외부 서비스에서 OCR 플러그인을 켜세요.	Activez un module OCR dans Services.	Active un complemento OCR en Servicios.	فعّل إضافة OCR في الخدمات.	Включите модуль OCR в разделе «Сервисы».
+将选区图片发送给已启用的远程 OCR 插件，继续？	將選區圖片發送給已啟用的遠程 OCR 外掛程式，繼續？	Send the selected image to the remote OCR plugin?	選択画像をリモート OCR に送信しますか？	선택한 이미지를 원격 OCR로 보낼까요?	Envoyer l’image sélectionnée au module OCR distant ?	¿Enviar la imagen seleccionada al complemento OCR remoto?	إرسال الصورة المحددة إلى إضافة OCR البعيدة؟	Отправить изображение удалённому модулю OCR?
+翻译中…	翻譯中…	Translating…	翻訳中…	번역 중…	Traduction…	Traduciendo…	جارٍ الترجمة…	Перевод…
+朗读原文	朗讀原文	Read source aloud	原文を読み上げる	원문 듣기	Lire l’original	Leer original	قراءة الأصل	Озвучить оригинал
+朗读译文	朗讀譯文	Read translation aloud	訳文を読み上げる	번역 듣기	Lire la traduction	Leer traducción	قراءة الترجمة	Озвучить перевод
+添加到单词本	添加到單詞本	Add to vocabulary	単語帳に追加	단어장에 추가	Ajouter au lexique	Añadir al vocabulario	إضافة إلى المفردات	Добавить в словарь
+置顶窗口	置頂視窗	Always on top	最前面に固定	항상 위	Toujours au premier plan	Siempre visible	دائمًا في المقدمة	Поверх окон
+没有启用的语音合成插件。	沒有啟用的語音合成外掛程式。	No speech plugin enabled	音声合成が無効です	활성 음성 플러그인 없음	Aucun module vocal actif	Ningún complemento de voz activo	لا توجد إضافة صوت مفعلة	Нет активных модулей речи
+请在「外接服务 → 单词本」添加并启用一个插件。	請在「外接服務 → 單詞本」添加并啟用一個外掛程式。	Enable a plugin in Services → Vocabulary.	外部サービス → 単語帳でプラグインを有効にしてください。	외부 서비스 → 단어장에서 플러그인을 켜세요.	Activez un module dans Services → Lexique.	Active un complemento en Servicios → Vocabulario.	فعّل إضافة في الخدمات ← المفردات.	Включите модуль в разделе «Сервисы → Словарь».
+网络代理	網路代理	Network proxy	プロキシ	네트워크 프록시	Proxy réseau	Proxy de red	وكيل الشبكة	Прокси
+不使用代理	不使用代理	No proxy	プロキシなし	프록시 없음	Sans proxy	Sin proxy	بلا وكيل	Без прокси
+系统代理	系統代理	System proxy	システム設定	시스템 프록시	Proxy système	Proxy del sistema	وكيل النظام	Системный
+VOFELO 中显示的名称	VOFELO 中顯示的名稱	Display name in VOFELO	VOFELO での表示名	VOFELO 표시 이름	Nom dans VOFELO	Nombre en VOFELO	الاسم في VOFELO	Имя в VOFELO
+语音合成	語音合成	Text to speech	音声合成	음성 합성	Synthèse vocale	Síntesis de voz	تحويل النص إلى كلام	Синтез речи
+交换语言	交換語言	Swap languages	言語を入れ替える	언어 전환	Inverser les langues	Intercambiar idiomas	تبديل اللغتين	Поменять языки
+复制译文	複製譯文	Copy translation	訳文をコピー	번역 복사	Copier la traduction	Copiar traducción	نسخ الترجمة	Копировать перевод
+复制原文	複製原文	Copy source	原文をコピー	원문 복사	Copier l’original	Copiar original	نسخ الأصل	Копировать оригинал
+复制文本	複製文字	Copy text	テキストをコピー	텍스트 복사	Copier le texte	Copiar texto	نسخ النص	Копировать текст
+复制图片	複製圖片	Copy image	画像をコピー	이미지 복사	Copier l’image	Copiar imagen	نسخ الصورة	Копировать изображение
+重新识别	重新辨識	Retry OCR	再認識	다시 인식	Relancer OCR	Repetir OCR	إعادة التعرف	Повторить OCR
+识别中…	辨識中…	Recognizing…	認識中…	인식 중…	Reconnaissance…	Reconociendo…	جارٍ التعرف…	Распознавание…
+识别语言	辨識語言	OCR language	認識言語	인식 언어	Langue OCR	Idioma OCR	لغة التعرف	Язык OCR
+服务默认	服務預設	Service default	サービス既定	서비스 기본값	Par défaut	Predeterminado	افتراضي الخدمة	По умолчанию
+翻译完成	翻譯完成	Translation complete	翻訳完了	번역 완료	Traduction terminée	Traducción completada	اكتملت الترجمة	Перевод завершён
+识别完成	辨識完成	OCR complete	認識完了	인식 완료	OCR terminé	OCR completado	اكتمل التعرف	Распознано
+插件资源缺失或损坏	外掛程式資源遺失或損毀	Missing or damaged plugin files	プラグインファイルがないか破損しています	플러그인 파일이 없거나 손상되었습니다	Fichiers du module absents ou endommagés	Archivos del complemento ausentes o dañados	ملفات الإضافة مفقودة أو تالفة	Файлы модуля отсутствуют или повреждены
+删除	刪除	Delete	削除	삭제	Supprimer	Eliminar	حذف	Удалить
+新增实例	新增執行個體	Add instance	インスタンスを追加	인스턴스 추가	Ajouter une instance	Añadir instancia	إضافة مثيل	Добавить экземпляр
+本地插件，来源未经验证。允许安装吗？	本機外掛，來源未經驗證。允許安裝嗎？	Unverified local plugin. Allow installation?	未検証のローカルプラグインをインストールしますか？	검증되지 않은 로컬 플러그인을 설치할까요?	Installer ce module local non vérifié ?	¿Instalar este complemento local sin verificar?	هل تريد تثبيت ملحق محلي غير موثّق؟	Установить непроверенный локальный модуль?
+原生插件可以访问本机文件和网络。	原生外掛可以存取本機檔案和網路。	Native plugins can access local files and the network.	ネイティブプラグインはファイルとネットワークにアクセスできます。	네이티브 플러그인은 파일과 네트워크에 접근할 수 있습니다.	Le module natif peut accéder aux fichiers et au réseau.	El complemento nativo puede acceder a archivos y a la red.	يمكن للملحق الأصلي الوصول إلى الملفات والشبكة.	Нативный модуль имеет доступ к файлам и сети.
+已配置，留空保留原值	已設定，留空保留原值	Configured. Leave blank to keep.	設定済み。空欄で保持	설정됨. 비워두면 유지	Déjà configuré. Laisser vide pour conserver.	Configurado. Deje en blanco para conservar.	تم الإعداد. اتركه فارغًا للاحتفاظ به.	Настроено. Оставьте пустым для сохранения.
+清空	清空	Clear	クリア	지우기	Effacer	Borrar	مسح	Очистить
+配置外接服务与快捷键	配置外接服務與快捷鍵	Services and shortcuts	サービスとキー設定	서비스 및 단축키	Services et raccourcis	Servicios y atajos	الخدمات والاختصارات	Сервисы и клавиши
+请选择文字识别区域	請選擇文字辨識區域	Select OCR area	認識範囲を選択	인식 영역 선택	Sélectionnez la zone OCR	Seleccione área OCR	حدد منطقة التعرف	Выберите область OCR
+用户名（可选）	用戶名（可選）	Username (optional)	ユーザー名（任意）	사용자명(선택)	Identifiant (facultatif)	Usuario (opcional)	المستخدم (اختياري)	Логин (необяз.)
+密码（可选）	密碼（可選）	Password (optional)	パスワード（任意）	비밀번호(선택)	Mot de passe (facultatif)	Contraseña (opcional)	كلمة المرور (اختيارية)	Пароль (необяз.)
+请填写代理用户名，或清空密码以使用匿名代理。	請填寫代理用戶名，或清空密碼以使用匿名代理。	Enter a username or clear the password for anonymous access.	ユーザー名を入力するか匿名ならパスワードを消去してください。	사용자명을 입력하거나 익명 사용 시 암호를 지우세요.	Saisissez un identifiant ou effacez le mot de passe pour un accès anonyme.	Indique usuario o borre la contraseña para acceso anónimo.	أدخل اسم المستخدم أو امسح كلمة المرور للدخول المجهول.	Введите логин или очистите пароль для анонимного доступа.
+已取消识别，图片未发送。	已取消辨識，圖片未傳送。	OCR canceled. Image not sent.	認識をキャンセルしました。画像は未送信です。	인식을 취소했습니다. 이미지를 보내지 않았습니다.	OCR annulé. Image non envoyée.	OCR cancelado. Imagen no enviada.	أُلغي التعرّف ولم تُرسَل الصورة.	Распознавание отменено. Изображение не отправлено.
+已收藏	已收藏	Saved	登録済み	저장됨	Enregistré	Guardado	تم الحفظ	Сохранено
+已存在	已存在	Already added	登録済み	이미 있음	Déjà ajouté	Ya existe	موجود مسبقًا	Уже есть
+重试收藏	重試收藏	Retry save	再試行	다시 저장	Réessayer	Reintentar	إعادة المحاولة	Повторить
+单词本中已有此词条。	單字本中已有此詞條。	This entry is already in your vocabulary.	この項目はすでに単語帳にあります。	이미 단어장에 있는 항목입니다.	Cette entrée figure déjà dans votre lexique.	Esta entrada ya está en el vocabulario.	هذا المدخل موجود في المفردات بالفعل.	Эта запись уже есть в словаре.
+正在收藏…	正在收藏…	Saving entry…	登録中…	저장 중…	Enregistrement…	Guardando…	جارٍ الحفظ…	Сохранение…
+已添加到单词本	已加入單詞本	Added to vocabulary	単語帳に追加しました	단어장에 추가했습니다	Ajouté au lexique	Añadido al vocabulario	تمت الإضافة إلى المفردات	Добавлено в словарь
+收藏未确认。请检查单词本后重试。	收藏未確認。請檢查單詞本後重試。	Save unconfirmed. Check your vocabulary before retrying.	保存を確認できません。単語帳を確認してから再試行してください。	저장 여부를 알 수 없습니다. 단어장을 확인 후 다시 시도하세요.	Enregistrement non confirmé. Vérifiez le lexique avant de réessayer.	Guardado sin confirmar. Revisa el vocabulario antes de reintentar.	لم يتأكد الحفظ. تحقق من المفردات قبل إعادة المحاولة.	Сохранение не подтверждено. Проверьте словарь перед повтором.
+仅标准版可用	僅標準版可用	Standard edition only	標準版のみ	표준 버전 전용	Édition standard uniquement	Solo en la edición estándar	متاح في الإصدار القياسي فقط	Только в стандартной версии
+导入旧版服务设置	匯入舊版服務設定	Import legacy service settings	旧版のサービス設定を取り込む	이전 서비스 설정 가져오기	Importer les anciens réglages des services	Importar ajustes anteriores de servicios	استيراد إعدادات الخدمات السابقة	Импорт настроек служб старой версии
+应用更改	套用變更	Apply changes	変更を適用	변경 사항 적용	Appliquer	Aplicar cambios	تطبيق التغييرات	Применить
+仅调整匹配服务的顺序和开关。旧凭据、插件配置和 OCR 模型不导入。	僅調整相符服務的順序和開關。舊憑證、外掛設定和 OCR 模型不匯入。	Only the order and enabled state of matched services will change. Credentials, plugin settings and OCR models are excluded.	一致するサービスの順序と有効状態のみを変更します。認証情報、プラグイン設定、OCR モデルは取り込みません。	일치하는 서비스의 순서와 사용 여부만 변경합니다. 인증 정보, 플러그인 설정, OCR 모델은 제외됩니다.	Seuls l’ordre et l’activation des services reconnus changent. Identifiants, réglages des modules et modèles OCR sont exclus.	Solo cambian el orden y la activación de los servicios coincidentes. Se excluyen credenciales, ajustes de complementos y modelos OCR.	يتغير ترتيب الخدمات المطابقة وحالة تفعيلها فقط. تُستثنى بيانات الاعتماد وإعدادات الإضافات ونماذج التعرف.	Меняются только порядок и включение совпавших служб. Учётные данные, настройки модулей и модели OCR не импортируются.
+未找到旧版服务设置	找不到舊版服務設定	No legacy service settings found	旧版のサービス設定が見つかりません	이전 서비스 설정을 찾을 수 없습니다	Aucun ancien réglage trouvé	No se encontraron ajustes anteriores	لم يتم العثور على إعدادات سابقة	Старые настройки служб не найдены
+跳过	略過	Skipped	スキップ	건너뜀	Ignoré	Omitido	تم التخطي	Пропущено
+已跳过加密配置	已略過加密設定	Encrypted settings skipped	暗号化された設定を除外	암호화된 설정 제외	Réglages chiffrés ignorés	Ajustes cifrados omitidos	تم تخطي الإعدادات المشفرة	Зашифрованные настройки пропущены
+应用后的顺序	套用後的順序	Positions after import	適用後の順序	적용 후 순서	Ordre après importation	Orden tras la importación	الترتيب بعد الاستيراد	Порядок после импорта
+没有可应用的更改	沒有可套用的變更	No changes to apply	適用する変更はありません	적용할 변경 사항 없음	Aucun changement à appliquer	No hay cambios que aplicar	لا توجد تغييرات لتطبيقها	Нет изменений для применения
+无法复制文本	無法複製文字	Could not copy the text	テキストをコピーできません	텍스트를 복사할 수 없습니다	Impossible de copier le texte	No se pudo copiar el texto	تعذر نسخ النص	Не удалось скопировать текст
+已卸载，配置已保留	已解除安裝，設定已保留	Uninstalled, settings kept	削除済み（設定を保持）	제거됨, 설정 유지	Module désinstallé, réglages conservés	Desinstalado, ajustes conservados	تمت الإزالة مع حفظ الإعدادات	Удалено, настройки сохранены
+保留设置和凭据吗？选择“否”将一并删除。	保留設定和認證資料嗎？選擇「否」將一併刪除。	Keep settings and credentials? Choose No to delete both.	設定と認証情報を保持しますか？「いいえ」で両方を削除します。	설정과 자격 증명을 유지하시겠습니까? 아니요를 선택하면 모두 삭제됩니다.	Conserver les réglages et identifiants ? Choisissez Non pour tout supprimer.	¿Conservar ajustes y credenciales? Elija No para borrar ambos.	هل تريد الاحتفاظ بالإعدادات وبيانات الاعتماد؟ اختر «لا» لحذفهما.	Сохранить настройки и учётные данные? Выберите «Нет», чтобы удалить их.
+旧版 .potext 无法安装。请使用 .vofplugin，或在标准版导入旧版服务设置。	舊版 .potext 無法安裝。請使用 .vofplugin，或在標準版匯入舊版服務設定。	Cannot install legacy .potext files. Use .vofplugin or import legacy service settings in Standard.	旧形式の .potext は使えません。.vofplugin を使うか、標準版で旧版のサービス設定を取り込んでください。	이전 .potext 파일은 설치할 수 없습니다. .vofplugin을 사용하거나 표준 버전에서 이전 서비스 설정을 가져오세요.	Le format .potext est incompatible. Utilisez .vofplugin ou importez les anciens réglages des services dans la version Standard.	El formato .potext es incompatible. Use .vofplugin o importe los ajustes anteriores de servicios en la edición estándar.	لا يمكن تثبيت ملفات ‎.potext القديمة. استخدم ‎.vofplugin أو استورد إعدادات الخدمات السابقة في الإصدار القياسي.	Установка .potext недоступна. Используйте .vofplugin или импортируйте настройки служб старой версии в стандартной редакции.
+登录启动设置不可用	登入啟動設定無法使用	Sign-in startup setting unavailable	ログイン時の起動設定は利用できません	로그인 시 시작 설정을 사용할 수 없습니다	Démarrage à la connexion indisponible	Inicio al iniciar sesión no disponible	إعداد التشغيل عند تسجيل الدخول غير متاح	Настройка автозапуска недоступна
+已到达图像大小上限，可完成当前长图	已達圖片大小上限，可完成目前長圖	Image limit reached. Finish the current capture.	画像サイズの上限です。現在の画像を保存できます。	이미지 한도에 도달했습니다. 현재 캡처를 완료하세요.	Limite atteinte. Terminez la capture en cours.	Límite de imagen alcanzado. Finalice la captura actual.	بلغت الصورة حد الحجم. يمكنك إنهاء اللقطة الحالية.	Достигнут предел размера. Завершите текущий снимок.
+移动鼠标	移動滑鼠	Move pointer	ポインターを移動	포인터 이동	Déplacer le pointeur	Mover el puntero	تحريك المؤشر	Переместить указатель
+移动选区	移動選取範圍	Move selection	選択範囲を移動	선택 영역 이동	Déplacer la sélection	Mover la selección	تحريك التحديد	Переместить выделение
+上张 / 下张历史	上一張 / 下一張記錄	Previous / next capture	前 / 次の履歴	이전 / 다음 캡처	Capture précédente / suivante	Captura anterior / siguiente	اللقطة السابقة / التالية	Предыдущий / следующий снимок
+截长图 / 录制	長截圖 / 錄製	Scroll capture / record	スクロール撮影 / 録画	스크롤 캡처 / 녹화	Capture défilante / enregistrement	Captura larga / grabación	لقطة تمرير / تسجيل	Длинный снимок / запись
+显示 / 隐藏鼠标指针	顯示 / 隱藏滑鼠指標	Show / hide captured pointer	ポインターの表示 / 非表示	포인터 표시 / 숨기기	Afficher / masquer le pointeur	Mostrar / ocultar el puntero	إظهار المؤشر / إخفاؤه	Показать / скрыть указатель
+拖动截图工具栏	拖曳截圖工具列	Drag capture toolbar	撮影ツールバーをドラッグ	캡처 도구 모음 끌기	Déplacer la barre de capture	Arrastrar barra de captura	اسحب شريط أدوات الالتقاط	Переместить панель снимка
+正在朗读…	正在朗讀…	Reading aloud…	読み上げ中…	읽는 중…	Lecture en cours…	Leyendo en voz alta…	جارٍ النطق…	Воспроизведение…
+关于应用	關於應用	About	このアプリについて	앱 정보	À propos	Acerca de	حول التطبيق	О приложении
+外观	外觀	Appearance	外観	모양	Apparence	Apariencia	المظهر	Оформление
+截图快捷键	截圖快捷鍵	Capture region	範囲撮影	영역 캡처	Capturer une zone	Capturar región	التقاط منطقة	Снимок области
+截图 OCR 快捷键	截圖 OCR 快捷鍵	Screen OCR	画面 OCR	화면 OCR	OCR écran	OCR de pantalla	التعرف على الشاشة	OCR экрана
+勾选启用快捷键 · 留空禁用 · 取消勾选保留键位 · 保存后生效 · 悬停查看异常	勾選啟用快捷鍵 · 留空停用 · 取消勾選保留鍵位 · 儲存後生效 · 暫留查看異常	Check to enable. Uncheck to keep a shortcut or clear it to disable. Save to apply. Hover over warnings for details.	チェックで有効化。オフにしてもキーは保持されます。保存で反映。警告にマウスを合わせて詳細を表示。	선택하면 활성화됩니다. 해제해도 키는 유지됩니다. 저장하면 적용됩니다. 경고 위에 마우스를 올려 보세요.	Cochez pour activer. Décochez pour garder les touches. Enregistrez pour appliquer. Survolez les alertes pour les détails.	Marca para activar. Desmarca para conservar las teclas. Guarda para aplicar. Pasa el puntero sobre los avisos.	حدد للتفعيل وأزل التحديد للاحتفاظ بالمفاتيح. احفظ للتطبيق. مرر المؤشر فوق التنبيهات للتفاصيل.	Снимите флажок, чтобы сохранить сочетание без активации. Сохраните изменения. Наведите курсор на предупреждение.
+原生预览版 · Windows x64	原生預覽版 · Windows x64	Native preview · Windows x64	ネイティブプレビュー版 · Windows x64	네이티브 미리 보기 · Windows x64	Aperçu natif · Windows x64	Vista previa nativa · Windows x64	معاينة أصلية · Windows x64	Предварительная версия · Windows x64
+第三方许可及来源见程序目录下的 NOTICE.txt。	第三方授權及來源請見程式目錄下的 NOTICE.txt。	See NOTICE.txt in the app folder for third-party licenses and sources.	ライセンスと出典はアプリフォルダー内の NOTICE.txt をご覧ください。	라이선스 및 출처는 앱 폴더의 NOTICE.txt를 참조하세요.	Consultez NOTICE.txt dans le dossier de l’application pour les licences et les sources.	Consulta las licencias y fuentes en NOTICE.txt en la carpeta de la aplicación.	راجع ملف NOTICE.txt في مجلد التطبيق للاطلاع على التراخيص والمصادر.	Лицензии и источники указаны в файле NOTICE.txt в папке приложения.
+简体中文	簡體中文	Simplified Chinese	中国語（簡体字）	중국어 간체	Chinois simplifié	Chino simplificado	الصينية المبسطة	Китайский упрощённый
+繁体中文	繁體中文	Traditional Chinese	中国語（繁体字）	중국어 번체	Chinois traditionnel	Chino tradicional	الصينية التقليدية	Китайский традиционный
+英语	英語	English	英語	영어	Anglais	Inglés	الإنجليزية	Английский
+日语	日語	Japanese	日本語	일본어	Japonais	Japonés	اليابانية	Японский
+韩语	韓語	Korean	韓国語	한국어	Coréen	Coreano	الكورية	Корейский
+法语	法語	French	フランス語	프랑스어	Français	Francés	الفرنسية	Французский
+西班牙语	西班牙語	Spanish	スペイン語	스페인어	Espagnol	Español	الإسبانية	Испанский
+俄语	俄語	Russian	ロシア語	러시아어	Russe	Ruso	الروسية	Русский
+阿拉伯语	阿拉伯語	Arabic	アラビア語	아랍어	Arabe	Árabe	العربية	Арабский
+自动检测	自動檢測	Detect language	自動検出	자동 감지	Détection auto	Detectar idioma	كشف تلقائي	Автоопределение
+此项为必填项	此項為必填項	This field is required.	この項目は必須です。	필수 항목입니다.	Ce champ est obligatoire.	Este campo es obligatorio.	هذا الحقل مطلوب.	Обязательное поле.
+请输入有效数字	請輸入有效數字	Enter a valid number.	有効な数値を入力してください。	올바른 숫자를 입력하세요.	Saisissez un nombre valide.	Introduce un número válido.	أدخل رقمًا صالحًا.	Введите корректное число.
+全部	全部	All	すべて	전체	Tous	Todos	الكل	Все
+暂无服务，请添加插件	暫無服務，請新增外掛程式	No services here. Add a plugin to get started.	サービスがありません。プラグインを追加してください。	서비스가 없습니다. 플러그인을 추가하세요.	Aucun service ici. Ajoutez un module.	No hay servicios. Añade un complemento.	لا توجد خدمات هنا. أضف ملحقًا.	Нет сервисов. Добавьте плагин.
+连接方式	連線方式	Connection	接続方法	연결 방식	Connexion	Conexión	طريقة الاتصال	Подключение
+手动代理（HTTP）	手動代理（HTTP）	Manual proxy (HTTP)	手動プロキシ（HTTP）	수동 프록시(HTTP)	Proxy manuel (HTTP)	Proxy manual (HTTP)	وكيل يدوي (HTTP)	Прокси вручную (HTTP)
+点击“保存全部配置”后生效	按一下「儲存全部設定」後生效	Click “Save all settings” to apply.	「すべて保存」で適用されます。	모든 설정 저장을 눌러 적용하세요.	Cliquez sur « Tout enregistrer » pour appliquer.	Pulsa «Guardar todo» para aplicar.	انقر على «حفظ كل الإعدادات» للتطبيق.	Нажмите «Сохранить всё» для применения.
+已启用	已啟用	Enabled	有効	사용 중	Activé	Activado	مفعّل	Включено
+已禁用	已停用	Disabled	無効	사용 안 함	Désactivé	Desactivado	معطّل	Отключено

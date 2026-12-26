@@ -1,8 +1,17 @@
+#include <vofelo/controls/appearance.hpp>
 #include <vofelo/desktop/session.hpp>
 #include <vofelo/capture/selection.hpp>
+#include <vofelo/editor/window.hpp>
+#include <vofelo/history/recent.hpp>
+#include <vofelo/pin/window.hpp>
+#include <vofelo/translation/window.hpp>
+#include <vofelo/translation/selection.hpp>
+#include <vofelo/recording/session.hpp>
+#include <vofelo/long_capture/session.hpp>
 #include <vofelo/settings/window.hpp>
+#include <vofelo/extensions/manage.hpp>
 #include "../startup/login.hpp"
-#include <shellapi.h>
+#include "../tray/icon.hpp"
 #include <shlobj.h>
 #include <memory>
 #include <stdexcept>
@@ -11,11 +20,9 @@ namespace vofelo::desktop
 {
 namespace
 {
-constexpr UINT kTray = WM_APP + 10;
-constexpr UINT kSettings = 1, kCapture = 2, kDelay = 3, kQuit = 4;
 constexpr UINT_PTR kTimer = 1;
 constexpr auto kClass = L"VOFELO.Native.Host";
-constexpr auto kHint = L"拖动选择区域并复制，Esc 取消";
+constexpr auto kHint = L"拖动选择或移动区域，Enter 编辑，Ctrl+C 复制，Esc 取消";
 struct Handle
 {
     HANDLE value;
@@ -50,14 +57,23 @@ class App
 {
   public:
     explicit App(bool isolated)
-        : isolated_(isolated), paths_(Locate(isolated)), active_(settings::Load(paths_)),
-          text_(active_.language),
-          settings_({[this](const auto& prefs, bool login) { return Commit(prefs, login); },
+        : isolated_(isolated), paths_(Locate(isolated)), login_(isolated ? std::wstring{} : Executable()),
+          active_(settings::Load(paths_)), text_(active_.language),
+          settings_({[this](const auto& prefs, std::optional<bool> login) { return Commit(prefs, login); },
                      [this](const std::wstring& theme) {
                          auto current = active_;
                          current.theme = theme;
                          settings::Save(paths_, current);
                          active_ = std::move(current);
+                         controls::SetTheme(active_.theme);
+                     },
+                     [this](HWND owner) {
+                         extensions::Manage(owner, paths_.File().parent_path(),
+                                            [this](const wchar_t* key) { return std::wstring(text_(key)); });
+                     },
+                     [this](HWND owner, std::wstring& draft) {
+                         extensions::EditProxy(
+                             owner, draft, [this](const wchar_t* key) { return std::wstring(text_(key)); });
                      }})
     {
     }
@@ -66,12 +82,14 @@ class App
         if (host_)
         {
             ClearKeys();
-            Shell_NotifyIcon(NIM_DELETE, &tray_);
+            tray_.Close();
             DestroyWindow(host_);
         }
     }
     int Loop(HANDLE activate, bool show)
     {
+        controls::SetDialogRtl(text_.Rtl());
+        controls::SetTheme(active_.theme);
         auto module = GetModuleHandle(nullptr);
         WNDCLASS wc{};
         wc.lpfnWndProc = Proc;
@@ -83,22 +101,10 @@ class App
                              0, nullptr, nullptr, module, this);
         if (!host_)
             throw std::runtime_error("Host");
-        tray_.cbSize = sizeof(tray_);
-        tray_.hWnd = host_;
-        tray_.uID = 1;
-        tray_.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
-        tray_.uCallbackMessage = kTray;
-        tray_.hIcon = LoadIcon(module, MAKEINTRESOURCE(101));
-        wcscpy_s(tray_.szTip, L"VOFELO Native");
-        if (!Shell_NotifyIcon(NIM_ADD, &tray_))
-            show = true;
+        tray_.Open(host_, LoadIcon(module, MAKEINTRESOURCE(101)));
+        history_.Enable(active_.history);
         RegisterKeys();
-        if (!isolated_)
-        {
-            auto old = LoginPath();
-            if (!old.empty() && old != LoginCommand())
-                SetLoginPath(LoginCommand());
-        }
+        startupAvailable_ = login_.Refresh();
         if (show)
             OpenSettings();
         for (;;)
@@ -114,6 +120,11 @@ class App
             {
                 if (message.message == WM_QUIT)
                     return 0;
+                if (translation_.Filter(message))
+                    continue;
+                if (overlay_.Filter(message) || editor_.Filter(message) || pins_.Filter(message) ||
+                    scroll_.Filter(message) || recording_.Filter(message))
+                    continue;
                 if (settings_.Filter(message))
                     continue;
                 TranslateMessage(&message);
@@ -123,34 +134,21 @@ class App
     }
 
   private:
-    std::wstring LoginCommand() const
-    {
-        return L"\"" + Executable() + L"\"";
-    }
     void OpenSettings()
     {
-        settings_.Open(active_, issues_, !isolated_ && !LoginPath().empty(), !isolated_);
+        if (!startupAvailable_)
+            startupAvailable_ = login_.Refresh();
+        auto startup = startupAvailable_ ? login_.Status() : std::nullopt;
+        settings_.Open(active_, issues_, startup.value_or(false), startup.has_value());
     }
-    shortcuts::Issues Commit(const settings::Preferences& prefs, bool login)
+    shortcuts::Issues Commit(const settings::Preferences& prefs, std::optional<bool> login)
     {
         settings::Language language(prefs.language);
-        auto before = isolated_ ? std::wstring{} : LoginPath();
-        auto after = login ? LoginCommand() : std::wstring{};
-        bool change = !isolated_ && before != after;
-        if (change)
-            SetLoginPath(after);
-        try
-        {
-            settings::Save(paths_, prefs);
-        }
-        catch (...)
-        {
-            if (change)
-                SetLoginPath(before);
-            throw;
-        }
+        login_.Save(login, [&] { settings::Save(paths_, prefs); });
         active_ = prefs;
+        history_.Enable(active_.history);
         text_ = std::move(language);
+        controls::SetDialogRtl(text_.Rtl());
         RegisterKeys();
         return issues_;
     }
@@ -167,44 +165,21 @@ class App
                                   key.code) != FALSE;
         });
     }
-    void Menu()
+    void CancelSelection()
     {
-        auto menu = CreatePopupMenu();
-        if (!menu)
-            return;
-        UINT flags = MF_STRING;
-        AppendMenu(menu, flags, kSettings, text_(L"配置"));
-        AppendMenu(menu, flags, kCapture, text_(L"区域截图"));
-        AppendMenu(menu, flags, kDelay, text_(remaining_ ? L"取消" : L"延时截图"));
-        AppendMenu(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenu(menu, flags, kQuit, text_(L"退出"));
-        SetMenuDefaultItem(menu, kSettings, FALSE);
-        POINT pos{};
-        GetCursorPos(&pos);
-        SetForegroundWindow(host_);
-        auto selection =
-            TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | (text_.Rtl() ? TPM_LAYOUTRTL : 0), pos.x,
-                             pos.y, host_, nullptr);
-        DestroyMenu(menu);
-        PostMessage(host_, WM_NULL, 0, 0);
-        if (selection)
-            PostMessage(host_, WM_COMMAND, selection, 0);
-    }
-    void Tip()
-    {
-        swprintf_s(tray_.szTip, L"VOFELO Native%s",
-                   remaining_ ? (L" · " + std::to_wstring(remaining_) + L" s").c_str() : L"");
-        Shell_NotifyIcon(NIM_MODIFY, &tray_);
+        KillTimer(host_, 2);
+        selection_.Cancel();
     }
     void Start(bool delayed)
     {
-        if (overlay_.Active())
+        CancelSelection();
+        if (overlay_.Active() || editor_.Active() || scroll_.Active() || recording_.Active())
             return;
         if (remaining_)
         {
             KillTimer(host_, kTimer);
             remaining_ = 0;
-            Tip();
+            tray_.Update(remaining_);
             if (delayed)
                 return;
         }
@@ -218,20 +193,113 @@ class App
                 throw std::runtime_error("Timer");
             delayedBounds_ = info.rcMonitor;
             remaining_ = active_.delaySeconds;
-            Tip();
+            tray_.Update(remaining_);
             return;
         }
         int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
         Capture({x, y, x + GetSystemMetrics(SM_CXVIRTUALSCREEN), y + GetSystemMetrics(SM_CYVIRTUALSCREEN)},
                 false);
     }
+    void Services(std::wstring source = {}, imaging::Image image = {})
+    {
+        CancelSelection();
+        translation_.Preferences(active_.retained);
+        translation_.Open(
+            paths_.File().parent_path(), [this](const wchar_t* key) { return std::wstring(text_(key)); },
+            source, std::move(image));
+    }
+    void Execute(shortcuts::Action action)
+    {
+        if (action == shortcuts::Action::Translate)
+        {
+            if (selection_.Begin() && !SetTimer(host_, 2, 25, nullptr))
+                Services();
+            return;
+        }
+        if (action == shortcuts::Action::Ocr)
+        {
+            CancelSelection();
+            if (overlay_.Active() || scroll_.Active() || recording_.Active() || editor_.Active())
+                return;
+            int x = GetSystemMetrics(SM_XVIRTUALSCREEN), y = GetSystemMetrics(SM_YVIRTUALSCREEN);
+            if (remaining_)
+                Start(true);
+            overlay_.annotate = {};
+            overlay_.copied = {};
+            overlay_.browse = {};
+            overlay_.scroll = {};
+            overlay_.record = {};
+            overlay_.text = [this](const wchar_t* key) { return std::wstring(text_(key)); };
+            if (!overlay_.Start({x, y, x + GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                                 y + GetSystemMetrics(SM_CYVIRTUALSCREEN)},
+                                false, text_(L"请选择文字识别区域"), text_(L"截图失败"),
+                                [this](imaging::Bitmap image, std::vector<RECT>) {
+                                    Services({}, imaging::Image(std::move(image)));
+                                }))
+                MessageBox(host_, text_(L"截图失败"), L"VOFELO", MB_ICONWARNING);
+            return;
+        }
+        Start(action == shortcuts::Action::Delay);
+    }
+    void Edit(std::shared_ptr<annotation::Document> document, RECT anchor = {})
+    {
+        auto translate = [this](const wchar_t* key) { return std::wstring(text_(key)); };
+        if (!editor_.Open(std::move(document),
+                          {translate,
+                           [this, translate](imaging::Image result) {
+                               if (!pins_.Open(result, translate,
+                                               [this](imaging::Image pinned) { Services({}, pinned); }))
+                                   MessageBox(host_, text_(L"贴图操作失败"), L"VOFELO", MB_ICONWARNING);
+                           },
+                           [this](int step) { return history_.Browse(step); },
+                           [this](imaging::Image result) { Services({}, result); }},
+                          anchor))
+            MessageBox(host_, text_(L"操作失败"), L"VOFELO", MB_ICONWARNING);
+    }
+    void Captured(imaging::Bitmap bitmap, std::vector<RECT> windows = {})
+    {
+        imaging::Image image(std::move(bitmap));
+        Edit(history_.Push(std::move(image), std::move(windows)));
+    }
     void Capture(RECT bounds, bool delayed)
     {
-        std::wstring hint = text_(kHint);
-        if (delayed)
-            hint = L"Enter · " + std::wstring(text_(L"复制")) + L"   |   " + hint;
-        if (!overlay_.Start(bounds, delayed, std::move(hint), text_(L"截图失败")))
-            MessageBox(host_, text_(L"截图失败"), L"VOFELO", MB_ICONERROR);
+        overlay_.text = [this](const wchar_t* key) { return std::wstring(text_(key)); };
+        overlay_.copied = {};
+        overlay_.browse = {};
+        if (active_.history)
+        {
+            overlay_.copied = [this](imaging::Bitmap image, std::vector<RECT> windows) {
+                history_.Push(imaging::Image(std::move(image)), std::move(windows));
+            };
+            overlay_.browse = [this] {
+                if (auto document = history_.Browse(0))
+                {
+                    overlay_.Cancel();
+                    Edit(std::move(document));
+                }
+            };
+        }
+        overlay_.annotate = [this](imaging::Bitmap image, std::vector<RECT> windows, RECT anchor) {
+            Edit(history_.Push(imaging::Image(std::move(image)), std::move(windows)), anchor);
+        };
+        overlay_.record = [this](RECT area) {
+            if (!recording_.Open(area, overlay_.text))
+                MessageBox(host_, text_(L"录制失败"), L"VOFELO", MB_ICONWARNING);
+        };
+        overlay_.scroll = [this](RECT area) {
+            if (!scroll_.Start(area, overlay_.text,
+                               [this](imaging::Bitmap image) { Captured(std::move(image)); }))
+                MessageBox(host_, text_(L"截图失败"), L"VOFELO", MB_ICONWARNING);
+        };
+        if (!overlay_.Start(bounds, delayed, text_(kHint), text_(L"截图失败"),
+                            [this](capture::Bitmap bitmap, std::vector<RECT> windows) {
+                                Captured(std::move(bitmap), std::move(windows));
+                            }))
+        {
+            auto error = std::wstring(text_(L"截图失败")) + L" (" + overlay_.FailureStage() + L": " +
+                         std::to_wstring(overlay_.Failure()) + L")";
+            MessageBox(host_, error.c_str(), L"VOFELO", MB_ICONERROR);
+        }
     }
     static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM w, LPARAM l)
     {
@@ -253,9 +321,9 @@ class App
     }
     LRESULT Message(UINT msg, WPARAM w, LPARAM l)
     {
-        if (msg == taskbar_)
+        if (taskbar_ && msg == taskbar_)
         {
-            Shell_NotifyIcon(NIM_ADD, &tray_);
+            tray_.Restore();
             return 0;
         }
         switch (msg)
@@ -264,14 +332,14 @@ class App
             if (l == WM_LBUTTONDBLCLK)
                 OpenSettings();
             if (l == WM_RBUTTONUP)
-                Menu();
+                tray_.Menu(text_, remaining_ != 0);
             return 0;
         case WM_HOTKEY:
             if (w >= 1 && w <= 4 && issues_[w - 1] == shortcuts::Issue::None)
                 shortcuts::Dispatch(
                     static_cast<shortcuts::Action>(w - 1), active_.bindings,
                     [this](const auto& key) { return settings_.Record(key); },
-                    [this](auto action) { Start(action == shortcuts::Action::Delay); });
+                    [this](auto action) { Execute(action); });
             return 0;
         case WM_COMMAND:
             switch (LOWORD(w))
@@ -285,8 +353,15 @@ class App
             case kDelay:
                 Start(true);
                 break;
+            case kTranslate:
+                Services();
+                break;
+            case kRecognize:
+                Execute(shortcuts::Action::Ocr);
+                break;
             case kQuit:
-                PostQuitMessage(0);
+                if (!recording_.DeferExit())
+                    PostQuitMessage(0);
                 break;
             }
             return 0;
@@ -295,10 +370,26 @@ class App
                 Start(true);
             return 0;
         case WM_TIMER:
+            if (w == TrayIcon::retryTimer)
+            {
+                if (!tray_.Retry())
+                    OpenSettings();
+                return 0;
+            }
+            if (w == 2)
+            {
+                std::wstring source;
+                auto result = selection_.Poll(source);
+                if (result != translation::Selection::Result::Waiting)
+                    KillTimer(host_, 2);
+                if (result == translation::Selection::Result::Open)
+                    Services(std::move(source));
+                return 0;
+            }
             if (w == kTimer && remaining_ > 0)
             {
                 --remaining_;
-                Tip();
+                tray_.Update(remaining_);
                 if (!remaining_)
                 {
                     KillTimer(host_, kTimer);
@@ -307,20 +398,30 @@ class App
             }
             return 0;
         case WM_CLOSE:
-            PostQuitMessage(0);
+            if (!recording_.DeferExit())
+                PostQuitMessage(0);
             return 0;
         }
         return DefWindowProc(host_, msg, w, l);
     }
     bool isolated_;
     settings::Paths paths_;
+    Login login_;
+    bool startupAvailable_ = false;
     settings::Preferences active_;
     settings::Language text_;
     shortcuts::Issues issues_{};
     settings::Window settings_;
     capture::Overlay overlay_;
+    translation::Selection selection_;
+    translation::Window translation_;
+    recording::Session recording_;
+    long_capture::Session scroll_;
+    history::Recent history_;
+    editor::Editor editor_;
+    pin::Windows pins_;
     HWND host_ = nullptr;
-    NOTIFYICONDATA tray_{};
+    TrayIcon tray_;
     UINT taskbar_ = RegisterWindowMessage(L"TaskbarCreated");
     int remaining_ = 0;
     RECT delayedBounds_{};
