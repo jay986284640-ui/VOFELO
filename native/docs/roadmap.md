@@ -49,6 +49,7 @@
 
 - F10 五个插件的 `refactor/vofelo-native` 分支已推送到 [vofelo-plugin](https://github.com/vofelo-plugin) 组织下的独立仓库。Google、DeepSeek 和 Anki 沿用原仓。火山语音和 PaddleOCR 新建独立仓，仅包含新版插件、说明、上游出处和许可，未导入原工作流或提交历史。原始 Pot 仓未改动。
 - 已回读五个远端分支的提交。两个新仓分别离线重建，产物与原版 1.0.0 锁定包的 SHA-256 一致。[清单](../packaging/plugins.json)仅调整这两项的仓库位置和源代码提交。未发布 Release、安装包或模型，云端标准版验收仍需可下载的锁定发行包。
+- 五个仓库随后统一改名为 `vofelo-功能-服务名`，详见[插件开发指南](plugin-development.md)。在各仓执行 `git fetch --no-tags origin refactor/vofelo-native`，核对五个提交均与清单一致。旧版三个插件和三份许可证从新地址下载后均通过 SHA-256 校验。`./scripts/check.ps1 -Configuration Release` 通过 19 项测试。
 
 ## GitHub Windows 托管验证（2026-12-26）
 

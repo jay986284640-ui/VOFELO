@@ -321,11 +321,11 @@ TypeScript 仅作为开发语言。把 `main.ts` 及兼容依赖编译成单个 
 
 | 入口 | 行为及边界 |
 | --- | --- |
-| Google（[pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate/tree/refactor/vofelo-native/native)） | 对原文和语言参数编码，按顺序拼接片段。片段类型错误或结果全空时整次失败。长文本按编码长度分段，优先在空白或标点处切开。超过 16 段时发送前拒绝 |
-| DeepSeek（[pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek/tree/refactor/vofelo-native/native)） | 宿主填入授权头，允许指定模型，留空使用 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/news/news260910/)。自动检测时不指定源语言。支持结构化文本片段，拒绝截断或空白结果 |
-| AnkiConnect（[pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/tree/refactor/vofelo-native/native)） | 只向本机添加一条笔记。默认 Default、Basic、Front、Back。正反面字段须不同，保留换行并转义 HTML。不会再次请求翻译 |
-| 火山语音（[pot-app-tts-plugin-volcengine](https://github.com/vofelo-plugin/pot-app-tts-plugin-volcengine/tree/refactor/vofelo-native/native)） | 支持自定义音色。auto 根据假名、韩文、阿拉伯文、西里尔文、汉字选择语种，其余按英语，混合文本可手动指定 |
-| PaddleOCR（[pot-app-recognize-plugin-paddle](https://github.com/vofelo-plugin/pot-app-recognize-plugin-paddle/tree/refactor/vofelo-native/native)） | 本地原生进程核对握手、BGRA8 尺寸和行距。分块把 BMP 编码写入专用引擎，最大 3200 万像素。模型和 DLL 由插件自带 |
+| Google（[vofelo-translate-google](https://github.com/vofelo-plugin/vofelo-translate-google/tree/refactor/vofelo-native/native)） | 对原文和语言参数编码，按顺序拼接片段。片段类型错误或结果全空时整次失败。长文本按编码长度分段，优先在空白或标点处切开。超过 16 段时发送前拒绝 |
+| DeepSeek（[vofelo-translate-deepseek](https://github.com/vofelo-plugin/vofelo-translate-deepseek/tree/refactor/vofelo-native/native)） | 宿主填入授权头，允许指定模型，留空使用 [deepseek-flash](https://api-docs.deepseek.com/zh-cn/news/news260910/)。自动检测时不指定源语言。支持结构化文本片段，拒绝截断或空白结果 |
+| AnkiConnect（[vofelo-collection-anki](https://github.com/vofelo-plugin/vofelo-collection-anki/tree/refactor/vofelo-native/native)） | 只向本机添加一条笔记。默认 Default、Basic、Front、Back。正反面字段须不同，保留换行并转义 HTML。不会再次请求翻译 |
+| 火山语音（[vofelo-tts-volcengine](https://github.com/vofelo-plugin/vofelo-tts-volcengine/tree/refactor/vofelo-native/native)） | 支持自定义音色。auto 根据假名、韩文、阿拉伯文、西里尔文、汉字选择语种，其余按英语，混合文本可手动指定 |
+| PaddleOCR（[vofelo-ocr-paddle](https://github.com/vofelo-plugin/vofelo-ocr-paddle/tree/refactor/vofelo-native/native)） | 本地原生进程核对握手、BGRA8 尺寸和行距。分块把 BMP 编码写入专用引擎，最大 3200 万像素。模型和 DLL 由插件自带 |
 
 独立安装测试通过真实的本地导入与启用流程加载这五个包。四个 JS 插件在 QuickJS 中运行，HTTP 层使用模拟响应。Paddle 使用本地引擎识别合成图。该检查不要求账号，不写入个人单词本。
 

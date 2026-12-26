@@ -99,9 +99,9 @@ VOFELO 的插件项目集中在 [vofelo-plugin](https://github.com/vofelo-plugin
 
 | 插件 | 用途 | 代码仓库 |
 | --- | --- | --- |
-| Google 翻译 | 标准版随包提供的在线翻译 | [pot-google_translate](https://github.com/vofelo-plugin/pot-google_translate) |
-| DeepSeek 翻译 | 通过自定义接入配置进行翻译 | [pot-app-translate-plugin-deepseek](https://github.com/vofelo-plugin/pot-app-translate-plugin-deepseek) |
-| Anki · Google 翻译 | 将生词写入本机 Anki 牌组 | [pot-app-collection-plugin-anki-google](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google) |
+| Google 翻译 | 标准版随包提供的在线翻译 | [vofelo-translate-google](https://github.com/vofelo-plugin/vofelo-translate-google) |
+| DeepSeek 翻译 | 通过自定义接入配置进行翻译 | [vofelo-translate-deepseek](https://github.com/vofelo-plugin/vofelo-translate-deepseek) |
+| Anki · Google 翻译 | 将生词写入本机 Anki 牌组 | [vofelo-collection-anki](https://github.com/vofelo-plugin/vofelo-collection-anki) |
 | Paddle OCR | 本地图片文字识别 | [上游仓库](https://github.com/pot-app/pot-app-recognize-plugin-paddle) |
 | 火山 TTS | 在线朗读原文或译文 | [上游仓库](https://github.com/TechDecryptor/pot-app-tts-plugin-volcengine) |
 

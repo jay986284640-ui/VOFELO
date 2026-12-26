@@ -9,7 +9,7 @@
 
 ## 在 VOFELO 中设置单词本
 
-在 VOFELO 的「外接服务 → 单词本」启用「Anki · Google 翻译」，打开该插件行的设置。标准版随包提供此插件，首次使用时默认关闭。列表里找不到时，可以从 [Anki · Google 翻译的发布页](https://github.com/vofelo-plugin/pot-app-collection-plugin-anki-google/releases) 下载 `plugin.pot-anki-google.potext`，再通过「添加插件」导入。
+在 VOFELO 的「外接服务 → 单词本」启用「Anki · Google 翻译」，打开该插件行的设置。标准版随包提供此插件，首次使用时默认关闭。列表里找不到时，可以从 [Anki · Google 翻译的发布页](https://github.com/vofelo-plugin/vofelo-collection-anki/releases) 下载 `plugin.pot-anki-google.potext`，再通过「添加插件」导入。
 
 | 配置项 | 填写方式 |
 | --- | --- |
