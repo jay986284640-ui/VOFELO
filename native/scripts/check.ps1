@@ -19,7 +19,7 @@ try {
     if ($LASTEXITCODE) { throw 'Configuration failed.' }
     & $cmake --build --preset $preset
     if ($LASTEXITCODE) { throw 'Build failed.' }
-    & $ctest --preset $preset
+    & $ctest --preset $preset --output-junit "$PWD/out/$Configuration.xml"
     if ($LASTEXITCODE) { throw 'CTest failed.' }
 } finally {
     Pop-Location

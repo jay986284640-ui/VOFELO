@@ -4,7 +4,7 @@
 
 ## 工具与验证
 
-开发机使用 Windows x64、Visual Studio 2022 Build Tools 的 MSVC v143、Windows SDK 和 CMake 3.25 以上。安装 C++ 桌面开发工作负载及 CMake 工具即可。构建脚本优先用 vswhere 找到 VS 自带的 CMake，找不到再使用 PATH。不要求完整 IDE、Ninja 或 .NET SDK。
+开发机使用 Windows x64、Visual Studio 2022 Build Tools 的 MSVC v143、Windows SDK 和 CMake 3.25 以上。安装 C++ 桌面开发工作负载及 CMake 工具即可。`check.ps1` 优先选择 VS 2022。在仅有 VS 2026 的环境使用随附的 CMake 并指定 `Visual Studio 18 2026`。手动调用下方配置命令时也要在该环境附加 `-G "Visual Studio 18 2026"`。切换生成器时使用新的构建目录。不要求完整 IDE、Ninja 或 .NET SDK。
 
 从 `native/` 运行。系统限制本地脚本时可在 VS 开发者终端执行下方等价的 CMake 命令。
 
@@ -22,6 +22,15 @@ ctest --preset debug
 ```
 
 使用 C++23、UTF-8、Unicode Windows API、`/W4 /WX /permissive-`，Release 静态运行库 `/MT`，Debug 为 `/MTd`。检查具体依赖的导入表，避免引入需要另外安装的运行库。第三方代码独立目标配置，保留上游告警策略。格式按 [clang-format 配置](../.clang-format) 执行。
+
+## GitHub Actions 验证
+
+[Native checks](../../.github/workflows/native-checks.yml) 在原生工程或工作流变更时触发。Windows 托管环境仅检出原生工程，再复制到仓库外，分别编译 Release 和 Debug。CTest 结果保存为 `out/Release.xml`、`out/Debug.xml`，运行摘要列出数量、失败、跳过和压缩包散列。工作流不上传发行包或测试原始文件。
+
+- Release 默认使用 [ci-preview.ps1](../scripts/ci-preview.ps1) 打包 Lite。[check-portable.ps1](../scripts/check-portable.ps1) 检查解压文件的直接 DLL 导入，在临时配置下限制进程 PATH，确认设置窗口启动和正常退出。此项不能排除系统目录已安装的库或动态加载的依赖。
+- 如五个独立发行包已发布到同一个公开 GitHub Release，可将仓库变量 `VOFELO_PLUGIN_RELEASE` 设为 `owner/repository/tag`，资产名为 `<id>-<version>.vofplugin`。按 [锁定清单](../packaging/plugins.json) 校验 SHA-256，随后打包并验证两版及解压标准版的真实 OCR。配置后缺包或散列不符会失败。未配置时报告跳过标准版。不要把插件源码、安装包或访问密钥提交到主仓。
+- [check-ocr-engine.ps1](../scripts/check-ocr-engine.ps1) 下载并核对公开 Paddle 2.0.0 资源，使用本地模型识别合成图，允许用 `-Archive` 指定已下载的文件。公开引擎验收和标准版集成验收分别记录。
+- 插件契约测试模拟网络不可达和恢复，不改动主机网络。正式发行仍要执行[干净系统断网与显示专项](acceptance.md#独立验收包)。
 
 ## 目录和接口
 

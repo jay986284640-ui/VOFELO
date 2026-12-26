@@ -36,6 +36,49 @@ jobs:
           $project = Join-Path $env:RUNNER_TEMP 'vofelo'
           Copy-Item -LiteralPath $env:PROJECT -Destination $project -Recurse
           "PROJECT=$project" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Compile and run CTest
+      - name: Compile and run Debug tests
+        if: matrix.config == 'Debug'
         run: |
-          & "$env:PROJECT/scripts/check.ps1" -Configuration ${{ matrix.config }}
+          & "$env:PROJECT/scripts/check.ps1" -Configuration Debug
+      - name: Compile, test and package Release
+        if: matrix.config == 'Release'
+        env:
+          PLUGIN_RELEASE: ${{ vars.VOFELO_PLUGIN_RELEASE }}
+        run: |
+          & "$env:PROJECT/scripts/ci-preview.ps1" -PluginRelease $env:PLUGIN_RELEASE
+      - name: Verify Lite DLL imports and extracted startup
+        if: matrix.config == 'Release'
+        run: |
+          & "$env:PROJECT/scripts/check-portable.ps1" -Edition Lite
+      - name: Verify Standard startup, worker imports and offline OCR
+        if: matrix.config == 'Release' && vars.VOFELO_PLUGIN_RELEASE != ''
+        run: |
+          & "$env:PROJECT/scripts/check-portable.ps1" -Edition Standard
+      - name: Test the pinned Paddle engine with a synthetic image
+        if: matrix.config == 'Release'
+        timeout-minutes: 8
+        run: |
+          & "$env:PROJECT/scripts/check-ocr-engine.ps1"
+          '- Passed local recognition with the public Paddle 2.0.0 engine.' | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+      - name: Report coverage
+        if: always()
+        env:
+          CONFIG: ${{ matrix.config }}
+          PLUGIN_RELEASE: ${{ vars.VOFELO_PLUGIN_RELEASE }}
+        run: |
+          $summary = @("### Windows x64 / $env:CONFIG")
+          $path = "$env:PROJECT/out/$env:CONFIG.xml"
+          if (Test-Path -LiteralPath $path) {
+            $suite = ([xml](Get-Content -LiteralPath $path -Raw -Encoding UTF8)).testsuite
+            $summary += "- CTest: $($suite.tests) tests, $($suite.failures) failures, $($suite.skipped) skipped."
+          } else {
+            $summary += '- No CTest report. Check build logs.'
+          }
+          if ($env:CONFIG -eq 'Release') {
+            if (!$env:PLUGIN_RELEASE) {
+              $summary += '- **Standard skipped**: VOFELO_PLUGIN_RELEASE is unset. Engine testing alone does not cover plugin integration.'
+              Write-Output '::warning::No locked plugin release configured. Standard package checks skipped.'
+            }
+            $summary += '- Hosted Windows with build tools. The network failure test injects an error. Clean offline Windows and interactive desktop checks remain separate.'
+          }
+          $summary | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
