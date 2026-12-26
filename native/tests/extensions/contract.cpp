@@ -109,7 +109,23 @@ int Check(const fs::path& base)
                          winrt::Windows::Data::Json::JsonValue::CreateStringValue(Protect(L"mock", true)));
     item.config = config.Stringify();
     Save(base, {item});
-    if (MapRequest(Load(base).at(0), input, send).GetNamedString(L"text") != L"OK" || calls != 1)
+    // Simulate a transport outage, then retry with the same persisted instance.
+    auto saved = Load(base).at(0);
+    int attempts = 0;
+    try
+    {
+        MapRequest(saved, input, [&](const JsonObject&) -> JsonObject {
+            ++attempts;
+            throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_NETWORK_UNREACHABLE));
+        });
+        return 17;
+    }
+    catch (const winrt::hresult_error& error)
+    {
+        if (error.code() != HRESULT_FROM_WIN32(ERROR_NETWORK_UNREACHABLE) || attempts != 1)
+            return 18;
+    }
+    if (MapRequest(saved, input, send).GetNamedString(L"text") != L"OK" || calls != 1)
         return 4;
     item.plugin.origins.clear();
     try
